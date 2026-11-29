@@ -1263,6 +1263,19 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
 #page-financeiro .fin-sec{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:14px 16px;margin-bottom:12px}
 #page-financeiro .fin-sec h4{margin:0 0 10px;font-size:13px;font-weight:700;color:var(--nv)}
 #page-financeiro .fin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.cnae-sel{position:relative}
+.cnae-dd{display:none;position:absolute;left:0;right:0;top:100%;margin-top:3px;z-index:60;max-height:240px;overflow-y:auto;background:var(--sf);border:1.5px solid var(--bd2);border-radius:var(--r);box-shadow:0 8px 24px rgba(15,23,42,.14)}
+.cnae-it{padding:7px 10px;font-size:12px;color:var(--tx);cursor:pointer;border-bottom:1px solid var(--bd)}
+.cnae-it:last-child{border-bottom:none}
+.cnae-it:hover{background:var(--sf2)}
+.cnae-it b{color:var(--tx2);margin-right:4px}
+.cnae-msg{padding:8px 10px;font-size:11px;color:var(--tx3)}
+.cnae-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.cnae-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 4px 3px 9px;font-size:11px;color:var(--tx);background:var(--sf2);border:1px solid var(--bd2);border-radius:999px}
+.cnae-chip b{color:var(--tx2)}
+.cnae-chip button{border:none;background:transparent;color:var(--tx3);cursor:pointer;font-size:14px;line-height:1;padding:0 4px}
+.cnae-chip button:hover{color:var(--rd)}
+.fin-hint{font-size:11px;margin-top:3px;min-height:14px}
 </style>
 <style>
 /* Financeiro: visual limpo (escopo: página Financeiro) */
@@ -2753,7 +2766,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
     <div id="fin-tab-config" style="display:none">
       <div class="fin-cfg-head">
         <div><div class="fin-cfg-title">Configuração fiscal e financeira</div>
-        <div class="fin-cfg-sub">Informe os dados fiscais da sua empresa e como pretende emitir notas fiscais, serviço ou peças<aside></aside>.</div></div>
+        <div class="fin-cfg-sub">Informe os dados fiscais da sua empresa e como pretende emitir notas fiscais.</div></div>
         <button class="btn btn-primary" onclick="salvarConfigFinanceira()">Salvar configuração</button>
       </div>
       <div class="fin-sec"><h4>Dados da empresa</h4>
@@ -2763,9 +2776,10 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
           <div class="fg"><label>CNPJ</label><input id="fin-cfg-cnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00"></div>
           <div class="fg"><label>Inscrição municipal</label><input id="fin-cfg-im" placeholder="Inscrição municipal"></div>
           <div class="fg"><label>Inscrição estadual</label><input id="fin-cfg-ie" placeholder="Inscrição estadual"></div>
-          <div class="fg"><label>CNAE</label><input id="fin-cfg-cnae" placeholder="Código CNAE"></div>
-          <div class="fg"><label>Município</label><input id="fin-cfg-municipio" placeholder="Município"></div>
-          <div class="fg"><label>UF</label><input id="fin-cfg-uf" maxlength="2" placeholder="UF"></div>
+          <div class="fg"><label>UF</label><select id="fin-cfg-uf" onchange="finCfgUfChange()"><option value="">Selecione</option><option>AC</option><option>AL</option><option>AM</option><option>AP</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MG</option><option>MS</option><option>MT</option><option>PA</option><option>PB</option><option>PE</option><option>PI</option><option>PR</option><option>RJ</option><option>RN</option><option>RO</option><option>RR</option><option>RS</option><option>SC</option><option>SE</option><option>SP</option><option>TO</option></select></div>
+          <div class="fg"><label>Município</label><input id="fin-cfg-municipio" list="fin-cfg-municipios" autocomplete="off" placeholder="Selecione a UF e digite o município" oninput="finCfgMunHint()" onchange="finCfgMunNorm()"><datalist id="fin-cfg-municipios"></datalist><div id="fin-cfg-mun-hint" class="fin-hint"></div></div>
+          <div class="fg"><label>CNAE principal</label><div class="cnae-sel"><input id="fin-cfg-cnae" autocomplete="off" placeholder="Código ou atividade (ex: 7733 ou aluguel)"><div class="cnae-dd" id="fin-cfg-cnae-dd"></div></div></div>
+          <div class="fg" style="grid-column:1/-1"><label>CNAEs secundários</label><div id="fin-cfg-cnae2-chips" class="cnae-chips"></div><div class="cnae-sel"><input id="fin-cfg-cnae2" autocomplete="off" placeholder="Buscar e adicionar outro CNAE"><div class="cnae-dd" id="fin-cfg-cnae2-dd"></div></div></div>
         </div></div>
       <div class="fin-sec"><h4>Tributação</h4>
         <div class="fin-grid">
@@ -4568,10 +4582,11 @@ Outros</textarea>
 <div class="mov" id="m-ffech"><div class="modal" style="max-width:1000px">
   <div class="mhd"><div class="mhd-title" id="m-ffech-title">Fechamento</div><button class="btnx" onclick="closeM('m-ffech')">×</button></div>
   <div class="mbody"><div id="fch-info" style="font-size:12px;color:var(--tx2);line-height:1.6"></div><div id="fch-av"></div>
+    <div id="fch-res" style="margin-top:10px;padding:12px 14px;border-radius:8px;background:var(--bl2bg)"></div>
+    <details id="fch-det" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:12px;color:var(--nv)">Leituras e ajustes (início e fim por máquina, modo da franquia, mensalidade)</summary>
     <div class="fgrid fg2" style="margin-top:8px"><div class="fg"><label>Como calcular a franquia</label><select id="fch-modo" onchange="fcModo(this.value)"></select></div><div class="fg"><label>Mensalidade R$ (do contrato, editável)</label><input type="number" id="fch-mens" step="0.01" min="0" oninput="fcMens(this.value)"></div></div>
     <div class="twrap" style="margin-top:10px"><table id="fch-lin"></table></div>
-    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost btn-sm" id="fch-add" onclick="fcAddLinha()">+ Máquina manual</button><button class="btn btn-ghost btn-sm" id="fch-rei" onclick="fcReimportar()">📡 Reimportar do monitoramento</button></div>
-    <div id="fch-res" style="margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--bl2bg)"></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost btn-sm" id="fch-add" onclick="fcAddLinha()">+ Máquina manual</button><button class="btn btn-ghost btn-sm" id="fch-rei" onclick="fcReimportar()">📡 Reimportar do monitoramento</button></div></details>
     <div class="fgrid fg2" style="margin-top:10px"><div class="fg"><label>Vencimento da fatura</label><input type="date" id="fch-venc"></div><div class="fg"><label>Forma de pagamento</label><select id="fch-forma"><option value="">—</option><option>Boleto</option><option>PIX</option><option>Transferência</option></select></div></div></div>
   <div class="mfoot"><button class="btn btn-ghost" onclick="closeM('m-ffech')">Fechar</button><button class="btn btn-ghost" id="fch-save" onclick="fcSalvar()">Salvar rascunho</button><button class="btn btn-success" id="fch-fat" onclick="fcFaturar()">Faturar</button></div>
 </div></div>
@@ -4628,7 +4643,7 @@ Outros</textarea>
   <div class="mhd"><div class="mhd-title" id="m-fserv-title">Novo serviço</div><button class="btnx" onclick="closeM('m-fserv')">×</button></div>
   <div class="mbody"><input type="hidden" id="fs-id"><div class="fgrid fg2">
     <div class="fg" style="grid-column:1/-1"><label>Nome do serviço *</label><input id="fs-nome" placeholder="Ex: Manutenção de impressoras"></div>
-    <div class="fg"><label>Código de serviço (lista LC 116)</label><input id="fs-cod" placeholder="Ex: 14.01"></div><div class="fg"><label>CNAE</label><input id="fs-cnae"></div>
+    <div class="fg"><label>Código de serviço (lista LC 116)</label><input id="fs-cod" placeholder="Ex: 14.01"></div><div class="fg"><label>CNAE</label><div class="cnae-sel"><input id="fs-cnae" autocomplete="off" placeholder="Código ou atividade"><div class="cnae-dd" id="fs-cnae-dd"></div></div></div>
     <div class="fg"><label>Alíquota de ISS %</label><input type="number" id="fs-aliq" step="0.01" min="0" max="100" placeholder="definida com o contador"></div>
     <div class="fg"><label>Situação</label><select id="fs-ativo"><option value="1">Ativo</option><option value="0">Inativo</option></select></div>
     <div class="fg" style="grid-column:1/-1"><label>Descrição padrão na nota</label><textarea id="fs-desc" rows="2"></textarea></div></div></div>
@@ -8421,14 +8436,118 @@ async function loadFinanceiro() {
     const c=await api('GET','/api/financeiro/config');
     const campos={razao:'razao_social',fantasia:'nome_fantasia',cnpj:'cnpj',im:'inscricao_municipal',ie:'inscricao_estadual',cnae:'cnae',municipio:'municipio',uf:'uf',regime:'regime',situacao:'situacao',atividade:'atividade',emissao:'emissao',provedor:'provedor_fiscal',banco:'integracao_bancaria'};
     Object.entries(campos).forEach(([id,k])=>{const el=document.getElementById('fin-cfg-'+id);if(el)el.value=c[k]|| (id==='regime'?'Não definido':id==='situacao'?'Ativa':id==='emissao'?'Não definido':id==='atividade'?'Serviços':id==='banco'?'Não configurada':'');});
+    finCfgIbgeInit(c);
   } catch(e) { console.warn('Configuração financeira ainda não carregada:',e.message); }
+}
+
+// ─── IBGE: CNAE-Subclasses 2.3 e municípios (listas oficiais servidas em /dados) ───
+let G_ibge=null,_ibgePromise=null,G_finCfg={},G_finCnae2=[];
+const _ibgeEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function finIbgeCarregar(){
+  if(_ibgePromise)return _ibgePromise;
+  const get=u=>fetch(u).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' em '+u);return r.json();});
+  _ibgePromise=Promise.all([get('/dados/cnae_subclasses_2_3.json'),get('/dados/municipios_ibge_2025.json')]).then(([c,m])=>{
+    const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    const cnae=c.subclasses.map(x=>({codigo:x.codigo,descricao:x.descricao,busca:norm(x.codigo+' '+x.codigo.replace(/\D/g,'')+' '+x.descricao)}));
+    const munPorUf={};
+    m.municipios.forEach(x=>{(munPorUf[x.uf]=munPorUf[x.uf]||[]).push({codigo:x.codigo,nome:x.nome,uf:x.uf,n:norm(x.nome)});});
+    Object.values(munPorUf).forEach(a=>a.sort((p,q)=>p.nome.localeCompare(q.nome,'pt-BR')));
+    G_ibge={norm,cnae,cnaePorCod:new Map(cnae.map(x=>[x.codigo,x])),munPorUf};
+    return G_ibge;
+  }).catch(e=>{_ibgePromise=null;throw e;});
+  return _ibgePromise;
+}
+// "7733100" ou "77.33-1-00" → "7733-1/00"; qualquer outro texto volta como está
+function finCnaeFmt(s){const t=String(s||'').trim();const d=t.replace(/\D/g,'');return(/^\d{7}$/.test(d)&&t.length<=14)?d.slice(0,4)+'-'+d[4]+'/'+d.slice(5):t;}
+// código CNAE válido (0000-0/00) contido no campo, ou '' se não houver
+function finCnaeCodigo(id){const el=document.getElementById(id);const t=el?String(el.value||'').trim():'';if(!t)return'';const m=t.match(/\d{4}-\d\/\d{2}/);if(m)return m[0];const f=finCnaeFmt(t);return/^\d{4}-\d\/\d{2}$/.test(f)?f:'';}
+function finCnaeSet(id,cod){const el=document.getElementById(id);if(!el)return;cod=finCnaeFmt(cod||'');const x=G_ibge&&G_ibge.cnaePorCod.get(cod);el.value=x?(x.codigo+' — '+x.descricao):cod;}
+function finCnaeEmpresa(){const p=finCnaeCodigo('fin-cfg-cnae')||finCnaeFmt(G_finCfg.cnae||'');return[p,...G_finCnae2].filter((x,i,a)=>x&&a.indexOf(x)===i);}
+function finCnaeBuscar(q,limite=30){
+  const termos=G_ibge.norm(q).split(/\s+/).filter(t=>/[a-z0-9]/.test(t));if(!termos.length)return[];
+  const r=[];for(const x of G_ibge.cnae){if(termos.every(t=>x.busca.includes(t))){r.push(x);if(r.length>=limite)break;}}return r;
+}
+// liga um campo de texto ao seletor de CNAE (dropdown de busca por código ou descrição)
+function finCnaeBind(id,onPick){
+  const inp=document.getElementById(id),dd=document.getElementById(id+'-dd');
+  if(!inp||!dd||inp._cnaeOk)return;inp._cnaeOk=true;
+  const fechar=()=>{dd.style.display='none';};
+  const item=x=>'<div class="cnae-it" data-cod="'+x.codigo+'"><b>'+x.codigo+'</b> '+_ibgeEsc(x.descricao)+'</div>';
+  const mostrar=async()=>{
+    try{await finIbgeCarregar();}catch(e){dd.innerHTML='<div class="cnae-msg">Lista de CNAE indisponível. Confirme que a pasta public/dados foi publicada.</div>';dd.style.display='block';return;}
+    const q=inp.value.trim();let html='';
+    if(!q){const emp=finCnaeEmpresa().map(c=>G_ibge.cnaePorCod.get(c)).filter(Boolean);html=emp.length?'<div class="cnae-msg">CNAEs da empresa</div>'+emp.map(item).join(''):'<div class="cnae-msg">Digite o código (ex: 7733) ou parte da atividade.</div>';}
+    else{const r=finCnaeBuscar(q);html=r.length?r.map(item).join('')+(r.length>=30?'<div class="cnae-msg">Mostrando os 30 primeiros — refine a busca.</div>':''):'<div class="cnae-msg">Nenhum CNAE encontrado.</div>';}
+    dd.innerHTML=html;dd.style.display='block';
+  };
+  inp.addEventListener('input',mostrar);inp.addEventListener('focus',mostrar);inp.addEventListener('blur',fechar);
+  dd.addEventListener('mousedown',ev=>{const it=ev.target.closest('[data-cod]');if(!it)return;ev.preventDefault();const x=G_ibge&&G_ibge.cnaePorCod.get(it.dataset.cod);if(x)onPick(x);fechar();});
+}
+// CNAEs secundários (lista de chips)
+function finCnae2Add(cod){cod=finCnaeFmt(cod);if(!cod||cod===finCnaeCodigo('fin-cfg-cnae')||G_finCnae2.includes(cod)||G_finCnae2.length>=50)return;G_finCnae2.push(cod);finCnae2Render();}
+function finCnae2Del(cod){G_finCnae2=G_finCnae2.filter(x=>x!==cod);finCnae2Render();}
+function finCnae2Render(){
+  const el=document.getElementById('fin-cfg-cnae2-chips');if(!el)return;
+  el.innerHTML=G_finCnae2.map(c=>{const x=G_ibge&&G_ibge.cnaePorCod.get(c);const d=x?(x.descricao.length>46?x.descricao.slice(0,46)+'…':x.descricao):'';
+    return'<span class="cnae-chip" title="'+_ibgeEsc(x?x.descricao:'Não consta na CNAE-Subclasses 2.3')+'"><b>'+_ibgeEsc(c)+'</b>'+(x?' '+_ibgeEsc(d):' ⚠')+'<button type="button" aria-label="Remover" onclick="finCnae2Del(\''+_ibgeEsc(c)+'\')">×</button></span>';}).join('');
+}
+// UF → lista de municípios (datalist). O campo município continua sendo texto, então valores antigos nunca se perdem
+function finCfgUfChange(manter){
+  const uf=document.getElementById('fin-cfg-uf').value,mun=document.getElementById('fin-cfg-municipio'),dl=document.getElementById('fin-cfg-municipios');
+  const lista=(G_ibge&&G_ibge.munPorUf[uf])||[];
+  dl.innerHTML=lista.map(x=>'<option value="'+_ibgeEsc(x.nome)+'"></option>').join('');
+  if(!manter&&G_ibge&&mun.value&&!lista.some(x=>x.n===G_ibge.norm(mun.value)))mun.value='';
+  finCfgMunHint();
+}
+function finMunAchar(){
+  const uf=document.getElementById('fin-cfg-uf').value,txt=(document.getElementById('fin-cfg-municipio').value||'').trim();
+  if(!G_ibge||!uf||!txt)return null;const n=G_ibge.norm(txt);return(G_ibge.munPorUf[uf]||[]).find(x=>x.n===n)||null;
+}
+function finMunIbge(){
+  const m=finMunAchar();if(m)return m.codigo;if(G_ibge)return'';
+  const txt=(document.getElementById('fin-cfg-municipio').value||'').trim(),uf=document.getElementById('fin-cfg-uf').value;
+  return(G_finCfg.municipio===txt&&G_finCfg.uf===uf)?(G_finCfg.municipio_ibge||''):'';
+}
+function finCfgMunNorm(){const m=finMunAchar();if(m)document.getElementById('fin-cfg-municipio').value=m.nome;finCfgMunHint();}
+function finCfgMunHint(){
+  const h=document.getElementById('fin-cfg-mun-hint');if(!h)return;
+  const txt=(document.getElementById('fin-cfg-municipio').value||'').trim(),uf=document.getElementById('fin-cfg-uf').value;
+  if(!txt||!G_ibge){h.textContent='';return;}
+  const m=finMunAchar();
+  if(m){h.style.color='var(--gn)';h.textContent='✓ Código IBGE '+m.codigo;}
+  else{h.style.color='var(--rd)';h.textContent=uf?'Escolha um município da lista desta UF.':'Selecione a UF para validar o município.';}
+}
+// chamado ao carregar a configuração fiscal salva
+async function finCfgIbgeInit(c){
+  G_finCfg=c||{};G_finCnae2=Array.isArray(G_finCfg.cnaes_secundarios)?G_finCfg.cnaes_secundarios.slice():[];
+  const ufEl=document.getElementById('fin-cfg-uf');if(ufEl&&G_finCfg.uf)ufEl.value=String(G_finCfg.uf).toUpperCase();
+  finCnaeBind('fin-cfg-cnae',x=>finCnaeSet('fin-cfg-cnae',x.codigo));
+  finCnaeBind('fin-cfg-cnae2',x=>{finCnae2Add(x.codigo);document.getElementById('fin-cfg-cnae2').value='';});
+  finCnaeBind('fs-cnae',x=>finCnaeSet('fs-cnae',x.codigo));
+  finCnaeSet('fin-cfg-cnae',G_finCfg.cnae||'');finCnae2Render();
+  try{await finIbgeCarregar();}
+  catch(e){const msg=document.getElementById('fin-cfg-msg');if(msg){msg.style.display='block';msg.style.background='var(--rdbg)';msg.style.color='var(--rd)';msg.textContent='Listas do IBGE (CNAE e municípios) não carregaram. Publique a pasta public/dados e recarregue. Os valores já salvos foram mantidos.';}return;}
+  finCnaeSet('fin-cfg-cnae',G_finCfg.cnae||'');finCnae2Render();finCfgUfChange(true);
+}
+// valida antes de salvar: bloqueia CNAE ilegível, apenas avisa sobre o restante
+function finCfgValidar(dados){
+  const r={erro:'',aviso:''};
+  const txt=(document.getElementById('fin-cfg-cnae')?.value||'').trim();
+  if(txt&&!dados.cnae){r.erro='Selecione o CNAE principal na lista: digite o código (ex: 7733) ou parte da atividade e clique na opção.';return r;}
+  const av=[];
+  const fora=[dados.cnae,...(dados.cnaes_secundarios||[])].filter(c=>c&&G_ibge&&!G_ibge.cnaePorCod.has(c));
+  if(fora.length)av.push('Não consta na tabela CNAE 2.3 do IBGE: '+fora.join(', ')+'.');
+  if(dados.municipio&&G_ibge&&!dados.municipio_ibge)av.push('O município não confere com a lista do IBGE para a UF, então o código IBGE não foi gravado.');
+  r.aviso=av.join(' ');return r;
 }
 
 async function salvarConfigFinanceira(){
   const get=id=>document.getElementById('fin-cfg-'+id)?.value||'';
-  const dados={razao_social:get('razao'),nome_fantasia:get('fantasia'),cnpj:get('cnpj'),inscricao_municipal:get('im'),inscricao_estadual:get('ie'),cnae:get('cnae'),municipio:get('municipio'),uf:get('uf'),regime:get('regime'),situacao:get('situacao'),atividade:get('atividade'),emissao:get('emissao'),provedor_fiscal:get('provedor'),integracao_bancaria:get('banco')};
+  const dados={razao_social:get('razao'),nome_fantasia:get('fantasia'),cnpj:get('cnpj'),inscricao_municipal:get('im'),inscricao_estadual:get('ie'),cnae:finCnaeCodigo('fin-cfg-cnae'),cnaes_secundarios:G_finCnae2.slice(),municipio:get('municipio'),municipio_ibge:finMunIbge(),uf:get('uf'),regime:get('regime'),situacao:get('situacao'),atividade:get('atividade'),emissao:get('emissao'),provedor_fiscal:get('provedor'),integracao_bancaria:get('banco')};
   const msg=document.getElementById('fin-cfg-msg');
-  try{await api('PUT','/api/financeiro/config',dados);msg.style.display='block';msg.style.background='var(--gnbg)';msg.style.color='var(--gn)';msg.textContent='Configuração salva para esta empresa.';}
+  const _v=finCfgValidar(dados);
+  if(_v.erro){msg.style.display='block';msg.style.background='var(--rdbg)';msg.style.color='var(--rd)';msg.textContent=_v.erro;return;}
+  try{const _r=await api('PUT','/api/financeiro/config',dados);G_finCfg=(_r&&_r.dados)||dados;msg.style.display='block';msg.style.background='var(--gnbg)';msg.style.color='var(--gn)';msg.textContent='Configuração salva para esta empresa.'+(_v.aviso?' Atenção: '+_v.aviso:'');}
   catch(e){msg.style.display='block';msg.style.background='var(--rdbg)';msg.style.color='var(--rd)';msg.textContent='Erro ao salvar: '+e.message;}
 }
 
@@ -8995,8 +9114,9 @@ async function salvarFinFiscal(){
   try{await api('PUT',`/api/financeiro/fiscal/${t}/${_ffV('ff-ref')}`,b);closeM('m-ffisc');await carregarFinFiscal();}catch(e){alert(e.message);}
 }
 function abrirFinServ(id){const s=G_finServ.find(x=>x.id===id)||{};document.getElementById('m-fserv-title').textContent=id?'Editar serviço':'Novo serviço';
-  _ffSetV({'fs-id':id||'','fs-nome':s.nome||'','fs-cod':s.codigo||'','fs-cnae':s.cnae||'','fs-aliq':s.aliquota_iss==null?'':s.aliquota_iss,'fs-desc':s.descricao_padrao||'','fs-ativo':s.ativo===false?'0':'1'});openM('m-fserv');}
-async function salvarFinServ(){const id=_ffV('fs-id'),b={nome:_ffV('fs-nome'),codigo:_ffV('fs-cod'),cnae:_ffV('fs-cnae'),aliquota_iss:_ffV('fs-aliq'),descricao_padrao:_ffV('fs-desc'),ativo:_ffV('fs-ativo')==='1'};
+  _ffSetV({'fs-id':id||'','fs-nome':s.nome||'','fs-cod':s.codigo||'','fs-cnae':s.cnae||'','fs-aliq':s.aliquota_iss==null?'':s.aliquota_iss,'fs-desc':s.descricao_padrao||'','fs-ativo':s.ativo===false?'0':'1'});finCnaeBind('fs-cnae',x=>finCnaeSet('fs-cnae',x.codigo));finCnaeSet('fs-cnae',s.cnae||'');openM('m-fserv');finIbgeCarregar().then(()=>finCnaeSet('fs-cnae',s.cnae||'')).catch(()=>{});}
+async function salvarFinServ(){const id=_ffV('fs-id'),b={nome:_ffV('fs-nome'),codigo:_ffV('fs-cod'),cnae:finCnaeCodigo('fs-cnae'),aliquota_iss:_ffV('fs-aliq'),descricao_padrao:_ffV('fs-desc'),ativo:_ffV('fs-ativo')==='1'};
+  if(_ffV('fs-cnae').trim()&&!b.cnae){alert('Selecione o CNAE na lista: digite o código (ex: 7733) ou parte da atividade e clique na opção.');return;}
   try{await api(id?'PUT':'POST','/api/financeiro/servicos'+(id?'/'+id:''),b);closeM('m-fserv');await carregarFinFiscal();}catch(e){alert(e.message);}}
 async function excluirFinServ(id){if(!confirm('Excluir este serviço?'))return;try{await api('DELETE','/api/financeiro/servicos/'+id);await carregarFinFiscal();}catch(e){alert(e.message);}}
 // cálculo da nota: valores calculados a partir dos percentuais cadastrados (rotulados como tal na tela)
@@ -9112,8 +9232,14 @@ async function prepararTodosFech(){
   try{
     const r=await api('POST','/api/financeiro/fechamentos/preparar-todos',{competencia:comp});
     const rot={criado:'<span class="badge bo" style="font-size:10px">Rascunho criado</span>',ja_existe:'<span class="badge bgr" style="font-size:10px">Já tinha rascunho</span>',faturado:'<span class="badge bg" style="font-size:10px">Já faturado</span>',sem_leitura:'<span class="badge br" style="font-size:10px">Sem leitura</span>'};
-    const linhas=r.resultados.map(x=>`<tr><td>${_ftEsc(x.cliente)}</td><td>${rot[x.situacao]||_ftEsc(x.situacao)}</td><td>${x.pg_pb!==undefined?x.pg_pb+' P&B · '+x.pg_cor+' Color':'—'}</td><td>${x.total!==undefined?fm(x.total):'—'}</td><td style="font-size:11px;color:var(--tx3)">${_ftEsc((x.avisos||[]).join(' | ')||'—')}</td></tr>`).join('');
-    box.innerHTML=`<div class="card" style="padding:12px;margin-bottom:10px"><div style="font-weight:700;margin-bottom:6px">Resultado — ${_ftEsc(comp)}</div>${r.resultados.length?`<div class="twrap"><table style="font-size:12px"><thead><tr><th>Cliente</th><th>Situação</th><th>Páginas</th><th>Total</th><th>Avisos para conferir</th></tr></thead><tbody>${linhas}</tbody></table></div>`:'<div class="fin-cfg-sub">Nenhum contrato de franquia ativo encontrado.</div>'}<div class="fin-cfg-sub" style="margin-top:6px">São rascunhos: abra cada um em <b>Continuar</b> para conferir as leituras antes de faturar.</div></div>`;
+    const itens=r.resultados.map(x=>{
+      const tem=x.impressoras!==undefined, av=x.avisos||[];
+      const cab=`<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px"><b style="font-size:13px">${_ftEsc(x.cliente)}</b>${rot[x.situacao]||_ftEsc(x.situacao)}${tem?`<span>${x.pg_pb} P&B · ${x.pg_cor} Color</span><span>Excedente ${fm(x.excedente)}</span><span>Fixos ${fm(x.fixos)}</span><b style="margin-left:auto;font-size:14px">${fm(x.total)}</b>`:''}${av.length?`<span class="badge bo" style="font-size:10px">⚠ ${av.length}</span>`:''}</div>`;
+      const lista=tem&&x.impressoras.length?`<table style="font-size:12px;margin-top:6px"><thead><tr style="color:var(--tx3);font-size:11px"><th style="text-align:left;padding:2px 10px 2px 0">Impressora</th><th style="padding:2px 8px">P&B</th><th style="padding:2px 8px">Color</th></tr></thead><tbody>${x.impressoras.map(i=>`<tr><td style="padding:2px 10px 2px 0">${_ftEsc(i.nome||'—')}</td><td style="text-align:right;padding:2px 8px">${i.pg_pb}</td><td style="text-align:right;padding:2px 8px">${i.pg_cor}</td></tr>`).join('')}</tbody></table>`:'';
+      const avs=av.length?`<div style="margin-top:6px;font-size:11px;color:var(--or);line-height:1.5">${av.map(_ftEsc).join('<br>')}</div>`:'';
+      return `<details style="border-top:1px solid var(--bd);padding:8px 0"><summary style="cursor:pointer;list-style:none">${cab}</summary><div style="margin:6px 0 2px 4px">${lista}${avs}</div></details>`;
+    }).join('');
+    box.innerHTML=`<div class="card" style="padding:12px;margin-bottom:10px"><div style="font-weight:700;margin-bottom:4px">Resultado — ${_ftEsc(comp)}</div>${r.resultados.length?itens:'<div class="fin-cfg-sub">Nenhum contrato de franquia ativo encontrado.</div>'}<div class="fin-cfg-sub" style="margin-top:8px">São rascunhos: clique no cliente para ver as impressoras e use <b>Continuar</b> na lista abaixo para conferir antes de faturar.</div></div>`;
     await carregarFinFech();
   }catch(e){box.innerHTML='';alert(e.message||'Não foi possível preparar os fechamentos.');}
 }
@@ -9134,7 +9260,7 @@ async function abrirFechamento(ctId){const comp=document.getElementById('fc-mes'
 function finFechRender(comp){const ct=_fcCt,cli=_ffCli(ct.cliente_id).nome||'',[y,m]=(comp||document.getElementById('fc-mes').value).split('-'),mq=_fcModo==='maquina',ro=_fcLock?' disabled':'';
   document.getElementById('m-ffech-title').textContent=`Fechamento ${m}/${y} — ${cli}`;
   document.getElementById('fch-info').innerHTML=`${_ftEsc(ct.tipo||'')} · franquia contratada: P&B ${ct.franq_pb} · Color ${ct.franq_cor} · excedente: ${fm(ct.exc_pb)}/pág P&B · ${fm(ct.exc_cor)}/pág Color`+(ct.itens_fixos_total?`<br>Mensalidade = valor do contrato ${fm(ct.valor_mensal)} + itens fixos ${fm(ct.itens_fixos_total)}`:'')+(ct.periodicidade!=='Mensal'?`<br><span style="color:var(--or)">Atenção: contrato de periodicidade ${_ftEsc(ct.periodicidade)}. A mensalidade abaixo é a cadastrada no contrato: confira se corresponde ao período faturado.</span>`:'');
-  document.getElementById('fch-av').innerHTML=_fcAv.length?`<div style="background:var(--orbg);color:var(--or);border-radius:8px;padding:8px 12px;font-size:12px;margin:8px 0">${_fcAv.map(_ftEsc).join('<br>')}</div>`:'';
+  document.getElementById('fch-av').innerHTML=_fcAv.length?`<details style="background:var(--orbg);color:var(--or);border-radius:8px;padding:8px 12px;font-size:12px;margin:8px 0"><summary style="cursor:pointer;font-weight:600">⚠ ${_fcAv.length} ponto${_fcAv.length>1?'s':''} para conferir</summary><div style="margin-top:6px;line-height:1.5">${_fcAv.map(_ftEsc).join('<br>')}</div></details>`:'';
   document.getElementById('fch-modo').innerHTML=`<option value="somada"${mq?'':' selected'}>Franquia somada (do contrato, todas as máquinas)</option><option value="maquina"${mq?' selected':''}>Franquia por máquina</option>`;document.getElementById('fch-modo').disabled=_fcLock;
   document.getElementById('fch-mens').value=_fcMens;document.getElementById('fch-mens').disabled=_fcLock;
   document.getElementById('fch-lin').innerHTML=`<thead><tr><th>Máquina</th><th>Série</th><th>P&B ini</th><th>P&B fim</th><th>Color ini</th><th>Color fim</th>${mq?'<th>Franq. P&B</th><th>Franq. Color</th>':''}<th>Pág. P&B</th><th>Pág. Color</th><th>Excedente</th><th></th></tr></thead><tbody>`+_fcLin.map((l,i)=>{const inp=(k,w)=>`<input type="number" min="0" value="${l[k]===0?0:(l[k]||'')}" style="width:${w||78}px" oninput="_fcSet(${i},'${k}',this.value)"${ro}>`;
@@ -9142,7 +9268,8 @@ function finFechRender(comp){const ct=_fcCt,cli=_ffCli(ct.cliente_id).nome||'',[
   document.getElementById('fch-add').style.display=_fcLock?'none':'';document.getElementById('fch-rei').style.display=_fcLock?'none':'';document.getElementById('fch-save').style.display=_fcLock?'none':'';document.getElementById('fch-fat').style.display=_fcLock?'none':'';
   document.getElementById('fch-venc').parentElement.parentElement.style.display=_fcLock?'none':'';if(!document.getElementById('fch-venc').value)document.getElementById('fch-venc').value=_ftHoje();_fcTot();}
 function _fcTot(){const c=_fcCalc(),mq=_fcModo==='maquina',ct=_fcCt;c.L.forEach((l,i)=>{const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('fl-pb-'+i,l.pg_pb);set('fl-cor-'+i,l.pg_cor);set('fl-x-'+i,fm(l.vx)+(mq?'':' ≈'));});
-  document.getElementById('fch-res').innerHTML=`<table style="width:100%;font-size:12px"><tr><td></td><td>Páginas</td><td>Franquia</td><td>Excedente</td><td>Valor</td></tr><tr><td>P&B</td><td>${c.tp}</td><td>${mq?'por máquina':ct.franq_pb}</td><td>${_ftR2(c.ep)}</td><td>${fm(c.vp)}</td></tr><tr><td>Color</td><td>${c.tc}</td><td>${mq?'por máquina':ct.franq_cor}</td><td>${_ftR2(c.ec)}</td><td>${fm(c.vc)}</td></tr></table><div style="margin-top:6px">Mensalidade ${fm(c.m)} + excedente ${fm(c.exc)} = <b style="font-size:15px">${fm(c.total)}</b></div>${mq?'':'<div style="font-size:10px;color:var(--tx3);margin-top:4px">≈ Em franquia somada, o excedente por máquina é um rateio proporcional apenas informativo.</div>'}`;}
+  const td='style="text-align:right;padding:3px 6px"',tdl='style="padding:3px 6px"',comp=(ct.itens_fixos_total&&Math.abs(_ftR2(_fcN(_fcMens))-_ftR2(_fcN(ct.valor_mensal)+_fcN(ct.itens_fixos_total)))<0.005)?` <span style="color:var(--tx3)">(contrato ${fm(ct.valor_mensal)} + itens fixos ${fm(ct.itens_fixos_total)})</span>`:'';
+  document.getElementById('fch-res').innerHTML=`<div style="font-weight:700;font-size:13px;margin-bottom:6px;color:var(--nv)">Resumo do fechamento</div><table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr style="color:var(--tx3);font-size:11px"><th style="text-align:left;padding:3px 6px">Impressora</th><th ${td}>Cópias P&B</th><th ${td}>Cópias Color</th></tr></thead><tbody>${c.L.map(l=>`<tr><td ${tdl}>${_ftEsc(l.nome||'—')}</td><td ${td}>${l.pg_pb}</td><td ${td}>${l.pg_cor}</td></tr>`).join('')}<tr style="font-weight:700;border-top:1px solid var(--bd)"><td ${tdl}>Total de cópias</td><td ${td}>${c.tp}</td><td ${td}>${c.tc}</td></tr><tr style="color:var(--tx2)"><td ${tdl}>Franquia contratada</td><td ${td}>${mq?'por máquina':ct.franq_pb}</td><td ${td}>${mq?'por máquina':ct.franq_cor}</td></tr><tr style="color:var(--tx2)"><td ${tdl}>Cópias excedentes</td><td ${td}>${_ftR2(c.ep)}</td><td ${td}>${_ftR2(c.ec)}</td></tr><tr style="color:var(--tx2)"><td ${tdl}>Valor do excedente</td><td ${td}>${fm(c.vp)}</td><td ${td}>${fm(c.vc)}</td></tr></tbody></table><div style="margin-top:8px;font-size:12px;line-height:1.7">Fixos (mensalidade${ct.itens_fixos_total?' + itens fixos':''}): <b>${fm(c.m)}</b>${comp}<br>Excedentes: <b>${fm(c.exc)}</b></div><div style="margin-top:6px;font-size:17px;color:var(--nv)">TOTAL <b>${fm(c.total)}</b></div>${mq?'':'<div style="font-size:10px;color:var(--tx3);margin-top:4px">Em franquia somada, o excedente por máquina é um rateio proporcional apenas informativo.</div>'}`;}
 function _fcSet(i,k,v,re){_fcLin[i][k]=v;if(re)return;_fcTot();}
 function _fcDel(i){if(_fcLin.length>1){_fcLin.splice(i,1);finFechRender();}}
 function fcAddLinha(){_fcLin.push({equip_id:'',nome:'',serial:'',origem:'manual',ini_pb:0,fim_pb:0,ini_cor:0,fim_cor:0,franq_pb:0,franq_cor:0});finFechRender();}

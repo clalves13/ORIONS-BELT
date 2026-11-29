@@ -92,6 +92,7 @@ app.use(session({
   store: MongoStore.create({ mongoUrl: MONGO_URI, dbName:'orion_at', collectionName:'sessions', ttl: 24*60*60 }),
   cookie: { maxAge: 24*60*60*1000, secure: false, sameSite: 'lax' }
 }));
+app.use('/dados', express.static(path.join(__dirname,'public','dados'),{maxAge:'1h'}));
 app.use(express.static(path.join(__dirname,'public')));
 
 const uid = () => new ObjectId().toString();
@@ -900,6 +901,10 @@ app.get('/api/financeiro/auditoria', requireAuth, requireAdmin, async (req,res) 
   let l=await tenantCol('financeiro_auditoria',req).find(f).sort({em:-1}).toArray(); const u=String(q.usuario||'').toLowerCase().trim(); if(u)l=l.filter(x=>(x.usuario||'').toLowerCase().includes(u)); const total=l.length;
   res.json({total,limitado:total>1000,itens:l.slice(0,1000).map(x=>({...x,id:x._id.toString()}))}); }catch(e){res.status(500).json({error:e.message});} });
 
+// CNAE (0000-0/00) e município IBGE (7 dígitos, prefixo = código da UF)
+const CNAE_RE_FIN=/^\d{4}-\d\/\d{2}$/;
+const normCnaeFin=v=>{ const t=String(v||'').trim(); const d=t.replace(/\D/g,''); return (/^\d{7}$/.test(d)&&t.length<=14)?`${d.slice(0,4)}-${d[4]}/${d.slice(5)}`:t; };
+const UF_IBGE_FIN={RO:'11',AC:'12',AM:'13',RR:'14',PA:'15',AP:'16',TO:'17',MA:'21',PI:'22',CE:'23',RN:'24',PB:'25',PE:'26',AL:'27',SE:'28',BA:'29',MG:'31',ES:'32',RJ:'33',SP:'35',PR:'41',SC:'42',RS:'43',MS:'50',MT:'51',GO:'52',DF:'53'};
 app.get('/api/financeiro/config', requireAuth, requireFinanceiroAcesso, async (req,res) => {
   try { const cfg=await tenantCol('financeiro_config',req).findOne({_id:'principal'}); res.json(cfg?.dados||{}); }
   catch(e){res.status(500).json({error:e.message});}
@@ -910,7 +915,11 @@ app.put('/api/financeiro/config', requireAuth, requireFinanceiroAcesso, async (r
     const regime=['MEI','Simples Nacional','Lucro Presumido','Lucro Real','Não definido','Outro'].includes(b.regime)?b.regime:'Não definido';
     const situacao=['Ativa','Em abertura','Suspensa','Inativa'].includes(b.situacao)?b.situacao:'Ativa';
     const emissao=['NFS-e','NF-e','NFC-e','NFS-e e NF-e','Não definido'].includes(b.emissao)?b.emissao:'Não definido';
-    const dados={razao_social:String(b.razao_social||'').trim(),nome_fantasia:String(b.nome_fantasia||'').trim(),cnpj:String(b.cnpj||'').replace(/\D/g,''),inscricao_estadual:String(b.inscricao_estadual||'').trim(),inscricao_municipal:String(b.inscricao_municipal||'').trim(),cnae:String(b.cnae||'').trim(),municipio:String(b.municipio||'').trim(),uf:String(b.uf||'').trim().toUpperCase().slice(0,2),regime,situacao,atividade:b.atividade||'Serviços',emissao,provedor_fiscal:b.provedor_fiscal||'A definir',integracao_bancaria:b.integracao_bancaria||'Não configurada',updated_at:now()};
+    const uf=String(b.uf||'').trim().toUpperCase().slice(0,2);
+    const cnaes_secundarios=[...new Set((Array.isArray(b.cnaes_secundarios)?b.cnaes_secundarios:[]).map(normCnaeFin).filter(x=>CNAE_RE_FIN.test(x)))].slice(0,50);
+    let municipio_ibge=String(b.municipio_ibge||'').replace(/\D/g,'');
+    if(!/^\d{7}$/.test(municipio_ibge)||(UF_IBGE_FIN[uf]&&!municipio_ibge.startsWith(UF_IBGE_FIN[uf])))municipio_ibge='';
+    const dados={razao_social:String(b.razao_social||'').trim(),nome_fantasia:String(b.nome_fantasia||'').trim(),cnpj:String(b.cnpj||'').replace(/\D/g,''),inscricao_estadual:String(b.inscricao_estadual||'').trim(),inscricao_municipal:String(b.inscricao_municipal||'').trim(),cnae:normCnaeFin(b.cnae).slice(0,20),cnaes_secundarios,municipio:String(b.municipio||'').trim(),municipio_ibge,uf,regime,situacao,atividade:b.atividade||'Serviços',emissao,provedor_fiscal:b.provedor_fiscal||'A definir',integracao_bancaria:b.integracao_bancaria||'Não configurada',updated_at:now()};
     await tenantCol('financeiro_config',req).updateOne({_id:'principal'},{$set:{dados,updated_at:now()},$setOnInsert:{created_at:now()}},{upsert:true});
     res.json({ok:true,dados});
   } catch(e){res.status(500).json({error:e.message});}
@@ -1049,7 +1058,7 @@ app.put('/api/financeiro/fiscal/:tipo/:ref', requireAuth, requireFinanceiroAcess
   } catch(e){res.status(500).json({error:e.message});}
 });
 const servFin=b=>{ if(!strFin(b.nome))return{erro:'Informe o nome do serviço.'}; const al=(b.aliquota_iss===''||b.aliquota_iss==null)?null:pctFin(b.aliquota_iss); if(Number.isNaN(al))return{erro:'Alíquota de ISS deve estar entre 0 e 100.'};
-  return{d:{nome:strFin(b.nome),codigo:strFin(b.codigo,12),cnae:strFin(b.cnae,12),aliquota_iss:al,descricao_padrao:strFin(b.descricao_padrao,500),ativo:b.ativo!==false}}; };
+  return{d:{nome:strFin(b.nome),codigo:strFin(b.codigo,12),cnae:normCnaeFin(strFin(b.cnae,12)),aliquota_iss:al,descricao_padrao:strFin(b.descricao_padrao,500),ativo:b.ativo!==false}}; };
 app.get('/api/financeiro/servicos', requireAuth, requireFinanceiroAcesso, listFin('financeiro_servicos',{nome:1}));
 app.post('/api/financeiro/servicos', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const r=servFin(req.body||{}); if(r.erro)return res.status(400).json({error:r.erro}); const x=await tenantCol('financeiro_servicos',req).insertOne({...r.d,created_at:now()}); res.json({ok:true,id:x.insertedId.toString()}); }catch(e){res.status(500).json({error:e.message});} });
 app.put('/api/financeiro/servicos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const r=servFin(req.body||{}); if(r.erro)return res.status(400).json({error:r.erro}); const u=await tenantCol('financeiro_servicos',req).updateOne({_id:new ObjectId(req.params.id)},{$set:{...r.d,updated_at:now()}}); if(!u.matchedCount)return res.status(404).json({error:'Serviço não encontrado.'}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
@@ -1120,24 +1129,49 @@ function calcFechFin(ct,modo,linhas,mens){
   return {linhas:L,pg_pb_total:tp,pg_cor_total:tc,exc_pb_qtd:ep,exc_cor_qtd:ec,valor_exc_pb:vp,valor_exc_cor:vc,excedente:exc,mensalidade:m,total:round2Fin(m+exc)};
 }
 // Lê do monitoramento (telemetria) o contador de cada impressora do cliente no início e no fim da competência
+// Nome curto da impressora: o agente grava a descrição SNMP inteira ("Xerox WorkCentre 7855 v1; SS 075.040..."),
+// e para o fechamento basta o modelo, que vem antes do primeiro ";".
+const nomeCurtoImp = v => String(v||'').split(';')[0].replace(/\s+/g,' ').trim().slice(0,60);
 async function leituraMonitorFin(req,cid,comp){
   const [y,m]=comp.split('-').map(Number), ini=new Date(Date.UTC(y,m-1,1)).toISOString(), fimD=new Date(Date.UTC(y,m,1)-1).toISOString(), desde=new Date(Date.UTC(y,m-1,1)-45*86400000).toISOString();
   const am=await col('monitor_telemetria').find({cliente_id:cid,created_at:{$gte:desde,$lte:fimD}},{projection:{created_at:1,'impressoras.ip':1,'impressoras.nome':1,'impressoras.descricao':1,'impressoras.serial':1,'impressoras.paginas_total':1,'impressoras.paginas_pb':1,'impressoras.paginas_color':1,'impressoras.contadores_origem':1,'impressoras.contadores_divergentes':1}}).sort({created_at:1}).toArray();
-  const eqs=await tenantCol('equipamentos',req).find({cliente_id:cid}).toArray(), por={}, n=v=>(v===null||v===undefined||v===''||!Number.isFinite(Number(v)))?null:Number(v);
-  for(const a of am)for(const imp of (a.impressoras||[])){ const k=imp.serial||imp.ip||imp.nome; if(!k)continue; const r=por[k]=por[k]||{antes:null,primeiro:null,ultimo:null}; r.imp=imp; let pb=n(imp.paginas_pb), cor=n(imp.paginas_color); const tot=n(imp.paginas_total); if(tot>0&&!pb&&!cor){pb=null;cor=null;} /* 0+0 com total = divisão não informada (agente antigo) */ const l={t:a.created_at,pb,cor,tot,orig:imp.contadores_origem||'',div:!!imp.contadores_divergentes}; if(a.created_at<ini)r.antes=l; else{ if(!r.primeiro)r.primeiro=l; r.ultimo=l; } }
-  const linhas=[], avisos=[]; const dia=t=>t.slice(8,10)+'/'+t.slice(5,7);
-  for(const [k,r] of Object.entries(por)){ const eq=eqs.find(e=>e.nserie&&e.nserie===r.imp.serial), nome=eq?[eq.nome,eq.modelo].filter(Boolean).join(' '):(r.imp.descricao||r.imp.nome||r.imp.ip||k); const av=[];
+  const eqs=await tenantCol('equipamentos',req).find({cliente_id:cid}).toArray(), por={}, ignorados=new Set(), n=v=>(v===null||v===undefined||v===''||!Number.isFinite(Number(v)))?null:Number(v);
+  for(const a of am)for(const imp of (a.impressoras||[])){
+    const k=imp.serial||imp.ip||imp.nome; if(!k)continue;
+    let pb=n(imp.paginas_pb), cor=n(imp.paginas_color); const tot=n(imp.paginas_total);
+    if(tot>0&&!pb&&!cor){pb=null;cor=null;} /* 0+0 com total = divisão não informada (agente antigo) */
+    // sem nenhum contador (impressora USB, etiquetadora...): não há como cobrar por página, fica fora do fechamento
+    if(tot===null&&pb===null&&cor===null){ ignorados.add(nomeCurtoImp(imp.descricao||imp.nome||imp.ip||k)); continue; }
+    const r=por[k]=por[k]||{antes:null,primeiro:null,ultimo:null}; r.imp=imp;
+    const l={t:a.created_at,pb,cor,tot,orig:imp.contadores_origem||'',div:!!imp.contadores_divergentes};
+    if(a.created_at<ini)r.antes=l; else{ if(!r.primeiro)r.primeiro=l; r.ultimo=l; }
+  }
+  const linhas=[], avisos=[], dia=t=>t.slice(8,10)+'/'+t.slice(5,7), G={inicio:[],so_total:[],sem_cadastro:[],mono:[],div:[],diminuiu:[],defasada:[]};
+  for(const [k,r] of Object.entries(por)){
+    const eq=eqs.find(e=>e.nserie&&e.nserie===r.imp.serial), nome=eq?[eq.nome,eq.modelo].filter(Boolean).join(' '):nomeCurtoImp(r.imp.descricao||r.imp.nome||r.imp.ip||k), av=[];
     if(!r.ultimo){ avisos.push(`${nome}: sem leitura do monitoramento neste mês.`); continue; }
-    const a=r.antes||r.primeiro; if(!r.antes)av.push('sem leitura do mês anterior: usada a primeira leitura do mês (início aproximado)');
+    const a=r.antes||r.primeiro;
+    if(!r.antes){ av.push('início aproximado'); G.inicio.push(nome); }
     const temDiv=x=>x.pb!==null||x.cor!==null, apenasTotal=!(temDiv(a)&&temDiv(r.ultimo));
     const ipb=apenasTotal?(a.tot||0):(a.pb||0), fpb=apenasTotal?(r.ultimo.tot||0):(r.ultimo.pb||0), icor=apenasTotal?0:(a.cor||0), fcor=apenasTotal?0:(r.ultimo.cor||0);
-    if(apenasTotal)av.push(temDiv(a)||temDiv(r.ultimo)?'a divisão P&B/Color só existe em uma das leituras (início ou fim do mês): lançado o total como P&B, confira e ajuste manualmente':'monitoramento informou só o total de páginas: lançado como P&B, confira a divisão P&B/Color');
-    if(r.ultimo.orig==='inferido-mono')av.push('P&B inferido: equipamento monocromático (P&B = total de páginas)');
-    if(r.ultimo.div)av.push('P&B + Color difere do total na última leitura: confira o contador');
-    if(fpb<ipb||fcor<icor)av.push('contador diminuiu (troca ou zeragem da máquina?): confira a leitura');
-    if(new Date(fimD)-new Date(r.ultimo.t)>7*86400000)av.push(`última leitura em ${dia(r.ultimo.t)}`);
-    if(!eq)av.push('equipamento não encontrado no cadastro pelo nº de série');
-    linhas.push({equip_id:eq?eq._id.toString():'',nome,serial:r.imp.serial||'',origem:'monitoramento',ini_pb:ipb,fim_pb:fpb,ini_cor:icor,fim_cor:fcor,franq_pb:0,franq_cor:0,leitura_ini:a.t,leitura_fim:r.ultimo.t,aviso:av.join('; ')}); }
+    if(apenasTotal){ av.push(temDiv(a)||temDiv(r.ultimo)?'divisão P&B/Color só em uma das leituras (início ou fim)':'só o total de páginas (sem divisão P&B/Color; lançado como P&B)'); G.so_total.push(nome); }
+    if(r.ultimo.orig==='inferido-mono'){ av.push('P&B inferido (monocromática)'); G.mono.push(nome); }
+    if(r.ultimo.div){ av.push('P&B + Color difere do total'); G.div.push(nome); }
+    if(fpb<ipb||fcor<icor){ av.push('contador diminuiu (troca ou zeragem?)'); G.diminuiu.push(nome); }
+    if(new Date(fimD)-new Date(r.ultimo.t)>7*86400000){ av.push(`última leitura em ${dia(r.ultimo.t)}`); G.defasada.push(`${nome} (${dia(r.ultimo.t)})`); }
+    if(!eq){ av.push('fora do cadastro de equipamentos'); G.sem_cadastro.push(nome); }
+    linhas.push({equip_id:eq?eq._id.toString():'',nome,serial:r.imp.serial||'',origem:'monitoramento',ini_pb:ipb,fim_pb:fpb,ini_cor:icor,fim_cor:fcor,franq_pb:0,franq_cor:0,leitura_ini:a.t,leitura_fim:r.ultimo.t,aviso:av.join(' · ')});
+  }
+  // avisos agrupados e curtos (os detalhes por máquina ficam na tabela de leituras)
+  const q=l=>`${l.length} máquina${l.length>1?'s':''}`;
+  if(G.inicio.length)avisos.push(`Início aproximado (sem leitura do mês anterior): ${q(G.inicio)}.`);
+  if(G.so_total.length)avisos.push(`Sem divisão P&B/Color (lançado o total como P&B): ${q(G.so_total)}.`);
+  if(G.mono.length)avisos.push(`P&B inferido (monocromática): ${G.mono.join(', ')}.`);
+  if(G.sem_cadastro.length)avisos.push(`Fora do cadastro de equipamentos (série não encontrada): ${q(G.sem_cadastro)}.`);
+  if(G.div.length)avisos.push(`P&B + Color difere do total: ${G.div.join(', ')}.`);
+  if(G.diminuiu.length)avisos.push(`Contador diminuiu (troca ou zeragem?): ${G.diminuiu.join(', ')}.`);
+  if(G.defasada.length)avisos.push(`Última leitura antiga: ${G.defasada.join(', ')}.`);
+  if(ignorados.size)avisos.push(`Ignorados (sem contador de páginas): ${[...ignorados].join(', ')}.`);
   if(!linhas.length)avisos.push('Nenhuma leitura do monitoramento encontrada para este cliente no período. Digite as leituras manualmente.');
   return {linhas,avisos};
 }
@@ -1149,6 +1183,8 @@ app.post('/api/financeiro/fechamentos/preparar', requireAuth, requireFinanceiroA
   const ex=await tenantCol('financeiro_fechamentos',req).findOne({contrato_id:b.contrato_id,competencia:b.competencia}); const prop=await leituraMonitorFin(req,ct.cliente_id,b.competencia);
   const cc=await tenantCol('financeiro_contratos_cfg',req).findOne({kind:'contrato',contrato_id:b.contrato_id}), meses=MESES_PERIODO_FIN[ct.periodicidade||'Mensal']||1, fixos=round2Fin(((cc&&cc.itens_fixos)||[]).reduce((s,x)=>s+numFin(x.valor),0)*meses);
   res.json({contrato:{id:b.contrato_id,cliente_id:ct.cliente_id,tipo:ct.tipo,valor_mensal:ct.valor_mensal||0,franq_pb:ct.franq_pb||0,exc_pb:ct.exc_pb||0,franq_cor:ct.franq_cor||0,exc_cor:ct.exc_cor||0,periodicidade:ct.periodicidade||'Mensal',itens_fixos_total:fixos},existente:ex?{...ex,id:ex._id.toString()}:null,proposta:{...prop,modo:'somada',mensalidade:round2Fin((ct.valor_mensal||0)+fixos)}}); }catch(e){res.status(500).json({error:e.message});} });
+// Resumo enxuto de um fechamento: lista de impressoras com cópias, excedente, fixos e total
+const resumoFechFin=f=>({impressoras:(f.linhas||[]).map(l=>({nome:l.nome,pg_pb:l.pg_pb||0,pg_cor:l.pg_cor||0})),pg_pb:f.pg_pb_total||0,pg_cor:f.pg_cor_total||0,excedente:f.excedente||0,fixos:f.mensalidade||0,total:f.total||0});
 // Prepara de uma vez o RASCUNHO de fechamento dos contratos ativos com franquia que ainda não têm fechamento no mês.
 // Nada é faturado nem enviado: cada fechamento continua exigindo conferência e o botão "Faturar".
 app.post('/api/financeiro/fechamentos/preparar-todos', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{
@@ -1160,13 +1196,13 @@ app.post('/api/financeiro/fechamentos/preparar-todos', requireAuth, requireFinan
     try{ cli=await tenantCol('clientes',req).findOne({_id:new ObjectId(cid)}); }catch(e){}
     if(!cli)continue; // cliente de outra empresa (tenant) ou removido
     const nome=cli.nome||'—', ex=await tc.findOne({contrato_id:ctid,competencia:comp});
-    if(ex){ out.push({contrato_id:ctid,cliente:nome,situacao:ex.status==='faturado'?'faturado':'ja_existe',total:ex.total||0}); continue; }
+    if(ex){ out.push({contrato_id:ctid,cliente:nome,situacao:ex.status==='faturado'?'faturado':'ja_existe',...resumoFechFin(ex)}); continue; }
     const prop=await leituraMonitorFin(req,cid,comp), L=linhasFin(prop.linhas);
     if(!L){ out.push({contrato_id:ctid,cliente:nome,situacao:'sem_leitura',avisos:prop.avisos}); continue; }
     const cc=await tenantCol('financeiro_contratos_cfg',req).findOne({kind:'contrato',contrato_id:ctid}), meses=MESES_PERIODO_FIN[ct.periodicidade||'Mensal']||1;
     const fixos=round2Fin(((cc&&cc.itens_fixos)||[]).reduce((x,i)=>x+numFin(i.valor),0)*meses), c=calcFechFin(ct,'somada',L,round2Fin((ct.valor_mensal||0)+fixos));
     const r=await tc.insertOne({contrato_id:ctid,cliente_id:cid,competencia:comp,modo:'somada',...c,status:'rascunho',titulo_id:'',origem_auto:true,created_at:now(),updated_at:now()});
-    out.push({contrato_id:ctid,cliente:nome,situacao:'criado',id:r.insertedId.toString(),total:c.total,pg_pb:c.pg_pb_total,pg_cor:c.pg_cor_total,excedente:c.excedente,avisos:[...prop.avisos,...prop.linhas.filter(l=>l.aviso).map(l=>l.nome+': '+l.aviso)]});
+    out.push({contrato_id:ctid,cliente:nome,situacao:'criado',id:r.insertedId.toString(),...resumoFechFin(c),avisos:prop.avisos});
   }
   res.json({competencia:comp,resultados:out}); }catch(e){res.status(500).json({error:e.message});} });
 app.post('/api/financeiro/fechamentos', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}; if(!compFin(b.competencia))return res.status(400).json({error:'Competência inválida.'});
