@@ -2074,32 +2074,35 @@ Cliente: ${cliente.nome}
 Gerado em: ${new Date().toLocaleString('pt-BR')}
 
 INSTALAÇÃO (apenas 2 passos):
-  1. Extraia esta pasta para qualquer lugar do PC
-  2. Clique com o botão direito em "OrionAgente.exe"
-     → Executar como administrador → clique em "Mais informações" → "Executar assim mesmo"
+  1. Extraia esta pasta para qualquer lugar do PC (mantenha OrionAgente.exe e config.json juntos)
+  2. Clique com o botão direito em "OrionAgente.exe" → Executar como administrador
+     → se o Windows avisar, clique em "Mais informações" → "Executar assim mesmo"
 
-  O instalador fará automaticamente:
+  O instalador faz automaticamente:
     • Copia os arquivos para C:\\OrionAgente
-    • Registra o agente como Serviço do Windows (sc.exe nativo)
+    • Agenda o agente como tarefa do Windows (conta SYSTEM, sem janela), iniciando junto com o PC
     • Inicia o agente imediatamente
-    • Configura inicialização automática com o Windows
+    • Substitui qualquer versão anterior do agente
+  O registro de atividade fica em C:\\OrionAgente\\agente.log
 
-COMANDOS ÚTEIS (após instalação):
-  sc query OrionAgente          — verifica se o serviço está rodando
-  sc stop  OrionAgente          — para o serviço
-  sc start OrionAgente          — inicia o serviço
+COMANDOS ÚTEIS (prompt como Administrador):
+  schtasks /Query /TN OrionAgente   — mostra se a tarefa existe
+  schtasks /Run   /TN OrionAgente   — inicia
+  schtasks /End   /TN OrionAgente   — para
 
 DESINSTALAÇÃO:
-  OrionAgente.exe --uninstall   (como Administrador)
+  OrionAgente.exe --desinstalar   (como Administrador)
 
-SUBNET (opcional):
-  Edite C:\\OrionAgente\\config.json e preencha "subnet",
-  ex: "192.168.5". Deixe vazio para descoberta automática.
+PARA TESTAR SEM INSTALAR:
+  OrionAgente.exe --executar
 
-COMMUNITY SNMP (opcional):
-  Se a impressora não responder com a community padrão "public",
-  edite "snmpCommunity" em C:\\OrionAgente\\config.json com o valor
-  configurado no equipamento.
+AJUSTES OPCIONAIS (edite C:\\OrionAgente\\config.json e reinicie a tarefa):
+  "subnets": ["192.168.5", "192.168.6"]
+      Redes a varrer. Vazio = automático (todas as redes privadas reais do PC).
+  "snmpCommunity": "..."
+      Se a impressora não responde com a community padrão "public".
+  "snmpV3": { "user": "...", "level": "authPriv", "authProtocol": "sha", "authKey": "...", "privProtocol": "aes", "privKey": "..." }
+      Para impressoras que só aceitam SNMP v3. Sem este campo, o agente usa SNMP v2c.
 
 Suporte: Orion Soluções — ${baseUrl}
 `;

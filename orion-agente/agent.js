@@ -1,10 +1,11 @@
 /**
  * Orion AT — Agente de Monitoramento de Impressoras
- * Versão 1.0.3
+ * Versão 1.0.4
  *
  * Coleta dados via SNMP (rede LAN) de impressoras HP, Kyocera, Ricoh,
  * Canon, Xerox e similares. Envia para o servidor Orion AT a cada
- * intervalo configurável. Roda como serviço Windows em background.
+ * intervalo configurável. Instala-se como tarefa agendada do Windows
+ * (inicia com o PC, sem janela) e tolera o servidor demorando a acordar.
  */
 
 'use strict';
@@ -17,7 +18,9 @@ const path    = require('path');
 const { execFileSync } = require('child_process');
 
 // ─── CONFIGURAÇÃO ────────────────────────────────────────────────────────────
-const AGENT_VERSION = '1.0.3';
+const AGENT_VERSION = '1.0.4';
+const INSTALL_DIR = 'C:\\OrionAgente';
+const TASK_NAME = 'OrionAgente';
 const URL_PADRAO = 'https://orions-belt-bcpq.onrender.com';
 // Dentro do .exe gerado pelo pkg, __dirname aponta para um sistema de arquivos virtual
 // interno (C:\snapshot\...), e não para a pasta onde o .exe está. Por isso o config.json
@@ -85,7 +88,13 @@ async function setupConfig() {
 
 function loadConfig() {
   if (!fs.existsSync(CONFIG_PATH)) return null;
-  return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+  try {
+    // remove o BOM que o Bloco de Notas do Windows costuma gravar e quebrava o JSON.parse
+    return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8').replace(/^\uFEFF/, ''));
+  } catch (e) {
+    console.log(`⚠️  config.json ilegível (${e.message}). Usando valores padrão.`);
+    return null;
+  }
 }
 
 // Inicialização assíncrona
@@ -95,6 +104,8 @@ const CLIENT_KEY   = CFG_TEMP?.clientKey   || '';
 const CLIENT_ID    = CFG_TEMP?.clientId    || '';
 const INTERVAL_MIN  = CFG_TEMP?.intervalMin || 15; // minutos entre coletas
 const SUBNET        = CFG_TEMP?.subnet      || '';  // ex: '192.168.1.' — auto-detectado se vazio
+const SUBNETS       = Array.isArray(CFG_TEMP?.subnets) ? CFG_TEMP.subnets : []; // ex: ['192.168.15', '192.168.16']
+const SNMP_V3       = CFG_TEMP?.snmpV3 && CFG_TEMP.snmpV3.user ? CFG_TEMP.snmpV3 : null; // {user, level, authProtocol, authKey, privProtocol, privKey}
 const SNMP_TIMEOUT  = CFG_TEMP?.snmpTimeout || 3000;
 const SNMP_RETRIES  = CFG_TEMP?.snmpRetries || 1;
 // Community configurável — se o config.json não tiver o campo, cai em 'public'
@@ -185,19 +196,48 @@ const OIDs_FABRICANTE = {
   },
 };
 
-// ─── DETECÇÃO DE SUBNET ──────────────────────────────────────────────────────
-function detectSubnet() {
-  if (SUBNET) return SUBNET;
+// ─── SESSÃO SNMP (v2c por padrão; v3 se "snmpV3" estiver no config.json) ───────
+function novaSessao(ip, retries) {
+  const opts = { timeout: SNMP_TIMEOUT, retries };
+  if (SNMP_V3) {
+    const L = snmp.SecurityLevel;
+    const nivel = { noauthnopriv: L.noAuthNoPriv, authnopriv: L.authNoPriv, authpriv: L.authPriv }[String(SNMP_V3.level || 'authPriv').toLowerCase()] ?? L.authPriv;
+    const user = { name: SNMP_V3.user, level: nivel };
+    if (nivel !== L.noAuthNoPriv) { user.authProtocol = snmp.AuthProtocols[String(SNMP_V3.authProtocol || 'sha').toLowerCase()]; user.authKey = SNMP_V3.authKey; }
+    if (nivel === L.authPriv)     { user.privProtocol = snmp.PrivProtocols[String(SNMP_V3.privProtocol || 'aes').toLowerCase()]; user.privKey = SNMP_V3.privKey; }
+    return snmp.createV3Session(ip, user, { ...opts, version: snmp.Version3 });
+  }
+  return snmp.createSession(ip, SNMP_COMMUNITY, { ...opts, version: snmp.Version2c });
+}
+
+// ─── DETECÇÃO DE SUB-REDES ───────────────────────────────────────────────────
+function normalizarSubnet(v) {
+  const m = String(v || '').trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})/);
+  return m ? `${m[1]}.${m[2]}.${m[3]}.` : null;
+}
+function ehEnderecoPrivado(ip) {
+  const [a, b] = ip.split('.').map(Number);
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+// Antes só a primeira placa de rede era usada, e uma placa virtual (VirtualBox, WSL, VPN) podia ser
+// escolhida no lugar da rede onde estão as impressoras. Agora varre todas as redes privadas reais.
+function detectSubnets() {
+  const manuais = [...SUBNETS, SUBNET].map(normalizarSubnet).filter(Boolean);
+  if (manuais.length) return [...new Set(manuais)];
+  const virtual = /vmware|virtualbox|vbox|hyper-v|vethernet|wsl|docker|bluetooth|loopback|tap-|tailscale|zerotier|vpn/i;
+  const todas = [], reais = [];
   const ifaces = os.networkInterfaces();
-  for (const name of Object.keys(ifaces)) {
-    for (const iface of ifaces[name]) {
-      if (iface.family === 'IPv4' && !iface.internal) {
-        const parts = iface.address.split('.');
-        return `${parts[0]}.${parts[1]}.${parts[2]}.`;
+  for (const nome of Object.keys(ifaces)) {
+    for (const i of ifaces[nome]) {
+      if ((i.family === 'IPv4' || i.family === 4) && !i.internal && ehEnderecoPrivado(i.address)) {
+        const sn = normalizarSubnet(i.address);
+        todas.push(sn);
+        if (!virtual.test(nome)) reais.push(sn);
       }
     }
   }
-  return '192.168.1.';
+  const lista = [...new Set(reais.length ? reais : todas)].slice(0, 4);
+  return lista.length ? lista : ['192.168.1.'];
 }
 
 // ─── SCAN DE IMPRESSORAS NA REDE ─────────────────────────────────────────────
@@ -222,11 +262,7 @@ async function scanRede(subnet) {
 
 function pingSnmp(ip) {
   return new Promise((resolve) => {
-    const session = snmp.createSession(ip, SNMP_COMMUNITY, {
-      timeout: SNMP_TIMEOUT,
-      retries: 0,
-      version: snmp.Version2c,
-    });
+    const session = novaSessao(ip, 0);
     session.get([OIDs.pagesTotal], (err, varbinds) => {
       session.close();
       if (err || !varbinds || varbinds[0]?.type === snmp.ObjectType.NoSuchObject) {
@@ -241,11 +277,7 @@ function pingSnmp(ip) {
 // ─── COLETA SNMP DE UMA IMPRESSORA ──────────────────────────────────────────
 function snmpGet(ip, oidMap) {
   return new Promise((resolve) => {
-    const session = snmp.createSession(ip, SNMP_COMMUNITY, {
-      timeout: SNMP_TIMEOUT,
-      retries: SNMP_RETRIES,
-      version: snmp.Version2c,
-    });
+    const session = novaSessao(ip, SNMP_RETRIES);
     const oidList = Object.values(oidMap);
     const keys    = Object.keys(oidMap);
     const result  = {};
@@ -334,7 +366,7 @@ function parseErros(hex) {
 function snmpWalk(ip, baseOid, maxItens = 400) {
   return new Promise((resolve) => {
     const out = []; let fechado = false; let t = null;
-    const session = snmp.createSession(ip, SNMP_COMMUNITY, { timeout: SNMP_TIMEOUT, retries: SNMP_RETRIES, version: snmp.Version2c });
+    const session = novaSessao(ip, SNMP_RETRIES);
     const fim = () => { if (fechado) return; fechado = true; clearTimeout(t); try { session.close(); } catch(e) {} resolve(out); };
     t = setTimeout(fim, 25000);
     try {
@@ -530,40 +562,54 @@ function detectarImpressorasUSB() {
 }
 
 // ─── ENVIO PARA O SERVIDOR ───────────────────────────────────────────────────
-async function enviarDados(impressoras) {
-  if (!impressoras.length) { log('Nenhuma impressora para enviar.'); return; }
+// O Render gratuito "dorme" e leva de 30 s a 2 min para acordar: o envio espera até 60 s e tenta
+// 3 vezes (agora, +15 s, +45 s). Erros 4xx (chave inválida, rota inexistente) não são repetidos.
+const ENVIO_ESPERAS_MS = [0, 15000, 45000];
+const dormir = ms => new Promise(r => setTimeout(r, ms));
+async function enviarDados(impressoras, esperas = ENVIO_ESPERAS_MS) {
+  if (!impressoras.length) { log('Nenhuma impressora para enviar.'); return false; }
   if (!CLIENT_KEY) {
     log(`⛔ Chave do cliente ausente — nada foi enviado. Verifique se o config.json está na mesma pasta do .exe (${BASE_DIR}) com "clientKey" preenchido. Baixe o pacote do cliente no Orion.`);
-    return;
+    return false;
   }
-  try {
-    const payload = {
-      clientKey:   CLIENT_KEY,
-      clientId:    CLIENT_ID,
-      hostname:    os.hostname(),
-      platform:    os.platform(),
-      agente_ver:  AGENT_VERSION,
-      timestamp:   new Date().toISOString(),
-      impressoras,
-    };
-    const res = await axios.post(`${SERVER_URL}/api/monitor/telemetria`, payload, {
-      timeout: 15000,
-      headers: { 'Content-Type': 'application/json', 'X-Theikos-Key': CLIENT_KEY },
-    });
-    log(`✅ Dados enviados: ${impressoras.length} impressora(s) — servidor: ${res.data?.ok ? 'OK' : 'ERRO'}`);
-  } catch(e) {
-    log(`❌ Erro ao enviar dados: ${e.message}`);
+  const payload = {
+    clientKey:   CLIENT_KEY,
+    clientId:    CLIENT_ID,
+    hostname:    os.hostname(),
+    platform:    os.platform(),
+    agente_ver:  AGENT_VERSION,
+    timestamp:   new Date().toISOString(),
+    impressoras,
+  };
+  for (let t = 0; t < esperas.length; t++) {
+    if (esperas[t]) { log(`Nova tentativa de envio em ${Math.round(esperas[t] / 1000)}s...`); await dormir(esperas[t]); }
+    try {
+      const res = await axios.post(`${SERVER_URL}/api/monitor/telemetria`, payload, {
+        timeout: 60000,
+        headers: { 'Content-Type': 'application/json', 'X-Theikos-Key': CLIENT_KEY },
+      });
+      log(`✅ Dados enviados: ${impressoras.length} impressora(s) — servidor: ${res.data?.ok ? 'OK' : 'ERRO'}`);
+      return true;
+    } catch (e) {
+      const st = e.response?.status;
+      log(`❌ Erro ao enviar dados (tentativa ${t + 1}/${esperas.length}): ${e.message}${st ? ` [HTTP ${st}]` : ''}`);
+      if (st && st >= 400 && st < 500 && st !== 408 && st !== 429) break; // erro de configuração: repetir não resolve
+    }
   }
+  return false;
 }
 
 // ─── CICLO PRINCIPAL ─────────────────────────────────────────────────────────
 async function ciclo() {
   log('=== Iniciando ciclo de coleta ===');
-  const subnet = detectSubnet();
-  log(`Subnet detectada: ${subnet}0/24`);
+  const subnets = detectSubnets();
+  log(`Sub-redes: ${subnets.map(s => s + '0/24').join(', ')}`);
 
-  // Scan de rede
-  const ipsRede = await scanRede(subnet);
+  // Scan de rede (todas as sub-redes), sem repetir IP
+  const ipsRede = [];
+  for (const sn of subnets) {
+    for (const ip of await scanRede(sn)) if (!ipsRede.includes(ip)) ipsRede.push(ip);
+  }
 
   // Coleta dados SNMP de cada IP encontrado
   const impressorasRede = [];
@@ -580,8 +626,7 @@ async function ciclo() {
   const impressorasUSB = detectarImpressorasUSB();
   log(`Impressoras USB locais: ${impressorasUSB.length}`);
 
-  const todas = [...impressorasRede, ...impressorasUSB];
-  await enviarDados(todas);
+  await enviarDados([...impressorasRede, ...impressorasUSB]);
 
   // Verificar alertas locais
   verificarAlertas(impressorasRede);
@@ -619,11 +664,97 @@ function log(msg) {
   } catch(e) {}
 }
 
-// ─── START ───────────────────────────────────────────────────────────────────
-log(`Orion Agente v${AGENT_VERSION} iniciado`);
-log(`Servidor: ${SERVER_URL}`);
-log(`Cliente ID: ${CLIENT_ID} | Intervalo: ${INTERVAL_MIN} min`);
+// ─── INSTALAÇÃO COMO TAREFA AGENDADA DO WINDOWS ──────────────────────────────
+// Duplo clique no .exe (como administrador): copia para C:\OrionAgente, agenda a execução a cada
+// inicialização do Windows (conta SYSTEM, sem janela, sem limite de tempo, reinicia se cair) e já inicia.
+function aguardarTecla(msg = 'Pressione Enter para fechar...') {
+  return new Promise(resolve => {
+    if (!process.stdin.isTTY) return resolve();
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    rl.question('\n' + msg, () => { rl.close(); resolve(); });
+  });
+}
+function ehAdmin(exec = execFileSync) {
+  try { exec('net', ['session'], { stdio: 'ignore', windowsHide: true }); return true; } catch (e) { return false; }
+}
+function encerrarOutrasInstancias(exec = execFileSync) {
+  try { exec('schtasks', ['/End', '/TN', TASK_NAME], { stdio: 'ignore', windowsHide: true }); } catch (e) {}
+  try { exec('taskkill', ['/F', '/IM', 'OrionAgente.exe', '/FI', `PID ne ${process.pid}`], { stdio: 'ignore', windowsHide: true }); } catch (e) {}
+}
+async function instalar({ exec = execFileSync, fsx = fs, pausa = aguardarTecla } = {}) {
+  console.log('\n══ ORION AGENTE — INSTALAÇÃO ══\n');
+  if (os.platform() !== 'win32') { console.log('A instalação automática existe só para Windows.'); return 1; }
+  if (!ehAdmin(exec)) {
+    console.log('⛔ É preciso executar como Administrador.\n   Clique com o botão direito em OrionAgente.exe → "Executar como administrador".');
+    await pausa(); return 1;
+  }
+  try {
+    const WP = path.win32; // caminhos do Windows, independente de onde o código roda
+    const origem = process.execPath, destino = WP.join(INSTALL_DIR, 'OrionAgente.exe');
+    encerrarOutrasInstancias(exec);
+    fsx.mkdirSync(INSTALL_DIR, { recursive: true });
+    if (WP.resolve(origem).toLowerCase() !== destino.toLowerCase()) fsx.copyFileSync(origem, destino);
+    const cfgOrigem = WP.join(BASE_DIR, 'config.json'), cfgDestino = WP.join(INSTALL_DIR, 'config.json');
+    if (fsx.existsSync(cfgOrigem) && WP.resolve(cfgOrigem).toLowerCase() !== cfgDestino.toLowerCase()) fsx.copyFileSync(cfgOrigem, cfgDestino);
+    if (!fsx.existsSync(cfgDestino)) throw new Error('config.json não encontrado ao lado do .exe. Use o pacote baixado do Orion (ele já traz o config.json).');
+    const exe = destino.replace(/'/g, "''"), dir = INSTALL_DIR.replace(/'/g, "''");
+    const comando =
+      `$a = New-ScheduledTaskAction -Execute '${exe}' -WorkingDirectory '${dir}'; ` +
+      `$t = New-ScheduledTaskTrigger -AtStartup; ` +
+      `$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; ` +
+      `$p = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest; ` +
+      `Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $a -Trigger $t -Settings $s -Principal $p -Force | Out-Null; ` +
+      `Start-ScheduledTask -TaskName '${TASK_NAME}'; ` +
+      `(Get-ScheduledTask -TaskName '${TASK_NAME}').State`;
+    const estado = String(exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', comando],
+      { encoding: 'utf8', windowsHide: true, timeout: 90000 }) || '').trim();
+    console.log(`✅ Agente instalado em ${INSTALL_DIR} e agendado para iniciar com o Windows.`);
+    console.log(`   Estado da tarefa "${TASK_NAME}": ${estado || 'desconhecido'}`);
+    console.log(`   O log fica em ${WP.join(INSTALL_DIR, 'agente.log')}.`);
+    console.log('   Você já pode fechar esta janela.');
+    await pausa(); return 0;
+  } catch (e) {
+    console.log(`❌ Falha na instalação: ${e.message}`);
+    console.log('   Para apenas rodar sem instalar, abra o prompt na pasta do .exe e execute:  OrionAgente.exe --executar');
+    await pausa(); return 1;
+  }
+}
+async function desinstalar({ exec = execFileSync, pausa = aguardarTecla } = {}) {
+  console.log('\n══ ORION AGENTE — REMOÇÃO ══\n');
+  if (os.platform() !== 'win32') { console.log('Remoção automática existe só para Windows.'); return 1; }
+  if (!ehAdmin(exec)) { console.log('⛔ Execute como Administrador.'); await pausa(); return 1; }
+  encerrarOutrasInstancias(exec);
+  try { exec('schtasks', ['/Delete', '/TN', TASK_NAME, '/F'], { stdio: 'ignore', windowsHide: true }); } catch (e) {}
+  console.log(`✅ Tarefa "${TASK_NAME}" removida e agente encerrado. A pasta ${INSTALL_DIR} foi mantida (apague manualmente se quiser).`);
+  await pausa(); return 0;
+}
 
-// Roda imediatamente e depois em loop
-ciclo();
-setInterval(ciclo, INTERVAL_MIN * 60 * 1000);
+// ─── START ───────────────────────────────────────────────────────────────────
+let _emCiclo = false;
+async function cicloSeguro() {
+  if (_emCiclo) { log('Ciclo anterior ainda em andamento — este foi ignorado.'); return; }
+  _emCiclo = true;
+  try { await ciclo(); }
+  catch (e) { log(`❌ Erro no ciclo (o agente continua): ${e.stack || e.message}`); }
+  finally { _emCiclo = false; }
+}
+function iniciarColeta() {
+  process.on('uncaughtException',  e => log(`❌ Erro não tratado: ${e.stack || e.message}`));
+  process.on('unhandledRejection', e => log(`❌ Promessa rejeitada: ${(e && e.stack) || e}`));
+  log(`Orion Agente v${AGENT_VERSION} iniciado`);
+  log(`Servidor: ${SERVER_URL}`);
+  log(`Cliente ID: ${CLIENT_ID} | Intervalo: ${INTERVAL_MIN} min | SNMP: ${SNMP_V3 ? 'v3' : 'v2c'}`);
+  cicloSeguro();
+  setInterval(cicloSeguro, INTERVAL_MIN * 60 * 1000);
+}
+async function main() {
+  const args = process.argv.slice(2).map(a => a.toLowerCase());
+  if (args.includes('--desinstalar') || args.includes('--uninstall')) process.exit(await desinstalar());
+  if (args.includes('--instalar')    || args.includes('--install'))   process.exit(await instalar());
+  const instalada = path.resolve(BASE_DIR).toLowerCase() === INSTALL_DIR.toLowerCase();
+  // Duplo clique fora de C:\OrionAgente = instalar. Em C:\OrionAgente (tarefa agendada) ou com --executar = coletar.
+  if (process.pkg && os.platform() === 'win32' && !instalada && !args.includes('--executar') && process.stdout.isTTY) process.exit(await instalar());
+  iniciarColeta();
+}
+if (require.main === module) main();
+module.exports = { novaSessao, detectSubnets, normalizarSubnet, enviarDados, instalar, desinstalar, loadConfig, resolverContadores, ehEnderecoPrivado };
