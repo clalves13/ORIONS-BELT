@@ -615,8 +615,10 @@ Removidos: `Dockerfile` (configurado pra Cloud Run, não usado — deploy atual 
 Ao tentar enviar o `.exe` corrigido (36.9MB) pela tela **Configurações → Monitor → Enviar Executável**, erro: `File size too large. Got 38743740. Maximum is 10485760` — teto de 10MB do Cloudinary no plano gratuito para upload direto. Decisão adiada entre duas opções (ver pendências).
 
 ### Pendências em aberto (atualizado 09/07/2026, sessão 12)
-- [ ] **Resolver limite do Cloudinary** — opção rápida: trocar `upload_stream` por `upload_large_stream` (chunked, sem limite de 10MB, sem trocar de provedor); opção estrutural: migrar de vez pro Cloudflare R2 (já estava planejado por custo, agora também resolve o bloqueio de tamanho)
-- [ ] Confirmar upload do `.exe` corrigido feito com sucesso (`/api/monitor/exe-info` deve retornar a URL nova) — até lá, pacotes baixados por clientes ainda saem com o `.exe` antigo (com o bug do `CFG`)
+- [x] ~~Resolver limite do Cloudinary~~ — **resolvido 10-11/07/2026, mas por um caminho diferente do planejado.** Tentativas nessa ordem: (1) `upload_large_stream` → erro "is not a function", incompatibilidade de SDK; (2) `upload_large` via arquivo temporário → ainda bloqueado, confirmado via suporte oficial do Cloudinary que o limite de 10MB do plano gratuito é **por conta**, não por requisição — chunking não contorna. Decisão final: abandonado o Cloudinary pro `.exe` (não exige cartão, mas R2 exige — outro motivo pra descartar); migrado pra **GitHub Releases** (asset da tag fixa `agente-exe` no próprio repositório, até 2GB por arquivo, gratuito, zero conta nova). Variáveis novas: `GITHUB_TOKEN` (fine-grained PAT, permissão Contents Read/Write) e `GITHUB_REPO=clalves13/ORIONS-BELT`. Também corrigido o download em `/download/pacote-agente/:clienteId`, que não seguia redirecionamento (GitHub Releases redireciona pra CDN — sem isso o pacote saía corrompido).
+- [x] ~~Confirmar upload do `.exe` corrigido feito com sucesso~~ — confirmado 11/07/2026, testado e funcionando via GitHub Releases.
+- [x] **Bug descoberto e corrigido: `showToast()` nunca tinha sido implementada** — função chamada em ~10 pontos do `index.html` (confirmação de upload, cópia de chave, backup, etc.) sem nunca existir no arquivo, causando `ReferenceError` silencioso que mascarava sucesso como erro (foi o que aconteceu no primeiro teste do upload do `.exe` — o upload tinha funcionado, mas o `catch` capturava o erro do `showToast` e mostrava "Erro ao enviar"). Implementada notificação flutuante simples, sem dependência externa.
+- [x] Conta `admin` — perfil corrigido, confirmado funcionando com acesso total.
 - [ ] Teste de campo com impressora real (Konica Minolta bizhub) — habilitar SNMP v1/v2c no equipamento, confirmar community, validar coleta real ponta a ponta
 - [ ] Estender multi-tenant (`tenant_id`) pro módulo de Monitor — hoje só cobre clientes/equipamentos/ordens
 - [ ] Confirmar `orion-agente/package.json` reconstruído (versões de `net-snmp`/`axios`) contra o que era usado antes, rodando `npm install` e comparando comportamento
@@ -626,3 +628,77 @@ Ao tentar enviar o `.exe` corrigido (36.9MB) pela tela **Configurações → Mon
 - [ ] LGPD/auditoria — coleção `audit_log` + política de retenção *(carregada da sessão 11)*
 - [ ] Faturamento automático contador→NF via Focus NFe ou PlugNotas *(carregada da sessão 11)*
 - [ ] Separação física em monorepo — só depois do multi-tenant estar pronto *(carregada da sessão 11)*
+
+
+---
+
+## Sessão 13 — 24–29/11/2026 — Primeira instalação real do agente, monitor em produção, fechamento por leitura, Painéis e perfil fiscal
+
+> **Como ler esta seção:** cada item diz se foi *testado em ambiente simulado* (banco/impressora/Windows simulados) ou *validado em campo*. Até 29/11 **quase nada foi validado em campo com dados reais** — o deploy do Render ficou instável (ver "Infraestrutura") e o agente novo ainda não foi reinstalado no cliente.
+
+### Contexto
+Primeira instalação real do agente (v1.0.1) no cliente **OTSC Outsourcing LTDA** (rede 192.168.15.0/24): Xerox VersaLink C405 (duas máquinas, séries 4HX822010 e 4HX569258), VersaLink B400, WorkCentre 7855 e 2 impressoras USB (EPSON L3150, etiquetadora 4BARCODE). A coleta SNMP funcionou; o envio ao servidor e vários detalhes não.
+
+### Agente — correções (versões 1.0.1 → 1.0.4; o usuário enviou uma 1.0.5 em 29/11)
+- **Causa raiz de "404" e "Cliente ID vazio":** dentro do `.exe` gerado pelo `pkg`, `__dirname` aponta para uma pasta virtual interna, então o `config.json` ao lado do `.exe` nunca era lido e o agente subia com o padrão (URL do Railway, sem chave). Corrigido com `BASE_DIR = path.dirname(process.execPath)` quando `process.pkg`. *Testado simulado.*
+- **WMIC removido** (não existe nas versões recentes do Windows) → PowerShell `Get-CimInstance Win32_Printer`, só portas `USB*`. *Testado simulado.*
+- **Status "other":** a Xerox responde `hrPrinterStatus=1`; agora usa `hrDeviceStatus` como alternativa (log mostra os dois valores brutos). **Erros das impressoras:** `hrPrinterDetectedErrorState` era convertido em texto e os bits se perdiam (nunca detectava nada); agora vai em hexadecimal e é decodificado pela RFC 2790. Efeito: passam a existir alertas reais (toner baixo, bandeja vazia etc.).
+- **Contadores P&B / Color da Xerox:** OIDs `1.3.6.1.4.1.253.8.53.13.2.1.6.1.20.34` (preto) e `.20.33` (colorido), de referências públicas (XEROX-HOST-RESOURCES-EXT-MIB e relatos de uso). **NÃO validado nas impressoras do cliente** — no 1º ciclo conferir no log se P&B + Color ≈ total (o agente loga divergência). Equipamento monocromático: P&B = total, Color = 0, marcado `contadores_origem: inferido-mono` (aparece como "Inferido" no detalhe do card). Quando a impressora não informa a divisão, o valor é `null` ("—" no painel), nunca 0.
+- **Amostra SNMP:** o agente envia uma amostra bruta da MIB na primeira rodada; no detalhe do card há o botão **🔧 Amostra SNMP** (administradores) — útil para descobrir OIDs de outros fabricantes.
+- **Robustez (1.0.4):** envio com 3 tentativas (timeout 60 s; o Render gratuito leva 30 s–2 min para acordar; 4xx não é repetido), varredura de **todas as redes privadas reais** (ignora VirtualBox/WSL/VPN; `subnets` no config.json), **SNMP v3 opcional** (`snmpV3` no config.json; API conferida contra o `net-snmp` real, não contra uma impressora v3), ciclos sem sobreposição, `config.json` com BOM não quebra mais.
+- **Instalação como tarefa agendada do Windows** (SYSTEM, ao iniciar o PC, sem janela, reinicia se cair): duplo clique como administrador fora de `C:\OrionAgente` instala e inicia; `--executar` roda sem instalar; `--desinstalar` remove. O `LEIA-ME` do pacote prometia "serviço do Windows", mas o código nunca fazia isso — agora faz. **NÃO testado em Windows real.** Conferir com `schtasks /Query /TN OrionAgente` e `C:\OrionAgente\agente.log`.
+- **agent.js 1.0.5 (enviado pelo usuário em 29/11):** conferido por checklist que mantém todos os recursos acima (BASE_DIR, OIDs .33/.34, retry, sub-redes, v3, tarefa agendada, sem WMIC) e que a sintaxe é válida; **não foi rodada a suíte de testes funcionais contra ele**.
+
+### Servidor / Monitor
+- **Bug dos cards duplicados:** a telemetria USB criava um card novo a cada 15 min (filtro por nome, mas o documento gravava `ip:null`). Agora identidade USB = tipo+nome, com limpeza automática dos duplicados. *Testado simulado.*
+- O dado real **substitui o card simulado** do mesmo nº de série; equipamento que muda de IP atualiza o card existente (por série).
+- **Online/Offline dinâmico:** mais de 45 min sem contato = OFFLINE (antes só era marcado quando o mesmo cliente enviava de novo, então PC desligado nunca virava offline). Etiqueta ONLINE/OFFLINE no card; "Sem contato — último Xh atrás".
+- **Excluir card** (administrador): oculta (`oculta:true`), o agente continua enviando mas o card não volta; "Mostrar excluídos" + "Restaurar". Contador "—" quando não informado.
+- Telemetria com P&B=0 e Color=0 e total>0 (agente antigo 1.0.1) é tratada como "não informado".
+- `monitor_key` passou a ser gravada nas impressoras reais (antes só o simulador gravava; zerava "clientes" do dashboard).
+- **Portal do cliente × chamados:** o chamado aberto pelo portal era gravado **sem `tenant_id`** e não aparecia na lista de OS do sistema (que filtra por empresa). Corrigido + ajuste automático na inicialização das OS órfãs (`origem:'portal'` sem `tenant_id`). *Testado simulado; confirmar abrindo um chamado de teste no portal.* O `portal.html` não foi lido.
+- `LEIA-ME` do pacote do agente reescrito para refletir o instalador real.
+- **Não feito:** multi-tenant nas rotas do Monitor (coleções `monitor_*` ainda sem `tenant_id`; qualquer empresa veria todas as impressoras).
+
+### Financeiro
+- **Já existia (conferido no código, não em produção):** contas a pagar/receber com parcelas e recorrência, estorno de baixa, exclusão de série, fluxo de caixa projetado de 12 meses (com PREVISÃO dos contratos), DRE, Curva ABC (em **Relatórios → Curva ABC**), prazos médios, auditoria, bancos/extrato/conciliação, fechamento de contratos por leitura (preparar do monitoramento, rascunho, faturar → cria conta a receber), configuração fiscal e cadastro de serviços com ISS.
+- **Novo — aba 📈 Painéis** (somente leitura): 7 painéis (Lançamentos, Contas, Vendas e serviços, Contratos e fechamentos, Bancos, Fiscal, Auditoria). Previsão sempre marcada PREVISÃO. *Testado com dados simulados e em navegador.*
+- **Novo — Fechamento de contratos:** botão **📡 Preparar todos do mês** (cria rascunhos de todos os contratos de franquia sem fechamento; **nada é faturado nem enviado**); contrato mostra franquia P&B **e Color** e valor do excedente; resumo enxuto no modal (lista de impressoras com cópias, total, franquia, excedente, **fixos** e **TOTAL**; leituras detalhadas recolhidas); nomes curtos; impressoras sem contador (USB) ficam fora; avisos agrupados e recolhidos; correção de duas armadilhas (agente antigo 0/0 e divisão P&B/Color só em uma das pontas do mês, que gerava páginas erradas).
+- **Perfil fiscal selecionável (feito pelo usuário em 29/11 e revisado):** `public/dados/cnae_subclasses_2_3.json` (**1.332 subclasses**, conferido contra a planilha oficial IBGE/CONCLA CNAE-Subclasses 2.3: 0 divergências) e `public/dados/municipios_ibge_2025.json` (**5.571 municípios**, DTB 2025: 0 divergências; Belo Horizonte = 3106200). Servidos por `/dados`. Tela Fiscal → Configuração: UF → município (MG = 853 opções), CNAE principal com busca, CNAEs secundários; o PUT `/api/financeiro/config` valida CNAE e que o `municipio_ibge` pertence à UF. *Testado em navegador com API simulada.*
+
+### Decisões (não reverter)
+- **O Orion é um SaaS comercial, não um sistema da OTSC.** Campos tributários selecionáveis (regime, município, CNAEs); tributos são **sugestão editável** com aviso "confirme com seu contador" — nunca verdade embutida. Regras **nacionais** (Simples, retenções federais por regime) podem vir como padrão; dados **municipais** (alíquota ISS, código de tributação, substituição) ficam em tabela editável por empresa.
+- A natureza fiscal de cada cobrança (locação / serviço / produto) é **escolha da empresa**; o sistema oferece as opções e calcula depois.
+- **Boleto fica para depois.** Emissão de nota: **assistida** (o Orion prepara o espelho; a emissão é feita no emissor), sem certificado digital nem provedor pago por enquanto.
+- BH adota a **NFS-e Nacional** (emissor municipal e modelo ABRASF descontinuados — fonte: PBH). Campos de IBS/CBS exigidos para regime regular desde 03/08/2026 (fonte: PBH); se valem para optante do Simples, é o contador quem diz.
+- Dados da empresa OTSC (SC TECNOLOGIA LTDA, CNPJ 40.194.655/0001-62, CNAE principal 7733-1/00, secundários 4751-2/01 e 4789-0/07, "optante do Simples") vieram de um texto de terceiro e **não foram confirmados** — a busca pública não encontrou o CNPJ. Confirmar com o contador antes de usar em nota.
+
+### Infraestrutura e processo
+- **Render:** o auto-deploy não é confiável nesta conta; plano gratuito dorme após 15 min. Incidente em 29/11: um `package.json` do **agente** estava na **raiz** do projeto e impedia o deploy (o Render usa o da raiz); corrigido pelo usuário restaurando o backup. O `package.json` da raiz correto é `orion-at` 7.1.0 (express, mongodb, connect-mongo, express-session, multer, cloudinary, nodemailer, bcryptjs, streamifier); o do agente (`orion-agente`, script `build`) fica só em `orion-agente/`. Receita de verificação antes do deploy manual: `findstr` no arquivo local e `git show origin/main:<arquivo> | findstr` no GitHub.
+- **`publicar.bat`** (na raiz ou na área de trabalho): verifica o `server.js` (`node --check`), envia só `server.js`, `public/`, `PROGRESSO.md` e os dois arquivos do agente (nunca exclusões) e **registra automaticamente cada envio neste arquivo** (seção "Registro automático de envios") via `registrar-progresso.js`.
+- **Lição:** o `index.html` do usuário passou a divergir do meu (ele integrou o perfil fiscal). Sempre trabalhar a partir do arquivo **atual** do usuário; copiar um arquivo entregue por cima apaga edições manuais — rodar `git status` antes.
+- Docker/Railway: `Dockerfile`, `.dockerignore`, `railway.toml` e `public/orion-theme-v8.css` foram removidos (já registrado na sessão 12); o Render usa Node nativo (`npm install` + `node server.js`).
+
+### Pendências em aberto (atualizado 29/11/2026, sessão 13)
+Substitui a lista da sessão 12 onde houver conflito (o "teste de campo" foi feito em 24/11 com Xerox, não com a bizhub).
+**Validação (primeiro de tudo):**
+- [ ] Deploy do Render ficar "Live" com o código desta sessão e confirmar no site: aba Painéis, Curva ABC em Relatórios, "Preparar todos do mês", card de contrato com Color, perfil fiscal (UF/município/CNAE), monitor com ONLINE/OFFLINE e Excluir.
+- [ ] Enviar o novo `.exe` (agente 1.0.5) em Configurações → Monitor → Enviar Executável, baixar o pacote do cliente de novo e **instalar no cliente** (apagar o 1.0.1). Conferir `schtasks /Query /TN OrionAgente`, `agente.log` e **P&B + Color ≈ total**.
+- [ ] Cadastrar os **números de série** dos equipamentos do cliente (várias máquinas aparecem como "fora do cadastro"); conferir se são duas C405 mesmo (séries 4HX822010 e 4HX569258).
+- [ ] Primeiro **fechamento completo** de um mês com contadores reais (dezembro; novembro tem "início aproximado").
+- [ ] Abrir um chamado de teste no portal e ver na lista de OS.
+**Construir (ordem):**
+- [ ] Natureza fiscal por item cobrado (locação/serviço/produto) + tributos **sugeridos** por regime (Simples: retenções federais zero por padrão), editáveis, com registro de quem confirmou.
+- [ ] **Espelho da nota** gerado a partir do fechamento (tomador, descrição, valores por natureza, tributos); nota única por cliente.
+- [ ] **E-mail ao cliente com conferência manual** (rascunho → conferido → enviado; botão travado até conferir; registro em auditoria).
+- [ ] Avisos automáticos nas datas do contrato (Render gratuito dorme: usar agendador externo chamando uma rota protegida por token).
+- [ ] Transparência de faturamento no **portal do cliente** (contador atual, franquia, excedente, histórico da própria leitura) — precisa ler `portal.html`.
+- [ ] Multi-tenant nas rotas do Monitor (`monitor_*` sem `tenant_id`) e levantamento geral de rotas sem `requireAuth`.
+**Depende de terceiros:** parâmetros do contador (regime/alíquota efetiva, classificação do excedente: locação ou serviço, CNAE de serviço habilitado na Inscrição Municipal, clientes substitutos tributários); banco/provedor do boleto; modelo real do relatório de gestão fiscal; certificado digital (só se um dia houver emissão automática).
+**Carregadas das sessões anteriores:** permissão do `orion_db_user`; renomear `orion_at` → Orion Belt; certificado OV de code signing; LGPD/auditoria (retenção); separação em monorepo; Focus NFe/PlugNotas (só se mudar a decisão de nota assistida).
+**Próxima fase planejada:** design visual do Orion (depois de fechar as pendências acima).
+
+## Registro automático de envios (gerado pelo publicar.bat)
+_Cada envio feito pelo `publicar.bat` acrescenta uma linha aqui (data, mensagem digitada e arquivos). Detalhes e decisões ficam nas seções de sessão acima._
+
+- 29/11/2026 — registro inicial: sessão 13 documentada (PROGRESSO.md e HANDOFF atualizados)
