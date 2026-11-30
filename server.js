@@ -150,7 +150,7 @@ const PERFIS = {
   // e contratos (valores de contrato/MRR real). Além disso, é 100% somente-leitura — ver middleware
   // bloqueiaEscritaDemo logo abaixo, que barra qualquer POST/PUT/DELETE para esse perfil no backend
   // (não depende só de esconder botão na tela, que poderia ser burlado chamando a API direto).
-  demo:           { label:'Demonstração',  modulos:['dashboard','os','lab','historico','estoque','supr-cli','clientes','equipamentos','agenda','logistica','relatorios','notificacoes'] },
+  demo:           { label:'Demonstração',  modulos:['dashboard','os','lab','historico','estoque','supr-cli','clientes','equipamentos','agenda','logistica','relatorios','notificacoes','financeiro'] },
 };
 app.get('/api/perfis', requireAuth, (req,res) => {
   res.json(Object.entries(PERFIS).map(([k,v])=>({value:k, label:v.label, modulos:v.modulos})));

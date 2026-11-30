@@ -7917,9 +7917,9 @@ const PERFIS_ACESSO={
   comercial:     {label:'Comercial',cor:'#e0103a',desc:'Dashboard, Clientes, OS, Estoque, Histórico',abas:['dashboard','clientes','os','estoque','historico']},
   financeiro:    {label:'Financeiro',cor:'var(--nv)',desc:'Dashboard, OS, Histórico, Relatórios',abas:['dashboard','os','historico','relatorios']},
   rh:            {label:'RH',cor:'#8899bb',desc:'Técnicos, Usuários, Dashboard',abas:['tecnicos','usuarios','dashboard']},
-  demo:          {label:'Demonstração',cor:'#8899bb',desc:'Somente visualização — sem Usuários, Financeiro, Técnicos ou Contratos, e sem poder criar/editar/excluir nada',abas:['dashboard','os','lab','historico','estoque','supr-cli','clientes','equipamentos','logistica','relatorios']},
+  demo:          {label:'Demonstração',cor:'#8899bb',desc:'Somente visualização — sem Usuários, Técnicos ou Contratos, e sem poder criar/editar/excluir nada',abas:['dashboard','os','lab','historico','estoque','supr-cli','clientes','equipamentos','logistica','financeiro','relatorios']},
 };
-const LABELS_ABAS={dashboard:'Dashboard',os:'OS/Atend.',lab:'Laboratório',historico:'Histórico',estoque:'Estoque','supr-cli':'Suprimentos',clientes:'Clientes',tecnicos:'Técnicos',usuarios:'Usuários',logistica:'Logística',relatorios:'Relatórios'};
+const LABELS_ABAS={dashboard:'Dashboard',os:'OS/Atend.',lab:'Laboratório',historico:'Histórico',estoque:'Estoque','supr-cli':'Suprimentos',clientes:'Clientes',tecnicos:'Técnicos',usuarios:'Usuários',logistica:'Logística',financeiro:'Financeiro',relatorios:'Relatórios'};
 let G_recLog=[];
 
 function setRoleFromPerfil(){
@@ -11336,9 +11336,9 @@ const PERFIS_MODULOS = {
   comercial:      ['dashboard','os','agenda','historico','clientes','equipamentos','contratos','notificacoes'],
   administrativo: ['dashboard','os','agenda','lab','historico','estoque','supr-cli','clientes','equipamentos','logistica','contratos','notificacoes','relatorios'],
   // Espelha exatamente a lista do backend (PERFIS.demo em server.js) — nunca mostra
-  // usuarios, financeiro, tecnicos ou contratos. Além disso é somente-leitura (ver
+  // usuarios, tecnicos ou contratos (financeiro liberado só para visualização). Além disso é somente-leitura (ver
   // bloqueiaEscritaDemo no server.js, que bloqueia POST/PUT/DELETE de verdade).
-  demo:           ['dashboard','os','lab','historico','estoque','supr-cli','clientes','equipamentos','agenda','logistica','relatorios','notificacoes'],
+  demo:           ['dashboard','os','lab','historico','estoque','supr-cli','clientes','equipamentos','agenda','logistica','financeiro','relatorios','notificacoes'],
 };
 
 function applyPermissoes(user) {
