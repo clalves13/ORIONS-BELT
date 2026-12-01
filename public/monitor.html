@@ -463,8 +463,9 @@ async function verDetalhes(id) {
     { l:'Páginas Total', v: fmtC(imp.paginas_total) },
     { l:'Páginas P&B',   v: fmtC(imp.paginas_pb) },
     { l:'Páginas Color', v: fmtC(imp.paginas_color) },
-    { l:'Origem P&B/Color', v: ({fabricante:'Lido da impressora', 'fabricante-mono':'Lido da impressora (monocromática)', 'inferido-mono':'Inferido: monocromática (P&B = total)', marcadores:'Lido (tabela padrão)', generico:'Não verificado'})[imp.contadores_origem] || 'Não informado' },
+    { l:'Origem P&B/Color', v: ({fabricante:'Lido da impressora', 'fabricante-descr':'Lido da impressora (por descrição)', 'fabricante-mono':'Lido da impressora (monocromática)', 'inferido-mono':'Inferido: monocromática (P&B = total)', marcadores:'Lido (tabela padrão)', generico:'Não verificado'})[imp.contadores_origem] || 'Não informado' },
     { l:'Último Contato', v: tempoRelativo(imp.ultimo_contato) },
+    { l:'Versão do Agente', v: imp.agente_ver || '—' },
     { l:'Tambor',        v: imp.drum_pct !== null ? imp.drum_pct+'%' : '—' },
     { l:'Papel Bandeja', v: imp.papel_nivel !== null ? imp.papel_nivel+'%' : '—' },
   ].map(x => `<div class="info-item"><div class="info-label">${x.l}</div><div class="info-val">${x.v}</div></div>`).join('');

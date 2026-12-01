@@ -19,7 +19,7 @@ const readline = require('readline');
 
 // ─── CONFIGURAÇÃO ────────────────────────────────────────────────────────────
 
-const AGENT_VERSION = '1.0.5';
+const AGENT_VERSION = '1.0.6';
 const INSTALL_DIR = 'C:\\OrionAgente';
 const TASK_NAME = 'OrionAgente';
 const URL_PADRAO = 'https://orions-belt-bcpq.onrender.com';
@@ -561,7 +561,7 @@ function calcPct(cur, max) {
   const m = parseInt(max, 10);
 
   if (!m || m <= 0 || isNaN(c) || isNaN(m)) return null;
-  if (c < 0) return 0;
+  if (c < 0) return null; // -1/-2/-3 = nível não informado pela impressora (não é 0%)
 
   return Math.round((c / m) * 100);
 }
@@ -718,9 +718,136 @@ async function lerContadoresPorMarcador(ip) {
   return null;
 }
 
+
+// ─── SUPRIMENTOS PELA TABELA PADRÃO (identifica a cor pela descrição) ────────
+// Cada fabricante usa uma ordem diferente de linhas (a linha 1 nem sempre é o preto).
+// Por isso o agente lê a tabela inteira e descobre a cor pelo texto do suprimento.
+
+const RE_SUP_IGNORAR = /waste|res[ií]du|coletor|collect|fuser|fusor|transfer|belt|correia|roller|rolo|developer|revelador|oil|[oó]leo|maintenance|manuten|kit|staple|grampo/i;
+const RE_SUP_TAMBOR = /drum|cilindro|imaging|opc|photo|fotocond/i;
+
+function classificarCor(txt) {
+  const t = String(txt || '').toLowerCase();
+
+  if (/black|preto|negro|noir|(^|[^a-z])(k|bk)([^a-z]|$)/.test(t)) return 'preto';
+  if (/cyan|ciano|(^|[^a-z])c([^a-z]|$)/.test(t)) return 'ciano';
+  if (/magenta|(^|[^a-z])m([^a-z]|$)/.test(t)) return 'magenta';
+  if (/yellow|amarelo|jaune|(^|[^a-z])y([^a-z]|$)/.test(t)) return 'amarelo';
+
+  return null;
+}
+
+async function lerSuprimentos(ip) {
+  const itens = await snmpWalk(ip, '1.3.6.1.2.1.43.11.1.1', 400);
+  const linhas = {};
+
+  for (const it of itens) {
+    const m = it.oid.match(/^1\.3\.6\.1\.2\.1\.43\.11\.1\.1\.(\d+)\.(\d+)\.(\d+)$/);
+
+    if (!m) continue;
+
+    const idx = m[2] + '.' + m[3];
+
+    (linhas[idx] = linhas[idx] || {})[+m[1]] = it.value;
+  }
+
+  if (!Object.keys(linhas).length) return null;
+
+  // nomes dos corantes (prtMarkerColorantValue) — apoio quando a descrição não traz a cor
+  const corantes = {};
+  const cit = await snmpWalk(ip, '1.3.6.1.2.1.43.12.1.1', 100).catch(() => []);
+
+  for (const it of cit) {
+    const m = it.oid.match(/^1\.3\.6\.1\.2\.1\.43\.12\.1\.1\.(\d+)\.(\d+)\.(\d+)$/);
+
+    if (m && +m[1] === 4) corantes[m[2] + '.' + m[3]] = valorLegivel(it.value);
+  }
+
+  const res = {};
+
+  for (const [idx, l] of Object.entries(linhas)) {
+    const desc = l[6] != null ? valorLegivel(l[6]) : '';
+    const tipo = parseInt(l[5], 10);
+    const max = parseInt(l[8], 10);
+    const cur = parseInt(l[9], 10);
+
+    if (!Number.isFinite(max) || !Number.isFinite(cur)) continue;
+    if (tipo === 4 || tipo === 8) continue; // resíduo
+
+    if (RE_SUP_TAMBOR.test(desc) && !/waste|res[ií]du/i.test(desc)) {
+      if (!res.drum) res.drum = { cur, max };
+      continue;
+    }
+
+    if (RE_SUP_IGNORAR.test(desc)) continue;
+
+    const dev = idx.split('.')[0];
+    const nomeCorante = corantes[dev + '.' + parseInt(l[3], 10)] || '';
+    const cor = classificarCor(desc) || classificarCor(nomeCorante);
+
+    if (cor && !res[cor]) res[cor] = { cur, max, desc };
+  }
+
+  return res;
+}
+
+// ─── CONTADORES XEROX POR DESCRIÇÃO ──────────────────────────────────────────
+// A Xerox expõe vários contadores (impressões, cópias, grande formato...). Só aceita
+// quando existe UM único candidato claro para P&B e para Color — nunca chuta número.
+
+async function lerContadoresXerox(ip) {
+  const itens = await snmpWalk(ip, '1.3.6.1.4.1.253.8.53.13.2.1', 900);
+  const linhas = {};
+
+  for (const it of itens) {
+    const m = it.oid.match(/^1\.3\.6\.1\.4\.1\.253\.8\.53\.13\.2\.1\.(\d+)\.1\.(\d+)\.(\d+)$/);
+
+    if (!m) continue;
+
+    const chave = m[1] + '.' + m[3];
+
+    (linhas[chave] = linhas[chave] || {})[+m[2]] = it.value;
+  }
+
+  const RE_COR = /colou?r|\bcor(es)?\b|colorid/i;
+  const RE_PB = /black|preto|mono|b&w|b\/w|\bbw\b|p&b|\bpb\b/i;
+  const RE_IMPR = /impress|print|p[aá]gina|page/i;
+  const RE_FORA = /large|grande|a3|tabloid|duplex|copy|c[oó]pia|scan|fax|network|rede|total|sheet|folha|usage|cleaning|reset/i;
+
+  const pbs = [];
+  const cores = [];
+
+  for (const l of Object.values(linhas)) {
+    const valor = parseInt(l[20], 10);
+
+    if (!Number.isFinite(valor)) continue;
+
+    const texto = Object.entries(l)
+      .filter(([col]) => +col !== 20)
+      .map(([, v]) => (Buffer.isBuffer(v) ? valorLegivel(v) : String(v)))
+      .filter(v => /[A-Za-z]{3,}/.test(v))
+      .join(' | ');
+
+    if (!texto || !RE_IMPR.test(texto) || RE_FORA.test(texto)) continue;
+
+    const ehCor = RE_COR.test(texto);
+    const ehPb = RE_PB.test(texto);
+
+    if (ehCor && !ehPb) cores.push({ valor, texto });
+    else if (ehPb && !ehCor) pbs.push({ valor, texto });
+  }
+
+  if (pbs.length === 1 && cores.length === 1) {
+    return { pb: pbs[0].valor, cor: cores[0].valor };
+  }
+
+  return null;
+}
+
 // ─── DIAGNÓSTICO MIB ─────────────────────────────────────────────────────────
 
-const _dumpFeito = new Set();
+const _dumpFeito = new Map(); // ip -> quando a última amostra foi enviada
+const DUMP_REENVIO_MS = 6 * 60 * 60 * 1000;
 
 const SUBARVORE_FAB = {
   XEROX: '1.3.6.1.4.1.253.8.53.13.2.1',
@@ -736,14 +863,14 @@ async function montarAmostraMib(ip, fabricante) {
     `Amostra SNMP de ${ip} (${fabricante}) em ${new Date().toISOString()}`
   ];
 
-  const bases = ['1.3.6.1.2.1.43.10.2.1'];
+  const bases = ['1.3.6.1.2.1.43.10.2.1', '1.3.6.1.2.1.43.11.1.1', '1.3.6.1.2.1.43.12.1.1'];
 
   if (SUBARVORE_FAB[fabricante]) {
     bases.push(SUBARVORE_FAB[fabricante]);
   }
 
   for (const base of bases) {
-    const itens = await snmpWalk(ip, base, 500);
+    const itens = await snmpWalk(ip, base, 900);
 
     partes.push(`# ${base} (${itens.length} itens)`);
 
@@ -752,15 +879,32 @@ async function montarAmostraMib(ip, fabricante) {
     });
   }
 
-  return partes.join('\n').slice(0, 40000);
+  return partes.join('\n').slice(0, 120000);
 }
 
-function resolverContadores(fabricante, data, marc, ehColor) {
+function _confere(pb, cor, total) {
+  if (total === null || total <= 0) return true;
+
+  return Math.abs((pb + cor) - total) <= Math.max(10, total * 0.01);
+}
+
+function resolverContadores(fabricante, data, marc, ehColor, xer) {
   const total = _numOuNulo(data.pagesTotal);
   const pbV = _numOuNulo(data.pagesBW);
   const corV = _numOuNulo(data.pagesColor);
 
   if (fabricante === 'XEROX' || fabricante === 'MINOLTA') {
+    // 1) OIDs do fabricante, só aceitos se P&B + Color fecham com o total
+    if (pbV !== null && corV !== null && _confere(pbV, corV, total)) {
+      return { pb: pbV, cor: corV, origem: 'fabricante' };
+    }
+
+    // 2) leitura por descrição dos contadores (Xerox), também conferida com o total
+    if (xer && _confere(xer.pb, xer.cor, total)) {
+      return { pb: xer.pb, cor: xer.cor, origem: 'fabricante-descr' };
+    }
+
+    // 3) OIDs do fabricante mesmo sem fechar com o total (fica marcado como divergente)
     if (pbV !== null && corV !== null) {
       return { pb: pbV, cor: corV, origem: 'fabricante' };
     }
@@ -768,20 +912,25 @@ function resolverContadores(fabricante, data, marc, ehColor) {
     if (pbV !== null && corV === null && !ehColor) {
       return { pb: pbV, cor: 0, origem: 'fabricante-mono' };
     }
-
-    if (pbV === null && corV === null && !ehColor && total !== null) {
-      return { pb: total, cor: 0, origem: 'inferido-mono' };
-    }
   }
 
-  if (marc) {
+  if (marc && _confere(marc.pb, marc.cor, total)) {
     return { pb: marc.pb, cor: marc.cor, origem: 'marcadores' };
+  }
+
+  if ((fabricante === 'XEROX' || fabricante === 'MINOLTA') && pbV === null && corV === null && !ehColor && total !== null) {
+    return { pb: total, cor: 0, origem: 'inferido-mono' };
   }
 
   if (fabricante !== 'XEROX' && (pbV !== null || corV !== null)) {
     return { pb: pbV, cor: corV, origem: 'generico' };
   }
 
+  if (marc) {
+    return { pb: marc.pb, cor: marc.cor, origem: 'marcadores' };
+  }
+
+  // não informado: fica nulo (nunca inventa número)
   return { pb: null, cor: null, origem: null };
 }
 
@@ -805,11 +954,19 @@ async function coletarImpressora(ip) {
 
   if (!data) return null;
 
-  const tonerBlackPct = calcPct(data.tonerBlackCur, data.tonerBlackMax);
-  const tonerCyanPct = calcPct(data.tonerCyanCur, data.tonerCyanMax);
-  const tonerMagPct = calcPct(data.tonerMagCur, data.tonerMagMax);
-  const tonerYelPct = calcPct(data.tonerYelCur, data.tonerYelMax);
-  const drumPct = calcPct(data.drumCur, data.drumMax);
+  // Toner: tabela padrão lida por descrição (cor identificada pelo texto); OIDs fixos só como reserva.
+  const sup = fabricante === 'MINOLTA' ? null : await lerSuprimentos(ip).catch(() => null);
+  const pctSup = (k, curK, maxK) => {
+    const v = sup && sup[k] ? calcPct(sup[k].cur, sup[k].max) : null;
+
+    return v !== null ? v : calcPct(data[curK], data[maxK]);
+  };
+
+  const tonerBlackPct = pctSup('preto', 'tonerBlackCur', 'tonerBlackMax');
+  const tonerCyanPct = pctSup('ciano', 'tonerCyanCur', 'tonerCyanMax');
+  const tonerMagPct = pctSup('magenta', 'tonerMagCur', 'tonerMagMax');
+  const tonerYelPct = pctSup('amarelo', 'tonerYelCur', 'tonerYelMax');
+  const drumPct = pctSup('drum', 'drumCur', 'drumMax');
 
   const erros = parseErros(data.printerDetected);
   const marc = await lerContadoresPorMarcador(ip).catch(() => null);
@@ -820,7 +977,8 @@ async function coletarImpressora(ip) {
     tonerYelPct
   ].some(v => v !== null);
 
-  const cont = resolverContadores(fabricante, data, marc, ehColor);
+  const xer = fabricante === 'XEROX' ? await lerContadoresXerox(ip).catch(() => null) : null;
+  const cont = resolverContadores(fabricante, data, marc, ehColor, xer);
 
   const dados = {
     ip,
@@ -836,6 +994,7 @@ async function coletarImpressora(ip) {
     paginas_pb: cont.pb,
     paginas_color: cont.cor,
     contadores_origem: cont.origem,
+    agente_ver: AGENT_VERSION,
     toner: {
       preto: tonerBlackPct,
       ciano: tonerCyanPct,
@@ -864,8 +1023,12 @@ async function coletarImpressora(ip) {
     }
   }
 
-  if (!_dumpFeito.has(ip)) {
-    _dumpFeito.add(ip);
+  const faltaContador = dados.paginas_total > 0 && cont.origem === null;
+  const faltaToner = ehColor && [tonerBlackPct, tonerCyanPct, tonerMagPct, tonerYelPct].some(v => v === null);
+  const ultimaAmostra = _dumpFeito.get(ip);
+
+  if (!ultimaAmostra || ((faltaContador || faltaToner) && Date.now() - ultimaAmostra > DUMP_REENVIO_MS)) {
+    _dumpFeito.set(ip, Date.now());
 
     try {
       dados.mib_amostra = await montarAmostraMib(ip, fabricante);
