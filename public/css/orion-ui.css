@@ -107,3 +107,19 @@ html body .fsec{font-size:11.5px!important;font-weight:700!important;letter-spac
 .ck-opt:hover span{border-color:#93c5fd}
 .ck-opt.ok input:checked+span{background:#ecfdf5;border-color:#34d399;color:#047857}
 .ck-opt.nok input:checked+span{background:#fef2f2;border-color:#f87171;color:#b91c1c}
+
+/* ── v2.4: TODOS os formulários em painel lateral (exceto avisos pequenos) ── */
+.mov:not(#m-forgot):not(#m-reset-sistema):not(#m-webcam):not(#m-help):not(#m-backup):not(#m-troca-serie){align-items:stretch!important;justify-content:flex-end!important;padding:0!important}
+.mov:not(#m-forgot):not(#m-reset-sistema):not(#m-webcam):not(#m-help):not(#m-backup):not(#m-troca-serie)>.modal{max-width:min(780px,100vw)!important;width:100%!important;height:100vh!important;max-height:100vh!important;margin:0!important;border-radius:0!important;display:flex!important;flex-direction:column;animation:oDr .24s cubic-bezier(.2,.8,.2,1)}
+.mov:not(#m-forgot):not(#m-reset-sistema):not(#m-webcam):not(#m-help):not(#m-backup):not(#m-troca-serie)>.modal>.mbody{flex:1;overflow-y:auto}
+/* ── botões: dois tamanhos (36 padrão · 30 compacto), cores suaves ── */
+html body .btn{height:36px;min-width:36px}
+html body .btn-sm,html body .btn-xs{height:30px!important;font-size:12.5px!important}
+html body .btn-primary{background:#3566d6!important;border-color:#3566d6!important}
+html body .btn-primary:hover{background:#2b56b8!important;border-color:#2b56b8!important}
+html body .btn-ghost{border-color:#dbe2ec!important}
+/* rodapé: ações da seção à esquerda · Cancelar/Salvar à direita */
+html body .mfoot{display:flex!important;align-items:center;justify-content:flex-end;gap:10px!important}
+.mfoot-l{display:flex;gap:8px;margin-right:auto;flex-wrap:wrap}
+.mfoot .btn{height:36px;min-width:96px;padding:0 18px!important}
+.mfoot-l .btn{min-width:0;padding:0 14px!important}

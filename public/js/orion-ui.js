@@ -2,7 +2,21 @@
 const _I={play:'<polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/>',eye:'<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',print:'<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'};
 window.OI=n=>'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(_I[n]||'')+'</svg>';
 /* células de ação: junta os botões em uma única linha; títulos de seção sem emoji */
-function tidy(){
+/* rodapé único: botões "+ adicionar / reimportar" de cada seção sobem para o rodapé do formulário */
+function dock(){
+  document.querySelectorAll('.mov').forEach(m=>{
+    const foot=m.querySelector('.mfoot');if(!foot)return;
+    m.querySelectorAll('.mbody button').forEach(b=>{
+      if(b.closest('table,.o-row,.fg,label')||b.dataset.docked)return;
+      const t=(b.textContent||'').trim();if(!/^(\+|📡)|adicionar/i.test(t))return;
+      let L=foot.querySelector('.mfoot-l');if(!L){L=document.createElement('div');L.className='mfoot-l';foot.insertBefore(L,foot.firstChild)}
+      if([...L.children].some(x=>x.textContent.trim()===t)){b.remove();return}
+      b.dataset.docked=1;b.removeAttribute('style');b.className='btn btn-ghost';b.textContent=t.replace(/^📡\s*/,'');
+      L.appendChild(b)});
+    const sec=m.querySelector('.o-sec');
+  });
+}
+function tidy(){dock();
   document.querySelectorAll('td[style*="display:flex"]').forEach(td=>{
     td.style.display='';td.style.flexWrap='';
     if(td.querySelector('.o-acts')||!td.querySelector('button'))return;
