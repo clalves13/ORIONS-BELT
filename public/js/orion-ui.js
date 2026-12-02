@@ -19,7 +19,7 @@ function enhance(g){
     const c=dig(inp.value);if(c.length!==8)return;
     try{const r=await fetch('https://viacep.com.br/ws/'+c+'/json/');const j=await r.json();if(j.erro)return;
       const root=inp.closest('.modal')||document;
-      setv(byLabel(root,/endere[cç]o|logradouro|rua/i),[j.logradouro,j.bairro].filter(Boolean).join(' - '));
+      const bf=byLabel(root,/^\s*bairro/i);setv(byLabel(root,/^\s*(endere[cç]o|logradouro|rua)/i),bf?j.logradouro:[j.logradouro,j.bairro].filter(Boolean).join(' - '));setv(bf,j.bairro);
       setv(byLabel(root,/cidade|munic/i),j.localidade);setv(byLabel(root,/^\s*(uf|estado)/i),j.uf)}catch(e){}});
 }
 const scan=()=>document.querySelectorAll('.fg').forEach(enhance);

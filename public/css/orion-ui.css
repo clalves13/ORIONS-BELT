@@ -45,3 +45,26 @@ html body .fgrid{gap:14px 16px}
 @keyframes oDr{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
 html body .mhd{padding:16px 24px!important}html body .mhd-title{font-size:16px!important;font-weight:700;color:var(--o-ink)!important}
 html body .mbody{padding:20px 24px!important}html body .mfoot{padding:12px 24px!important;background:#f8fafc!important}
+
+/* ── v2.1: linhas finas, botões organizados, cadastro por seções ── */
+html body :is(.card,.dash-card,.scard,.modal,.twrap,.swrap,input,select,textarea,.btn-ghost){border-width:1px!important}
+html body :is(.card,.dash-card,.scard){border-color:#e6ebf2!important;box-shadow:0 1px 2px rgba(15,23,42,.04),0 4px 12px rgba(15,23,42,.03)!important}
+html body hr{border:0;border-top:1px solid #e6ebf2}
+html body table{border-collapse:separate!important;border-spacing:0}
+html body td,html body th{border-left:0!important;border-right:0!important;padding:11px 14px!important}
+html body .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 15px!important;font-size:13px!important;white-space:nowrap;line-height:1;margin:0}
+html body .btn-sm{height:32px;padding:0 12px!important;font-size:12.5px!important}
+html body .btn-xs{height:28px;padding:0 10px!important;font-size:12px!important}
+html body :is(div,span,section):has(>.btn~.btn){display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+html body td>.btn,html body td>button{margin:2px 6px 2px 0}
+html body .mfoot{gap:10px!important}
+.o-sec{display:flex;align-items:center;justify-content:space-between;margin:22px 0 12px;padding-bottom:8px;border-bottom:1px solid #e6ebf2;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#475569}
+.o-sec:first-of-type{margin-top:6px}
+.o-seg{display:inline-flex;background:#f1f5f9;border-radius:10px;padding:3px;margin-bottom:4px}
+.o-seg button{border:0;background:transparent;padding:7px 16px;border-radius:8px;font-size:13px;font-weight:600;color:#64748b;cursor:pointer}
+.o-seg button.on{background:#fff;color:#1d4ed8;box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.o-inline{display:flex;gap:8px}.o-inline input{flex:1;min-width:0}
+.o-row{display:grid;grid-template-columns:1fr 1.3fr auto;gap:8px;margin-bottom:8px}
+.o-row input{border:1px solid #cbd5e1;border-radius:8px;padding:9px 11px;font-size:13px;background:#fff}
+.o-err{color:#dc2626;font-size:11.5px;margin-top:4px;min-height:0}
+html body .fg input.bad{border-color:#dc2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.12)!important}

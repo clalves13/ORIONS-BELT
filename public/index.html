@@ -4231,23 +4231,39 @@ Outros</textarea>
 
 <!-- Cliente -->
 <div class="mov" id="m-cli">
-<div class="modal" style="max-width:580px">
+<div class="modal">
   <div class="mhd"><div class="mhd-title" id="m-cli-title">Novo Cliente</div><button class="btnx" onclick="closeM('m-cli')">×</button></div>
   <div class="mbody">
     <input type="hidden" id="c-id">
+    <div class="o-seg"><button type="button" id="c-t-PJ" class="on" onclick="cliTipo('PJ')">Pessoa jurídica</button><button type="button" id="c-t-PF" onclick="cliTipo('PF')">Pessoa física</button></div>
+    <div class="o-sec">Identificação</div>
     <div class="fgrid fg2">
-      <div class="fg" style="grid-column:1/-1"><label>Nome *</label><input type="text" id="c-nome"></div>
-      <div class="fg" style="grid-column:1/-1"><label>Endereço</label><input type="text" id="c-end"></div>
-      <div class="fg"><label>Cidade</label><input type="text" id="c-cidade"></div>
-      <div class="fg"><label>UF</label><input type="text" id="c-uf" maxlength="2" style="text-transform:uppercase"></div>
-      <div class="fg"><label>CEP</label><input type="text" id="c-cep" maxlength="9" oninput="fmtCEP(this)"></div>
+      <div class="fg"><label id="c-doc-lb">CNPJ</label><div class="o-inline"><input type="text" id="c-doc" onblur="cliDocBlur()"><button type="button" class="btn btn-ghost btn-sm" id="c-doc-btn" onclick="cliBuscaCnpj()">Buscar dados</button></div><div class="o-err" id="c-doc-err"></div></div>
+      <div class="fg" id="c-ie-g"><label>Inscrição estadual</label><input type="text" id="c-ie"></div>
+      <div class="fg" id="c-razao-g" style="grid-column:1/-1"><label>Razão social</label><input type="text" id="c-razao"></div>
+      <div class="fg" style="grid-column:1/-1"><label id="c-nome-lb">Nome fantasia *</label><input type="text" id="c-nome"></div>
+    </div>
+    <div class="o-sec">Contato</div>
+    <div class="fgrid fg2">
       <div class="fg"><label>Contato</label><input type="text" id="c-contato"></div>
       <div class="fg"><label>Telefone</label><input type="text" id="c-tel"></div>
       <div class="fg" style="grid-column:1/-1"><label>E-mail</label><input type="text" id="c-email"></div>
-      <div class="fg" style="grid-column:1/-1"><label>Obs</label><textarea id="c-obs" rows="2"></textarea></div>
     </div>
+    <div class="o-sec">Endereço</div>
+    <div class="fgrid fg2">
+      <div class="fg"><label>CEP</label><input type="text" id="c-cep" maxlength="9"></div>
+      <div class="fg"><label>Número</label><input type="text" id="c-num"></div>
+      <div class="fg" style="grid-column:1/-1"><label>Endereço</label><input type="text" id="c-end"></div>
+      <div class="fg"><label>Bairro</label><input type="text" id="c-bairro"></div>
+      <div class="fg"><label>Complemento</label><input type="text" id="c-compl"></div>
+      <div class="fg"><label>Cidade</label><input type="text" id="c-cidade"></div>
+      <div class="fg"><label>UF</label><input type="text" id="c-uf" maxlength="2" style="text-transform:uppercase"></div>
+    </div>
+    <div class="o-sec">Campos personalizados <button type="button" class="btn btn-ghost btn-xs" onclick="cliExtraAdd()">+ Adicionar campo</button></div>
+    <div id="c-extras"></div>
+    <div class="fg" style="margin-top:14px"><label>Observações</label><textarea id="c-obs" rows="2"></textarea></div>
   </div>
-  <div class="mfoot"><button class="btn btn-ghost" onclick="closeM('m-cli')">Cancelar</button><button class="btn btn-primary" onclick="saveCli()">Salvar</button></div>
+  <div class="mfoot"><button class="btn btn-ghost" onclick="closeM('m-cli')">Cancelar</button><button class="btn btn-primary" onclick="saveCli()">Salvar cliente</button></div>
 </div></div>
 
 <!-- Equipamento -->
@@ -7451,13 +7467,53 @@ async function saveMov(){
 }
 
 // ─── CLIENTES ─────────────────────────────────────────────
+let _cliTipo='PJ';
+function cliTipo(t){_cliTipo=t;const pj=t==='PJ';
+  document.getElementById('c-t-PJ').classList.toggle('on',pj);document.getElementById('c-t-PF').classList.toggle('on',!pj);
+  document.getElementById('c-doc-lb').textContent=pj?'CNPJ':'CPF';
+  ['c-ie-g','c-razao-g','c-doc-btn'].forEach(i=>document.getElementById(i).style.display=pj?'':'none');
+  document.getElementById('c-nome-lb').innerHTML=pj?'Nome fantasia <span class="req">*</span>':'Nome completo <span class="req">*</span>';
+  document.getElementById('c-doc-err').textContent=''}
+function docOk(v){const d=(v||'').replace(/\D/g,'');if(/^(\d)\1+$/.test(d))return false;
+  if(d.length===11){let s=0,r;for(let i=0;i<9;i++)s+=d[i]*(10-i);r=s*10%11%10;if(r!=d[9])return false;s=0;for(let i=0;i<10;i++)s+=d[i]*(11-i);r=s*10%11%10;return r==d[10]}
+  if(d.length===14){const f=n=>{let s=0,p=n-7;for(let i=0;i<n;i++){s+=d[i]*p--;if(p<2)p=9}const r=s%11;return r<2?0:11-r};return f(12)==d[12]&&f(13)==d[13]}return false}
+function cliDocBlur(){const el=document.getElementById('c-doc'),er=document.getElementById('c-doc-err'),d=el.value.replace(/\D/g,'');
+  if(!d){er.textContent='';el.classList.remove('bad');return}
+  const ok=docOk(d);er.textContent=ok?'':(_cliTipo==='PJ'?'CNPJ inválido':'CPF inválido');el.classList.toggle('bad',!ok);
+  if(ok&&d.length===14){if(_cliTipo!=='PJ')cliTipo('PJ');if(!document.getElementById('c-razao').value)cliBuscaCnpj(true)}
+  if(ok&&d.length===11&&_cliTipo!=='PF')cliTipo('PF')}
+async function cliBuscaCnpj(silent){const d=document.getElementById('c-doc').value.replace(/\D/g,''),btn=document.getElementById('c-doc-btn'),er=document.getElementById('c-doc-err');
+  if(d.length!==14||!docOk(d)){if(!silent)er.textContent='Informe um CNPJ válido para buscar.';return}
+  btn.disabled=true;btn.textContent='Buscando…';
+  try{const r=await fetch('https://brasilapi.com.br/api/cnpj/v1/'+d);if(!r.ok)throw 0;const j=await r.json();
+    const set=(id,v)=>{const e=document.getElementById(id);if(e&&v&&!e.value)e.value=v;e&&e.dispatchEvent(new Event('input',{bubbles:true}))};
+    set('c-razao',j.razao_social);set('c-nome',j.nome_fantasia||j.razao_social);set('c-cep',String(j.cep||'').replace(/^(\d{5})(\d{3})$/,'$1-$2'));
+    set('c-end',j.logradouro);set('c-num',j.numero);set('c-bairro',j.bairro);set('c-compl',j.complemento);set('c-cidade',j.municipio);set('c-uf',j.uf);
+    set('c-tel',j.ddd_telefone_1);set('c-email',(j.email||'').toLowerCase());er.textContent=''}
+  catch(e){if(!silent)er.textContent='Não foi possível consultar agora. Preencha manualmente.'}
+  btn.disabled=false;btn.textContent='Buscar dados'}
+function cliExtraAdd(k,v){const w=document.getElementById('c-extras'),d=document.createElement('div');d.className='o-row';
+  d.innerHTML='<input type="text" class="x-k" placeholder="Nome do campo (ex.: Setor, Código interno)"><input type="text" class="x-v" placeholder="Valor"><button type="button" class="btn btn-ghost btn-xs" title="Remover" onclick="this.parentElement.remove()">×</button>';
+  d.querySelector('.x-k').value=k||'';d.querySelector('.x-v').value=v||'';w.appendChild(d);if(k===undefined)d.querySelector('.x-k').focus()}
 function openCliente(id){
-  document.getElementById('m-cli-title').textContent=id?'Editar Cliente':'Novo Cliente';
-  if(id){const c=G.clientes.find(x=>x.id===id);if(!c)return;document.getElementById('c-id').value=c.id;document.getElementById('c-nome').value=c.nome||'';document.getElementById('c-end').value=c.end_logradouro||c.end||'';document.getElementById('c-cidade').value=c.cidade||'';document.getElementById('c-uf').value=c.uf||'';document.getElementById('c-cep').value=c.cep||'';document.getElementById('c-contato').value=c.contato||'';document.getElementById('c-tel').value=c.tel||'';document.getElementById('c-email').value=c.email||'';document.getElementById('c-obs').value=c.obs||'';}
-  else{['c-id','c-nome','c-end','c-cidade','c-uf','c-cep','c-contato','c-tel','c-email','c-obs'].forEach(f=>document.getElementById(f).value='')}
+  const g=x=>document.getElementById(x);g('m-cli-title').textContent=id?'Editar Cliente':'Novo Cliente';g('c-extras').innerHTML='';
+  const ids={'c-id':'id','c-nome':'nome','c-razao':'razao_social','c-doc':'doc','c-ie':'ie','c-contato':'contato','c-tel':'tel','c-email':'email','c-cep':'cep','c-num':'end_numero','c-bairro':'bairro','c-compl':'complemento','c-cidade':'cidade','c-uf':'uf','c-obs':'obs'};
+  const c=id?G.clientes.find(x=>x.id===id):null;if(id&&!c)return;
+  Object.entries(ids).forEach(([el,k])=>g(el).value=c?(c[k]||''):'');
+  g('c-end').value=c?(c.end_logradouro||c.end||''):'';
+  cliTipo(c&&c.tipo_pessoa==='PF'?'PF':'PJ');g('c-doc-err').textContent='';g('c-doc').classList.remove('bad');
+  if(c&&c.doc)g('c-doc').dispatchEvent(new Event('input'));
+  (c&&c.campos_extras||[]).forEach(x=>cliExtraAdd(x.k,x.v));
   openM('m-cli');
 }
-async function saveCli(){const nome=document.getElementById('c-nome').value.trim();if(!nome){alert('Informe o nome.');return}const eid=document.getElementById('c-id').value;const body={nome,end:document.getElementById('c-end').value,cidade:document.getElementById('c-cidade').value,uf:document.getElementById('c-uf').value,cep:document.getElementById('c-cep').value,contato:document.getElementById('c-contato').value,tel:document.getElementById('c-tel').value,email:document.getElementById('c-email').value,obs:document.getElementById('c-obs').value};try{if(eid)await api('PUT',`/api/clientes/${eid}`,body);else await api('POST','/api/clientes',body);await loadAll();closeM('m-cli');renderClientes();}catch(e){alert(e.message)}}
+async function saveCli(){
+  const g=x=>document.getElementById(x).value.trim(),nome=g('c-nome');
+  if(!nome){alert('Informe o nome do cliente.');return}
+  const doc=g('c-doc').replace(/\D/g,'');if(doc&&!docOk(doc)){document.getElementById('c-doc-err').textContent=_cliTipo==='PJ'?'CNPJ inválido':'CPF inválido';document.getElementById('c-doc').focus();return}
+  const campos_extras=[...document.querySelectorAll('#c-extras .o-row')].map(r=>({k:r.querySelector('.x-k').value.trim(),v:r.querySelector('.x-v').value.trim()})).filter(x=>x.k);
+  const eid=g('c-id'),body={nome,tipo_pessoa:_cliTipo,doc,razao_social:g('c-razao'),ie:g('c-ie'),end:g('c-end'),end_numero:g('c-num'),bairro:g('c-bairro'),complemento:g('c-compl'),cidade:g('c-cidade'),uf:g('c-uf'),cep:g('c-cep'),contato:g('c-contato'),tel:g('c-tel'),email:g('c-email'),obs:g('c-obs'),campos_extras};
+  try{if(eid)await api('PUT',`/api/clientes/${eid}`,body);else await api('POST','/api/clientes',body);await loadAll();closeM('m-cli');renderClientes();}catch(e){alert(e.message)}
+}
 async function delCli(id){if(confirm('Excluir cliente e equipamentos?')){await api('DELETE',`/api/clientes/${id}`);await loadAll();renderClientes()}}
 function renderClientes(){
   const q=(document.getElementById('s-cli')?.value||'').toLowerCase();

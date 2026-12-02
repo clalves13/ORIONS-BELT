@@ -267,8 +267,19 @@ app.delete('/api/tecnicos/:id', requireAuth, async (req,res) => { try{await col(
 
 // CLIENTES
 app.get('/api/clientes', requireAuth, async (req,res) => { const d=await tenantCol('clientes', req).find().toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
-app.post('/api/clientes', requireAuth, async (req,res) => { const b=req.body; const monitor_key = crypto.randomBytes(24).toString('hex'); await tenantCol('clientes', req).insertOne({nome:b.nome,end_logradouro:b.end||'',cidade:b.cidade||'',uf:b.uf||'',cep:b.cep||'',contato:b.contato||'',tel:b.tel||'',email:b.email||'',obs:b.obs||'',monitor_key,monitor_ativo:true,monitor_key_criada:now(),created_at:now()}); res.json({ok:true}); });
-app.put('/api/clientes/:id', requireAuth, async (req,res) => { try{const b=req.body; await tenantCol('clientes', req).updateOne({_id:new ObjectId(req.params.id)},{$set:{nome:b.nome,end_logradouro:b.end||'',cidade:b.cidade||'',uf:b.uf||'',cep:b.cep||'',contato:b.contato||'',tel:b.tel||'',email:b.email||'',obs:b.obs||''}}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
+// Campos fiscais e personalizados do cliente (tipo, CPF/CNPJ, IE, endereço completo, campos dinâmicos)
+const clienteExtra = b => ({
+  tipo_pessoa: b.tipo_pessoa==='PF'?'PF':'PJ',
+  doc: String(b.doc||'').replace(/\D/g,'').slice(0,14),
+  razao_social: String(b.razao_social||'').trim().slice(0,160),
+  ie: String(b.ie||'').trim().slice(0,30),
+  end_numero: String(b.end_numero||'').trim().slice(0,20),
+  bairro: String(b.bairro||'').trim().slice(0,80),
+  complemento: String(b.complemento||'').trim().slice(0,80),
+  campos_extras: (Array.isArray(b.campos_extras)?b.campos_extras:[]).slice(0,30).map(x=>({k:String((x&&x.k)||'').trim().slice(0,60),v:String((x&&x.v)||'').trim().slice(0,300)})).filter(x=>x.k)
+});
+app.post('/api/clientes', requireAuth, async (req,res) => { const b=req.body; const monitor_key = crypto.randomBytes(24).toString('hex'); await tenantCol('clientes', req).insertOne({nome:b.nome,end_logradouro:b.end||'',cidade:b.cidade||'',uf:b.uf||'',cep:b.cep||'',contato:b.contato||'',tel:b.tel||'',email:b.email||'',obs:b.obs||'',...clienteExtra(b),monitor_key,monitor_ativo:true,monitor_key_criada:now(),created_at:now()}); res.json({ok:true}); });
+app.put('/api/clientes/:id', requireAuth, async (req,res) => { try{const b=req.body; await tenantCol('clientes', req).updateOne({_id:new ObjectId(req.params.id)},{$set:{nome:b.nome,end_logradouro:b.end||'',cidade:b.cidade||'',uf:b.uf||'',cep:b.cep||'',contato:b.contato||'',tel:b.tel||'',email:b.email||'',obs:b.obs||'',...clienteExtra(b)}}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 app.delete('/api/clientes/:id', requireAuth, async (req,res) => { try{await tenantCol('clientes', req).deleteOne({_id:new ObjectId(req.params.id)}); await tenantCol('equipamentos', req).deleteMany({cliente_id:req.params.id}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
 // EQUIPAMENTOS
