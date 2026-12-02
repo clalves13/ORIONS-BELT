@@ -1,0 +1,47 @@
+/* ORION UI — padrão visual único (carregado por último; não duplicar regras no index.html) */
+:root{--bl:#2563eb;--r:8px;--rlg:14px;--o-ink:#0f172a;--o-mut:#64748b;--o-line:#e2e8f0;--o-bg:#f1f5f9;--o-side:#0b1220;--o-acc:#06b6d4}
+html body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif!important;background:var(--o-bg);color:var(--o-ink);-webkit-font-smoothing:antialiased}
+html body input,html body select,html body textarea,html body button{font-family:inherit!important}
+/* logo vetorial */
+.o-logo{display:flex;align-items:center;gap:10px;line-height:1}
+.o-logo svg{width:38px;height:38px;flex:none;filter:drop-shadow(0 4px 10px rgba(37,99,235,.35))}
+.o-wm{display:flex;flex-direction:column;gap:3px}.o-wm b{font-size:21px;font-weight:700;letter-spacing:-.4px;color:#fff}
+.o-wm i{font-style:normal;font-size:9px;font-weight:600;letter-spacing:.34em;color:#38bdf8}
+.o-logo.on-light .o-wm b{color:#0f172a}.o-logo.on-light .o-wm i{color:#2563eb}
+.llogo .o-logo{justify-content:center;margin-bottom:6px}.llogo .o-logo svg{width:46px;height:46px}.llogo .o-wm b{font-size:26px}
+#sidebar .logo-full{display:none!important}#sidebar .logo-row .o-logo{display:flex}#sidebar .logo-mini{display:none!important}
+#sidebar.collapsed .o-wm{display:none}
+/* menu lateral */
+html body #sidebar{background:var(--o-side)!important;border-right:1px solid #16213a}
+#sidebar .ni{border-radius:8px;margin:1px 8px;color:#9fb0cc;transition:background .15s,color .15s}
+#sidebar .ni:hover{background:rgba(255,255,255,.06);color:#fff}
+#sidebar .ni.active{background:rgba(37,99,235,.2)!important;color:#fff!important;box-shadow:inset 3px 0 0 #3b82f6}
+/* topo, cards, tabelas */
+html body .topbar{background:#fff!important;border-bottom:1px solid var(--o-line)!important;box-shadow:none!important}
+html body .tb-title{font-weight:700;letter-spacing:-.2px}
+html body .card,html body .dash-card,html body .scard{background:#fff;border:1px solid var(--o-line)!important;border-radius:12px!important;box-shadow:0 1px 2px rgba(15,23,42,.04)!important}
+html body th{background:#f8fafc!important;color:#475569!important;font-size:11px!important;font-weight:600!important;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--o-line)!important}
+html body td{border-bottom:1px solid #eef2f7!important}html body tbody tr:hover td{background:#f8fafc}
+/* botões */
+html body .btn{border-radius:8px!important;font-weight:600;transition:all .15s}
+html body .btn-primary{background:var(--bl)!important;border-color:var(--bl)!important;color:#fff!important}
+html body .btn-primary:hover{background:#1d4ed8!important}
+html body .btn-accent{background:var(--o-acc)!important;border-color:var(--o-acc)!important;color:#fff!important}
+html body .btn-ghost{background:#fff;border:1px solid #cbd5e1!important;color:#334155!important}
+html body .btn-ghost:hover{background:#f8fafc}
+html body a[style*="d97706"],html body a[style*="f59e0b"],html body .lforgot{color:var(--bl)!important}
+/* campos */
+html body .fg label{text-transform:none!important;letter-spacing:0!important;font-size:12px!important;font-weight:600!important;color:#334155!important;margin-bottom:5px}
+html body .fg .req{color:#dc2626;margin-left:2px}
+html body .fg input,html body .fg select,html body .fg textarea{border:1px solid #cbd5e1!important;border-radius:8px!important;padding:9px 11px!important;font-size:13px!important;background:#fff!important;min-height:38px}
+html body .fg textarea{min-height:76px}
+html body .fg input:focus,html body .fg select:focus,html body .fg textarea:focus{border-color:var(--bl)!important;box-shadow:0 0 0 3px rgba(37,99,235,.16)!important;outline:none}
+html body .fgrid{gap:14px 16px}
+/* formulários longos em painel lateral */
+.mov{backdrop-filter:blur(2px)}
+:is(#m-cli,#m-cont,#m-os,#m-eq,#m-tec,#m-usr,#m-est,#m-fin,#m-fintit,#m-fconta,#m-fserv,#m-veic,#m-lab,#m-lanc,#m-mov,#m-fped,#m-femit){align-items:stretch!important;justify-content:flex-end!important;padding:0!important}
+:is(#m-cli,#m-cont,#m-os,#m-eq,#m-tec,#m-usr,#m-est,#m-fin,#m-fintit,#m-fconta,#m-fserv,#m-veic,#m-lab,#m-lanc,#m-mov,#m-fped,#m-femit)>.modal{max-width:min(780px,100vw)!important;height:100vh;max-height:100vh!important;border-radius:0!important;display:flex;flex-direction:column;animation:oDr .24s cubic-bezier(.2,.8,.2,1)}
+:is(#m-cli,#m-cont,#m-os,#m-eq,#m-tec,#m-usr,#m-est,#m-fin,#m-fintit,#m-fconta,#m-fserv,#m-veic,#m-lab,#m-lanc,#m-mov,#m-fped,#m-femit)>.modal>.mbody{flex:1}
+@keyframes oDr{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+html body .mhd{padding:16px 24px!important}html body .mhd-title{font-size:16px!important;font-weight:700;color:var(--o-ink)!important}
+html body .mbody{padding:20px 24px!important}html body .mfoot{padding:12px 24px!important;background:#f8fafc!important}
