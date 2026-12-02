@@ -1,3 +1,14 @@
+/* ícones SVG usados nos botões de ação */
+const _I={play:'<polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/>',eye:'<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',print:'<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'};
+window.OI=n=>'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(_I[n]||'')+'</svg>';
+/* células de ação: junta os botões em uma única linha; títulos de seção sem emoji */
+function tidy(){
+  document.querySelectorAll('td[style*="display:flex"]').forEach(td=>{
+    td.style.display='';td.style.flexWrap='';
+    if(td.querySelector('.o-acts')||!td.querySelector('button'))return;
+    const d=document.createElement('div');d.className='o-acts';while(td.firstChild)d.appendChild(td.firstChild);td.appendChild(d)});
+  document.querySelectorAll('.fsec').forEach(e=>{if(e.dataset.t||e.children.length)return;e.dataset.t=1;e.textContent=e.textContent.replace(/^[^\p{L}\p{N}]+/u,'')});
+}
 /* ORION UI — melhorias de interação nos formulários (máscaras, CEP, atalhos). Funciona por rótulo, sem depender de ids. */
 (()=>{
 const dig=v=>(v||'').replace(/\D/g,'');
@@ -22,7 +33,7 @@ function enhance(g){
       const bf=byLabel(root,/^\s*bairro/i);setv(byLabel(root,/^\s*(endere[cç]o|logradouro|rua)/i),bf?j.logradouro:[j.logradouro,j.bairro].filter(Boolean).join(' - '));setv(bf,j.bairro);
       setv(byLabel(root,/cidade|munic/i),j.localidade);setv(byLabel(root,/^\s*(uf|estado)/i),j.uf)}catch(e){}});
 }
-const scan=()=>document.querySelectorAll('.fg').forEach(enhance);
+const scan=()=>{document.querySelectorAll('.fg').forEach(enhance);tidy()};
 new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true});scan();
 /* foco automático ao abrir o formulário */
 new MutationObserver(ms=>ms.forEach(m=>{const e=m.target;if(e.classList&&e.classList.contains('mov')&&e.classList.contains('open'))

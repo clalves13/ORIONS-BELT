@@ -5754,7 +5754,7 @@ function renderOS() {
     const encerrada = os.status==='Concluída'||os.status==='Cancelada';
     const proximoStatus = os.status==='Aberta'?'Em andamento':os.status==='Em andamento'?'Concluída':null;
     const btnStatus = proximoStatus
-      ? `<button class="btn btn-xs" style="background:var(--gnbg);color:var(--gn);border:1px solid var(--gnbd)" onclick="mudarStatusOS('${os.id}','${proximoStatus}')" title="Avançar para ${proximoStatus}">▶ ${proximoStatus==='Em andamento'?'Iniciar':'Concluir'}</button>`
+      ? `<button class="btn btn-success btn-xs" onclick="mudarStatusOS('${os.id}','${proximoStatus}')" title="Avançar para ${proximoStatus}">${OI('play')} ${proximoStatus==='Em andamento'?'Iniciar':'Concluir'}</button>`
       : '';
     // SLA badge
     const slaBadge = (() => {
@@ -5780,13 +5780,13 @@ function renderOS() {
       <td>${origemBadge(os.origem)}</td>
       <td>${slaBadge}</td>
       <td><span class="badge ${sb}">${os.status}</span></td>
-      <td style="white-space:nowrap;display:flex;gap:3px;flex-wrap:wrap">
+      <td><div class="o-acts">
         ${btnStatus}
-        <button class="btn btn-ghost btn-xs" onclick="verDetalhesOS('${os.id}')" title="Ver detalhes">👁</button>
-        <button class="btn btn-ghost btn-xs" onclick="openOS('${os.id}')">Editar</button>
-        <button class="btn btn-success btn-xs" onclick="showOSPreview('${os.id}')">🖨</button>
-        ${!encerrada?`<button class="btn btn-danger btn-xs" onclick="delOS('${os.id}')">×</button>`:''}
-      </td>
+        <button class="btn btn-ghost btn-xs btn-ico" onclick="verDetalhesOS('${os.id}')" title="Ver detalhes">${OI('eye')}</button>
+        <button class="btn btn-ghost btn-xs btn-ico" onclick="openOS('${os.id}')" title="Editar">${OI('edit')}</button>
+        <button class="btn btn-ghost btn-xs btn-ico" onclick="showOSPreview('${os.id}')" title="Imprimir / visualizar">${OI('print')}</button>
+        ${!encerrada?`<button class="btn btn-ghost btn-xs btn-ico btn-ico-danger" onclick="delOS('${os.id}')" title="Excluir">${OI('x')}</button>`:''}
+      </div></td>
     </tr>`;
   }).join('');
 }
@@ -11801,8 +11801,8 @@ function buildCkItems(prefix, values=[]) {
     const ok=values[i]==='ok', nok=values[i]==='nok';
     return `<div style="display:flex;align-items:center;gap:6px;padding:4px 6px;background:${ok?'var(--gnbg)':nok?'var(--rdbg)':'var(--sf2)'};border-radius:6px;border:1px solid ${ok?'var(--gnbd)':nok?'var(--rdbd)':'var(--bd)'}">
       <span style="flex:1;font-size:11px">${item}</span>
-      <label style="font-size:10px;cursor:pointer"><input type="radio" name="${prefix}-${i}" value="ok" ${ok?'checked':''} onchange="updateCkStyle(this,'${prefix}',${i})"> ✅</label>
-      <label style="font-size:10px;cursor:pointer"><input type="radio" name="${prefix}-${i}" value="nok" ${nok?'checked':''} onchange="updateCkStyle(this,'${prefix}',${i})"> ❌</label>
+      <label class="ck-opt ok"><input type="radio" name="${prefix}-${i}" value="ok" ${ok?'checked':''} onchange="updateCkStyle(this,'${prefix}',${i})"><span>OK</span></label>
+      <label class="ck-opt nok"><input type="radio" name="${prefix}-${i}" value="nok" ${nok?'checked':''} onchange="updateCkStyle(this,'${prefix}',${i})"><span>Falha</span></label>
     </div>`;
   }).join('');
 }

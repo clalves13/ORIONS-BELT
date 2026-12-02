@@ -39,9 +39,9 @@ html body .fg input:focus,html body .fg select:focus,html body .fg textarea:focu
 html body .fgrid{gap:14px 16px}
 /* formulários longos em painel lateral */
 .mov{backdrop-filter:blur(2px)}
-:is(#m-cli,#m-cont,#m-os,#m-eq,#m-tec,#m-usr,#m-est,#m-fin,#m-fintit,#m-fconta,#m-fserv,#m-veic,#m-lab,#m-lanc,#m-mov,#m-fped,#m-femit){align-items:stretch!important;justify-content:flex-end!important;padding:0!important}
-:is(#m-cli,#m-cont,#m-os,#m-eq,#m-tec,#m-usr,#m-est,#m-fin,#m-fintit,#m-fconta,#m-fserv,#m-veic,#m-lab,#m-lanc,#m-mov,#m-fped,#m-femit)>.modal{max-width:min(780px,100vw)!important;height:100vh;max-height:100vh!important;border-radius:0!important;display:flex;flex-direction:column;animation:oDr .24s cubic-bezier(.2,.8,.2,1)}
-:is(#m-cli,#m-cont,#m-os,#m-eq,#m-tec,#m-usr,#m-est,#m-fin,#m-fintit,#m-fconta,#m-fserv,#m-veic,#m-lab,#m-lanc,#m-mov,#m-fped,#m-femit)>.modal>.mbody{flex:1}
+:is(#m-log,#m-abast,#m-check,#m-manut,#m-cli,#m-cont,#m-os,#m-eq,#m-tec,#m-usr,#m-est,#m-fin,#m-fintit,#m-fconta,#m-fserv,#m-veic,#m-lab,#m-lanc,#m-mov,#m-fped,#m-femit){align-items:stretch!important;justify-content:flex-end!important;padding:0!important}
+:is(#m-log,#m-abast,#m-check,#m-manut,#m-cli,#m-cont,#m-os,#m-eq,#m-tec,#m-usr,#m-est,#m-fin,#m-fintit,#m-fconta,#m-fserv,#m-veic,#m-lab,#m-lanc,#m-mov,#m-fped,#m-femit)>.modal{max-width:min(780px,100vw)!important;height:100vh;max-height:100vh!important;border-radius:0!important;display:flex;flex-direction:column;animation:oDr .24s cubic-bezier(.2,.8,.2,1)}
+:is(#m-log,#m-abast,#m-check,#m-manut,#m-cli,#m-cont,#m-os,#m-eq,#m-tec,#m-usr,#m-est,#m-fin,#m-fintit,#m-fconta,#m-fserv,#m-veic,#m-lab,#m-lanc,#m-mov,#m-fped,#m-femit)>.modal>.mbody{flex:1}
 @keyframes oDr{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
 html body .mhd{padding:16px 24px!important}html body .mhd-title{font-size:16px!important;font-weight:700;color:var(--o-ink)!important}
 html body .mbody{padding:20px 24px!important}html body .mfoot{padding:12px 24px!important;background:#f8fafc!important}
@@ -93,3 +93,17 @@ html body .badge{border-radius:6px!important;font-weight:600}
 html body .log-tab{background:transparent!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;padding:10px 16px!important;color:#64748b!important;font-weight:600!important;box-shadow:none!important}
 html body .log-tab:hover{color:#0f172a!important}
 html body .log-tab.active{color:#1d4ed8!important;border-bottom-color:#2563eb!important;background:transparent!important}
+
+/* ── v2.3: títulos de seção, ações em linha única, checklist ── */
+html body .fsec{font-size:11.5px!important;font-weight:700!important;letter-spacing:.06em!important;color:#475569!important;border-bottom:1px solid #e6ebf2!important;padding-bottom:8px!important;margin:20px 0 12px!important}
+.o-acts{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
+.o-acts .btn{height:30px!important;padding:0 11px!important}
+.o-acts .btn-ico{width:30px;padding:0!important;color:#64748b!important}
+.o-acts .btn-ico:hover{color:#1d4ed8!important;border-color:#93c5fd!important;background:#eff6ff!important}
+.o-acts .btn-ico-danger:hover{color:#b91c1c!important;border-color:#fca5a5!important;background:#fef2f2!important}
+.ck-opt{cursor:pointer;position:relative}
+.ck-opt input{position:absolute;opacity:0;pointer-events:none}
+.ck-opt span{display:inline-block;padding:3px 11px;border:1px solid #d5dde8;border-radius:6px;font-size:11px;font-weight:600;color:#64748b;background:#fff}
+.ck-opt:hover span{border-color:#93c5fd}
+.ck-opt.ok input:checked+span{background:#ecfdf5;border-color:#34d399;color:#047857}
+.ck-opt.nok input:checked+span{background:#fef2f2;border-color:#f87171;color:#b91c1c}
