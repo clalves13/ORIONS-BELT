@@ -13,7 +13,7 @@ function enhance(g){
   const lb=g.querySelector('label'),inp=g.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=date]),select');
   if(lb&&/\*/.test(lb.textContent)&&!lb.querySelector('.req')&&lb.children.length===0)lb.innerHTML=lb.textContent.replace(/\s*\*/,'<span class="req">*</span>');
   if(!lb||!inp||inp.tagName!=='INPUT')return;
-  const k=kind(lb.textContent);if(!k)return;
+  if(inp.id==='c-doc')return;const k=kind(lb.textContent);if(!k)return;
   inp.setAttribute('inputmode','numeric');inp.addEventListener('input',()=>{const m=MASK[k](inp.value);if(m!==inp.value)inp.value=m});
   if(k==='cep')inp.addEventListener('blur',async()=>{
     const c=dig(inp.value);if(c.length!==8)return;

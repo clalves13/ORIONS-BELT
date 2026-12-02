@@ -68,3 +68,28 @@ html body .mfoot{gap:10px!important}
 .o-row input{border:1px solid #cbd5e1;border-radius:8px;padding:9px 11px;font-size:13px;background:#fff}
 .o-err{color:#dc2626;font-size:11.5px;margin-top:4px;min-height:0}
 html body .fg input.bad{border-color:#dc2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.12)!important}
+
+/* ── v2.2: botões sóbrios e uniformes (vencem os estilos inline antigos) ── */
+html body .btn,html body .btn-sm,html body .btn-xs,html body button.btn{border-radius:6px!important;font-weight:600!important;letter-spacing:0!important;box-shadow:none!important;transform:none!important;border:1px solid transparent}
+html body .btn:active{transform:translateY(1px)!important}
+html body .btn-primary{background:#2563eb!important;border-color:#2563eb!important;color:#fff!important}
+html body .btn-primary:hover{background:#1d4ed8!important;border-color:#1d4ed8!important}
+html body .btn-ghost{background:#fff!important;border:1px solid #d5dde8!important;color:#334155!important}
+html body .btn-ghost:hover{background:#f1f5f9!important;border-color:#b6c2d4!important;color:#0f172a!important}
+html body .btn-accent{background:#eff6ff!important;border:1px solid #bfdbfe!important;color:#1d4ed8!important}
+html body .btn-accent:hover{background:#dbeafe!important}
+html body .btn-success{background:#ecfdf5!important;border:1px solid #a7f3d0!important;color:#047857!important}
+html body .btn-success:hover{background:#d1fae5!important}
+html body .btn-danger{background:#fef2f2!important;border:1px solid #fecaca!important;color:#b91c1c!important}
+html body .btn-danger:hover{background:#fee2e2!important}
+html body .btn svg{flex:none}
+html body td .btn-xs,html body td .btn-sm{height:30px;min-width:30px;padding:0 10px!important}
+html body .btnx{border-radius:6px!important;width:30px;height:30px;color:#64748b!important}
+html body .btnx:hover{background:#f1f5f9!important;color:#0f172a!important}
+html body .swrap{background:#fff!important;border:1px solid #d5dde8!important;border-radius:8px!important;height:36px}
+html body .swrap svg{stroke:#94a3b8!important}html body .swrap input{color:#0f172a!important}
+html body .tb-title>span[style*="linear-gradient"]{background:#eff6ff!important;border:1px solid #dbeafe;box-shadow:none!important;border-radius:8px!important}
+html body .badge{border-radius:6px!important;font-weight:600}
+html body .log-tab{background:transparent!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;padding:10px 16px!important;color:#64748b!important;font-weight:600!important;box-shadow:none!important}
+html body .log-tab:hover{color:#0f172a!important}
+html body .log-tab.active{color:#1d4ed8!important;border-bottom-color:#2563eb!important;background:transparent!important}

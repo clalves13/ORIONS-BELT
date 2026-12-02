@@ -4238,7 +4238,7 @@ Outros</textarea>
     <div class="o-seg"><button type="button" id="c-t-PJ" class="on" onclick="cliTipo('PJ')">Pessoa jurídica</button><button type="button" id="c-t-PF" onclick="cliTipo('PF')">Pessoa física</button></div>
     <div class="o-sec">Identificação</div>
     <div class="fgrid fg2">
-      <div class="fg"><label id="c-doc-lb">CNPJ</label><div class="o-inline"><input type="text" id="c-doc" onblur="cliDocBlur()"><button type="button" class="btn btn-ghost btn-sm" id="c-doc-btn" onclick="cliBuscaCnpj()">Buscar dados</button></div><div class="o-err" id="c-doc-err"></div></div>
+      <div class="fg"><label id="c-doc-lb">CNPJ</label><div class="o-inline"><input type="text" id="c-doc" inputmode="numeric" oninput="cliDocMask(this)" onblur="cliDocBlur()"><button type="button" class="btn btn-ghost btn-sm" id="c-doc-btn" onclick="cliBuscaCnpj()">Buscar dados</button></div><div class="o-err" id="c-doc-err"></div></div>
       <div class="fg" id="c-ie-g"><label>Inscrição estadual</label><input type="text" id="c-ie"></div>
       <div class="fg" id="c-razao-g" style="grid-column:1/-1"><label>Razão social</label><input type="text" id="c-razao"></div>
       <div class="fg" style="grid-column:1/-1"><label id="c-nome-lb">Nome fantasia *</label><input type="text" id="c-nome"></div>
@@ -7473,17 +7473,18 @@ function cliTipo(t){_cliTipo=t;const pj=t==='PJ';
   document.getElementById('c-doc-lb').textContent=pj?'CNPJ':'CPF';
   ['c-ie-g','c-razao-g','c-doc-btn'].forEach(i=>document.getElementById(i).style.display=pj?'':'none');
   document.getElementById('c-nome-lb').innerHTML=pj?'Nome fantasia <span class="req">*</span>':'Nome completo <span class="req">*</span>';
-  document.getElementById('c-doc-err').textContent=''}
+  document.getElementById('c-doc-err').textContent='';cliDocMask(document.getElementById('c-doc'))}
+function cliDocMask(el){const d=el.value.replace(/\D/g,'').slice(0,_cliTipo==='PF'?11:14),p=_cliTipo==='PF'?'000.000.000-00':'00.000.000/0000-00';let o='',i=0;for(const c of p){if(i>=d.length)break;o+=c==='0'?d[i++]:c}el.value=o.replace(/[^0-9]+$/,'');el.classList.remove('bad');const er=document.getElementById('c-doc-err');if(er)er.textContent=''}
+function docOkTipo(v){const d=(v||'').replace(/\D/g,'');return d.length===(_cliTipo==='PF'?11:14)&&docOk(d)}
 function docOk(v){const d=(v||'').replace(/\D/g,'');if(/^(\d)\1+$/.test(d))return false;
   if(d.length===11){let s=0,r;for(let i=0;i<9;i++)s+=d[i]*(10-i);r=s*10%11%10;if(r!=d[9])return false;s=0;for(let i=0;i<10;i++)s+=d[i]*(11-i);r=s*10%11%10;return r==d[10]}
   if(d.length===14){const f=n=>{let s=0,p=n-7;for(let i=0;i<n;i++){s+=d[i]*p--;if(p<2)p=9}const r=s%11;return r<2?0:11-r};return f(12)==d[12]&&f(13)==d[13]}return false}
 function cliDocBlur(){const el=document.getElementById('c-doc'),er=document.getElementById('c-doc-err'),d=el.value.replace(/\D/g,'');
   if(!d){er.textContent='';el.classList.remove('bad');return}
-  const ok=docOk(d);er.textContent=ok?'':(_cliTipo==='PJ'?'CNPJ inválido':'CPF inválido');el.classList.toggle('bad',!ok);
-  if(ok&&d.length===14){if(_cliTipo!=='PJ')cliTipo('PJ');if(!document.getElementById('c-razao').value)cliBuscaCnpj(true)}
-  if(ok&&d.length===11&&_cliTipo!=='PF')cliTipo('PF')}
+  const ok=docOkTipo(d);er.textContent=ok?'':(_cliTipo==='PJ'?'CNPJ inválido':'CPF inválido');el.classList.toggle('bad',!ok);
+  if(ok&&_cliTipo==='PJ'&&!document.getElementById('c-razao').value)cliBuscaCnpj(true)}
 async function cliBuscaCnpj(silent){const d=document.getElementById('c-doc').value.replace(/\D/g,''),btn=document.getElementById('c-doc-btn'),er=document.getElementById('c-doc-err');
-  if(d.length!==14||!docOk(d)){if(!silent)er.textContent='Informe um CNPJ válido para buscar.';return}
+  if(d.length!==14||!docOk(d)||_cliTipo!=='PJ'){if(!silent)er.textContent='Informe um CNPJ válido para buscar.';return}
   btn.disabled=true;btn.textContent='Buscando…';
   try{const r=await fetch('https://brasilapi.com.br/api/cnpj/v1/'+d);if(!r.ok)throw 0;const j=await r.json();
     const set=(id,v)=>{const e=document.getElementById(id);if(e&&v&&!e.value)e.value=v;e&&e.dispatchEvent(new Event('input',{bubbles:true}))};
@@ -7509,7 +7510,7 @@ function openCliente(id){
 async function saveCli(){
   const g=x=>document.getElementById(x).value.trim(),nome=g('c-nome');
   if(!nome){alert('Informe o nome do cliente.');return}
-  const doc=g('c-doc').replace(/\D/g,'');if(doc&&!docOk(doc)){document.getElementById('c-doc-err').textContent=_cliTipo==='PJ'?'CNPJ inválido':'CPF inválido';document.getElementById('c-doc').focus();return}
+  const doc=g('c-doc').replace(/\D/g,'');if(doc&&!docOkTipo(doc)){document.getElementById('c-doc-err').textContent=_cliTipo==='PJ'?'CNPJ inválido':'CPF inválido';document.getElementById('c-doc').focus();return}
   const campos_extras=[...document.querySelectorAll('#c-extras .o-row')].map(r=>({k:r.querySelector('.x-k').value.trim(),v:r.querySelector('.x-v').value.trim()})).filter(x=>x.k);
   const eid=g('c-id'),body={nome,tipo_pessoa:_cliTipo,doc,razao_social:g('c-razao'),ie:g('c-ie'),end:g('c-end'),end_numero:g('c-num'),bairro:g('c-bairro'),complemento:g('c-compl'),cidade:g('c-cidade'),uf:g('c-uf'),cep:g('c-cep'),contato:g('c-contato'),tel:g('c-tel'),email:g('c-email'),obs:g('c-obs'),campos_extras};
   try{if(eid)await api('PUT',`/api/clientes/${eid}`,body);else await api('POST','/api/clientes',body);await loadAll();closeM('m-cli');renderClientes();}catch(e){alert(e.message)}
