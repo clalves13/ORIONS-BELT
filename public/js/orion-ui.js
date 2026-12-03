@@ -99,7 +99,9 @@ function bar(){
   let B=document.getElementById('o-actbar');if(!B){B=document.createElement('div');B.id='o-actbar';document.body.appendChild(B)}
   document.querySelectorAll('.o-rec.o-sel').forEach(r=>{if(!vis(r)){r.classList.remove('o-sel');const c=r.querySelector('.o-cb');if(c)c.checked=false}}); // sair da tela limpa a seleção
   const sel=[...document.querySelectorAll('.o-rec.o-sel')].filter(vis);
-  if(!sel.length){B.classList.remove('on');document.body.classList.remove('o-has-bar');return}
+  if(!sel.length){B.classList.remove('on');B.dataset.sig='';document.body.classList.remove('o-has-bar');return}
+  let sig=sel.map(r=>r.dataset.oid||(r.dataset.oid=++window.__oid||(window.__oid=1))).join(',');
+  if(B.classList.contains('on')&&B.dataset.sig===sig)return;B.dataset.sig=sig;
   const one=sel.length===1,r=sel[0];
   const btns=one?[...r.querySelectorAll('.o-rowbtn')].filter(b=>!b.disabled):[];
   btns.sort((a,b)=>a.classList.contains('btn-danger')-b.classList.contains('btn-danger'));
@@ -114,7 +116,7 @@ function bar(){
   B.querySelector('[data-c]').onclick=()=>{document.querySelectorAll('.o-cb:checked').forEach(c=>c.checked=false);document.querySelectorAll('.o-sel').forEach(x=>x.classList.remove('o-sel'));bar()};
   B.classList.add('on');document.body.classList.add('o-has-bar')}
 let t;const run=()=>{clearTimeout(t);t=setTimeout(()=>{try{prep();bar()}catch(e){}},80)};
-const mo=new MutationObserver(run);mo.observe(document.documentElement,{childList:true,subtree:true});
+const mo=new MutationObserver(ms=>{if(ms.every(m=>m.target.closest&&m.target.closest('#o-actbar')))return;run()});mo.observe(document.documentElement,{childList:true,subtree:true});
 document.querySelectorAll('.page').forEach(p=>mo.observe(p,{attributes:true,attributeFilter:['class']}));run();
 })();
 })();

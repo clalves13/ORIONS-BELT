@@ -148,3 +148,6 @@ html body .swrap input{border:0!important;box-shadow:none!important;background:t
 /* Agenda: botões Mês/Lista pensados para o topo escuro antigo */
 html body .cal-vbtn{background:#fff!important;color:#475569!important;border:1px solid #dbe2ec!important;border-radius:6px!important;height:30px}
 html body .cal-vbtn.active{background:#eff6ff!important;color:#1d4ed8!important;border-color:#bfdbfe!important}
+
+/* barra de ações some enquanto um formulário está aberto (não cobre Salvar/Cancelar) */
+body:has(.mov.open) #o-actbar{display:none!important}
