@@ -19,7 +19,7 @@ function dock(){
 function tidy(){dock();
   document.querySelectorAll('td[style*="display:flex"]').forEach(td=>{
     td.style.display='';td.style.flexWrap='';
-    if(td.querySelector('.o-acts')||!td.querySelector('button'))return;
+    if(td.querySelector('.o-acts')||td.querySelectorAll('button').length<2)return;
     const d=document.createElement('div');d.className='o-acts';while(td.firstChild)d.appendChild(td.firstChild);td.appendChild(d)});
   document.querySelectorAll('.fsec').forEach(e=>{if(e.dataset.t||e.children.length)return;e.dataset.t=1;e.textContent=e.textContent.replace(/^[^\p{L}\p{N}]+/u,'')});
 }
@@ -59,49 +59,46 @@ document.addEventListener('keydown',e=>{const m=document.querySelector('.mov.ope
   else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){const b=m.querySelector('.mfoot .btn-primary');if(b){e.preventDefault();b.click()}}});
 
 /* ══ SELEÇÃO EM LISTAS + BARRA ÚNICA DE AÇÕES ══
-   Cada registro ganha uma caixa de seleção; os botões individuais saem da linha e
-   passam para uma única barra no rodapé, que age sobre o(s) registro(s) marcado(s). */
+   Só atua nas telas da lista abaixo (nada de heurística ampla). Cada registro ganha uma caixa de
+   seleção; os botões da linha saem e passam para uma barra única que age sobre o(s) marcado(s). */
 (()=>{
-const SKIP='.mov,.topbar,.modal,.mfoot,#o-actbar';
-const same=(e)=>{const p=e.parentElement;return p&&[...p.children].filter(x=>x!==e&&x.className===e.className&&x.tagName===e.tagName).length>0};
-function recordOf(g){
-  if(g.closest('tr'))return g.closest('tr');
-  let e=g.parentElement;
-  while(e&&!e.matches('.page,body')){
-    const p=e.parentElement;
-    if(p&&(same(e)||/list|lista|body|grid|cards/i.test(p.id||'')))return e;
-    e=p}
-  return null}
-function groups(){
+const LISTAS=['cli-list','cont-list','tec-grid','scli-list','veic-cards'];            // cartões (filhos diretos do contêiner)
+const TABELAS=['page-os','page-equipamentos','page-estoque','page-usuarios','page-supr-cli']; // tabelas dessas telas
+const vis=e=>e.isConnected&&e.offsetParent!==null;
+function registros(){
   const out=[];
-  document.querySelectorAll('.page button.btn').forEach(b=>{
-    const g=b.parentElement;if(!g||g.dataset.og==='1'||b.closest(SKIP))return;
-    if([...g.children].filter(x=>x.tagName==='BUTTON'&&x.classList.contains('btn')).length>=2){g.dataset.og='1';out.push(g)}});
-  document.querySelectorAll('[data-og="1"]').forEach(g=>{if(!out.includes(g))out.push(g)});
+  LISTAS.forEach(id=>{const c=document.getElementById(id);if(c)[...c.children].forEach(r=>{if(r.querySelector('button.btn'))out.push(r)})});
+  TABELAS.forEach(id=>{const p=document.getElementById(id);if(p)p.querySelectorAll('tbody tr').forEach(r=>{if(!r.closest('.mov')&&r.querySelector('button.btn'))out.push(r)})});
   return out}
+function grupo(r){ // primeiro conjunto de 2+ botões do registro (em cartões com equipamentos, é o do cabeçalho)
+  for(const b of r.querySelectorAll('button.btn')){const g=b.parentElement;
+    if([...g.children].filter(x=>x.tagName==='BUTTON'&&x.classList.contains('btn')).length>=2)return g}
+  return null}
+function hook(all,scope){all.addEventListener('click',e=>e.stopPropagation());
+  all.addEventListener('change',()=>{scope().querySelectorAll('.o-rec').forEach(r=>{const c=r.querySelector('.o-cb');if(c){c.checked=all.checked;r.classList.toggle('o-sel',all.checked)}});bar()})}
 function prep(){
-  const recs=new Map();
-  groups().forEach(g=>{const r=recordOf(g);if(!r||r.closest('.mov'))return;
-    if(r.parentElement&&r.parentElement.closest('[data-orec]')&&r.parentElement.closest('[data-orec]')!==r)return; // registros aninhados mantêm seus botões
-    recs.set(r,g)});
-  recs.forEach((g,r)=>{
+  registros().forEach(r=>{
+    if(r.dataset.orec)return;const g=grupo(r);if(!g)return;
     r.dataset.orec='1';r.classList.add('o-rec');
-    [...g.children].forEach(b=>{if(b.tagName==='BUTTON')b.classList.add('o-rowbtn')});
-    if(r.querySelector(':scope .o-cb,:scope > .o-cb-td'))return;
+    r.querySelectorAll('button.btn').forEach(b=>{if(b.parentElement===g)b.classList.add('o-rowbtn')});
     const cb=document.createElement('input');cb.type='checkbox';cb.className='o-cb';cb.title='Selecionar';
     cb.addEventListener('click',e=>e.stopPropagation());cb.addEventListener('change',()=>{r.classList.toggle('o-sel',cb.checked);bar()});
-    if(r.tagName==='TR'){const td=document.createElement('td');td.className='o-cb-td';td.appendChild(cb);r.insertBefore(td,r.firstChild);
-      const hr=r.closest('table').querySelector('thead tr');if(hr&&!hr.querySelector('.o-all')){const th=document.createElement('th');th.className='o-cb-td';th.innerHTML='<input type="checkbox" class="o-cb o-all" title="Selecionar todos">';hr.insertBefore(th,hr.firstChild);hook(th.firstChild,()=>r.closest('table'))}}
-    else{let h=g;while(h.parentElement&&h.parentElement!==r)h=h.parentElement;h.insertBefore(cb,h.firstChild);
-      const p=r.parentElement;if(!p.querySelector(':scope > .o-selbar')){const s=document.createElement('label');s.className='o-selbar';s.innerHTML='<input type="checkbox" class="o-cb o-all"> <span>Selecionar todos</span>';p.insertBefore(s,p.firstChild);hook(s.firstChild,()=>p)}}});
-  document.querySelectorAll('tr.o-rec').forEach(tr=>{const hr=tr.closest('table')?.querySelector('thead tr');if(hr&&!hr.querySelector('.o-all')&&false){}});
+    if(r.tagName==='TR'){
+      const td=document.createElement('td');td.className='o-cb-td';td.appendChild(cb);r.insertBefore(td,r.firstChild);
+      const tb=r.closest('table'),hr=tb.querySelector('thead tr');
+      if(hr&&!hr.querySelector('.o-all')){const th=document.createElement('th');th.className='o-cb-td';th.innerHTML='<input type="checkbox" class="o-cb o-all" title="Selecionar todos">';hr.insertBefore(th,hr.firstChild);hook(th.firstChild,()=>tb)}}
+    else{
+      let h=g;while(h.parentElement&&h.parentElement!==r)h=h.parentElement;
+      if(h===r.firstElementChild)h.insertBefore(cb,h.firstChild);   // cabeçalho em linha (clientes)
+      else{cb.classList.add('o-cb-abs');r.insertBefore(cb,r.firstChild)} // demais cartões: canto superior direito
+      const p=r.parentElement;
+      if(!p.querySelector(':scope > .o-selbar')){const s=document.createElement('label');s.className='o-selbar';s.innerHTML='<input type="checkbox" class="o-cb o-all"> <span>Selecionar todos</span>';p.insertBefore(s,p.firstChild);hook(s.firstChild,()=>p)}}});
 }
-function hook(all,scope){all.addEventListener('click',e=>e.stopPropagation());all.addEventListener('change',()=>{scope().querySelectorAll('.o-rec .o-cb').forEach(c=>{if(!c.closest('.o-rec .o-rec')||true){c.checked=all.checked;c.closest('.o-rec').classList.toggle('o-sel',all.checked)}});bar()})}
 const lbl=b=>{let t=(b.textContent||'').replace(/[^\p{L}\p{N}+ .]/gu,'').trim();if(!/\p{L}/u.test(t))t=b.title||(b.classList.contains('btn-danger')?'Excluir':'Ação');return t};
 function bar(){
-  let B=document.getElementById('o-actbar');
-  const sel=[...document.querySelectorAll('.o-rec.o-sel')].filter(r=>r.isConnected);
-  if(!B){B=document.createElement('div');B.id='o-actbar';document.body.appendChild(B)}
+  let B=document.getElementById('o-actbar');if(!B){B=document.createElement('div');B.id='o-actbar';document.body.appendChild(B)}
+  document.querySelectorAll('.o-rec.o-sel').forEach(r=>{if(!vis(r)){r.classList.remove('o-sel');const c=r.querySelector('.o-cb');if(c)c.checked=false}}); // sair da tela limpa a seleção
+  const sel=[...document.querySelectorAll('.o-rec.o-sel')].filter(vis);
   if(!sel.length){B.classList.remove('on');document.body.classList.remove('o-has-bar');return}
   const one=sel.length===1,r=sel[0];
   const btns=one?[...r.querySelectorAll('.o-rowbtn')].filter(b=>!b.disabled):[];
@@ -110,13 +107,14 @@ function bar(){
   B.querySelector('.o-n').textContent=sel.length+(one?' selecionado':' selecionados');
   const box=B.querySelector('.o-bb');
   if(one)btns.forEach(o=>{const n=document.createElement('button');n.className='btn '+(o.classList.contains('btn-danger')?'btn-danger':'btn-ghost');n.textContent=lbl(o);n.onclick=()=>o.click();box.appendChild(n)});
-  else{const d=sel.every(x=>x.querySelector('.btn-danger.o-rowbtn'));
-    if(d){const n=document.createElement('button');n.className='btn btn-danger';n.textContent='Excluir ('+sel.length+')';
+  else{
+    if(sel.every(x=>x.querySelector('.btn-danger.o-rowbtn'))){const n=document.createElement('button');n.className='btn btn-danger';n.textContent='Excluir ('+sel.length+')';
       n.onclick=async()=>{for(const x of sel){const o=x.querySelector('.btn-danger.o-rowbtn');if(o)o.click();await new Promise(z=>setTimeout(z,450))}};box.appendChild(n)}
     const s=document.createElement('span');s.className='o-hint';s.textContent='Marque apenas um registro para ver as demais ações';box.appendChild(s)}
   B.querySelector('[data-c]').onclick=()=>{document.querySelectorAll('.o-cb:checked').forEach(c=>c.checked=false);document.querySelectorAll('.o-sel').forEach(x=>x.classList.remove('o-sel'));bar()};
   B.classList.add('on');document.body.classList.add('o-has-bar')}
 let t;const run=()=>{clearTimeout(t);t=setTimeout(()=>{try{prep();bar()}catch(e){}},80)};
-new MutationObserver(run).observe(document.documentElement,{childList:true,subtree:true});run();
+const mo=new MutationObserver(run);mo.observe(document.documentElement,{childList:true,subtree:true});
+document.querySelectorAll('.page').forEach(p=>mo.observe(p,{attributes:true,attributeFilter:['class']}));run();
 })();
 })();

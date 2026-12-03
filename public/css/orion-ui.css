@@ -55,7 +55,7 @@ html body td,html body th{border-left:0!important;border-right:0!important;paddi
 html body .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 15px!important;font-size:13px!important;white-space:nowrap;line-height:1;margin:0}
 html body .btn-sm{height:32px;padding:0 12px!important;font-size:12.5px!important}
 html body .btn-xs{height:28px;padding:0 10px!important;font-size:12px!important}
-html body :is(div,span,section):has(>.btn~.btn){display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+html body :is(div,span):not([style*="grid"]):not(.cal-grid):not(.o-seg):has(>.btn~.btn){display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 html body td>.btn,html body td>button{margin:2px 6px 2px 0}
 html body .mfoot{gap:10px!important}
 .o-sec{display:flex;align-items:center;justify-content:space-between;margin:22px 0 12px;padding-bottom:8px;border-bottom:1px solid #e6ebf2;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#475569}
@@ -140,3 +140,11 @@ tr.o-rec.o-sel td{background:#eff6ff!important}
 body.o-has-bar{padding-bottom:84px}
 /* busca do topo: sem borda dupla */
 html body .swrap input{border:0!important;box-shadow:none!important;background:transparent!important;outline:none!important;min-height:0!important;padding:0 6px!important}
+
+/* v2.6: caixa em cartões (canto superior direito) e "selecionar todos" ocupando a linha inteira da grade */
+.o-rec{position:relative}
+.o-rec>.o-cb-abs{position:absolute;top:12px;right:12px;margin:0;z-index:2}
+.o-selbar{grid-column:1/-1}
+/* Agenda: botões Mês/Lista pensados para o topo escuro antigo */
+html body .cal-vbtn{background:#fff!important;color:#475569!important;border:1px solid #dbe2ec!important;border-radius:6px!important;height:30px}
+html body .cal-vbtn.active{background:#eff6ff!important;color:#1d4ed8!important;border-color:#bfdbfe!important}
