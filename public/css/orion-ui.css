@@ -123,3 +123,20 @@ html body .mfoot{display:flex!important;align-items:center;justify-content:flex-
 .mfoot-l{display:flex;gap:8px;margin-right:auto;flex-wrap:wrap}
 .mfoot .btn{height:36px;min-width:96px;padding:0 18px!important}
 .mfoot-l .btn{min-width:0;padding:0 14px!important}
+
+/* ── v2.5: seleção em listas e barra única de ações ── */
+.o-rowbtn{display:none!important}
+.o-cb{width:16px;height:16px;accent-color:#2563eb;cursor:pointer;flex:none;margin:0 10px 0 0}
+td.o-cb-td,th.o-cb-td{width:34px;padding-right:0!important}td.o-cb-td .o-cb,th.o-cb-td .o-cb{margin:0}
+.o-selbar{display:flex;align-items:center;gap:8px;padding:2px 6px 10px;font-size:12px;font-weight:600;color:#64748b;cursor:pointer}
+.o-selbar .o-cb{margin:0}
+.o-rec.o-sel{background:#eff6ff!important;box-shadow:inset 3px 0 0 #2563eb}
+tr.o-rec.o-sel td{background:#eff6ff!important}
+#o-actbar{position:fixed;left:50%;bottom:20px;transform:translate(-50%,24px);opacity:0;pointer-events:none;z-index:900;display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #dbe2ec;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(15,23,42,.18);transition:all .2s;max-width:calc(100vw - 24px)}
+#o-actbar.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#o-actbar .o-n{font-size:13px;font-weight:700;color:#0f172a;white-space:nowrap;padding-right:14px;border-right:1px solid #e6ebf2}
+#o-actbar .o-bb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#o-actbar .o-hint{font-size:12px;color:#64748b}
+body.o-has-bar{padding-bottom:84px}
+/* busca do topo: sem borda dupla */
+html body .swrap input{border:0!important;box-shadow:none!important;background:transparent!important;outline:none!important;min-height:0!important;padding:0 6px!important}
