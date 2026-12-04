@@ -62,8 +62,8 @@ document.addEventListener('keydown',e=>{const m=document.querySelector('.mov.ope
    Só atua nas telas da lista abaixo (nada de heurística ampla). Cada registro ganha uma caixa de
    seleção; os botões da linha saem e passam para uma barra única que age sobre o(s) marcado(s). */
 (()=>{
-const LISTAS=['cli-list','cont-list','tec-grid','scli-list','veic-cards'];            // cartões (filhos diretos do contêiner)
-const TABELAS=['page-os','page-equipamentos','page-estoque','page-usuarios','page-supr-cli']; // tabelas dessas telas
+const LISTAS=['cli-list','cont-list','tec-grid','veic-cards'];            // cartões (filhos diretos do contêiner)
+const TABELAS=['page-os','page-equipamentos','page-estoque','page-usuarios','page-financeiro']; // tabelas dessas telas
 const vis=e=>e.isConnected&&e.offsetParent!==null;
 function registros(){
   const out=[];
@@ -94,7 +94,8 @@ function prep(){
       const p=r.parentElement;
       if(!p.querySelector(':scope > .o-selbar')){const s=document.createElement('label');s.className='o-selbar';s.innerHTML='<input type="checkbox" class="o-cb o-all"> <span>Selecionar todos</span>';p.insertBefore(s,p.firstChild);hook(s.firstChild,()=>p)}}});
 }
-const lbl=b=>{let t=(b.textContent||'').replace(/[^\p{L}\p{N}+ .]/gu,'').trim();if(!/\p{L}/u.test(t))t=b.title||(b.classList.contains('btn-danger')?'Excluir':'Ação');return t};
+const lbl=b=>{let t=(b.textContent||'').replace(/[^\p{L}\p{N}+ ./]/gu,'').trim();if(!/\p{L}/u.test(t))t=b.title||(b.classList.contains('btn-danger')?'Excluir':'Ação');
+  t=t.split('/')[0].trim();if(/^ver detalhes$/i.test(t))t='Detalhes';if(/^(imprimir|visualizar)/i.test(t))t='Imprimir';return t.length>16?t.slice(0,15).trim()+'…':t};
 function bar(){
   let B=document.getElementById('o-actbar');if(!B){B=document.createElement('div');B.id='o-actbar';document.body.appendChild(B)}
   document.querySelectorAll('.o-rec.o-sel').forEach(r=>{if(!vis(r)){r.classList.remove('o-sel');const c=r.querySelector('.o-cb');if(c)c.checked=false}}); // sair da tela limpa a seleção
