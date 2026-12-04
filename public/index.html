@@ -3352,6 +3352,12 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
             <label class="cfg-toggle"><input type="checkbox" id="cfg-al-manut" checked><span></span></label>
           </div>
         </div>
+        <div class="al-sec">
+          <div class="al-sec-t">Alertas personalizados</div>
+          <p style="font-size:11.5px;color:var(--tx3);margin:0 0 10px">Crie seus próprios avisos para o sino. Clique em <b>+</b> para abrir um novo alerta.</p>
+          <div id="cfg-al-custom"></div>
+          <button type="button" class="al-plus" onclick="alCustomAdd()" title="Adicionar alerta">+</button>
+        </div>
         <div style="margin-top:16px;display:flex;justify-content:flex-end">
           <button class="btn btn-primary" onclick="saveCfg('alertas')">💾 Salvar</button>
         </div>
@@ -9797,6 +9803,7 @@ async function gerarNotificacoes() {
   if(conclHoje>0) notifs.push({nivel:'info',categoria:'OS',icon:'✅',
     titulo:`${conclHoje} OS concluída(s) hoje`,desc:'Atendimentos finalizados no dia',data:hoje,link:'os'});
 
+  try{notifs.push(...alertasPersonalizados(hoje))}catch(e){}
   G_notifs=[...notifs];
 
   // Atualizar badge no menu
@@ -12595,7 +12602,7 @@ function saveCfg(secao) {
   else if (secao==='email') { data.user=document.getElementById('cfg-smtp-user')?.value; data.pass=document.getElementById('cfg-smtp-pass')?.value; }
   else if (secao==='whatsapp') { data.key=document.getElementById('cfg-callmebot-key')?.value; }
   else if (secao==='sla') { ['corretiva','preventiva','urgente','instalacao','outros','alerta-pct'].forEach(k=>{ const el=document.getElementById('cfg-sla-'+k); if(el) data[k]=el.value; }); }
-  else if (secao==='alertas') { ['sla','sla-late','estoque','manut'].forEach(k=>{ const el=document.getElementById('cfg-al-'+k); if(el) data[k]=el.checked; }); }
+  else if (secao==='alertas') { ['sla','sla-late','estoque','manut'].forEach(k=>{ const el=document.getElementById('cfg-al-'+k); if(el) data[k]=el.checked; }); data.custom=alCustomColetar(); }
   else if (secao==='estoque-cfg') { data.minPadrao=document.getElementById('cfg-est-min-padrao')?.value; data.suprPct=document.getElementById('cfg-supr-alerta-pct')?.value; data.cats=document.getElementById('cfg-est-categorias')?.value; }
   localStorage.setItem('cfg_'+secao, JSON.stringify(data));
   const btn = event?.target; if (btn) { const o=btn.textContent; btn.textContent='✔ Salvo!'; btn.disabled=true; setTimeout(()=>{btn.textContent=o;btn.disabled=false;},1800); }
@@ -12756,6 +12763,32 @@ async function buscarChatIds() {
   finally { if (btn) { btn.textContent = '🔍 Buscar Chat IDs dos usuários'; btn.disabled = false; } }
 }
 
+
+/* ── Alertas personalizados (Configurações → Alertas) ── */
+const AL_TIPOS={estoque:{t:'Estoque do item igual ou abaixo de (unidades)',tipo:'number',ph:'Ex.: 5'},contrato:{t:'Contrato vence em até (dias)',tipo:'number',ph:'Ex.: 15'},os:{t:'OS aberta há pelo menos (dias)',tipo:'number',ph:'Ex.: 3'},lembrete:{t:'Lembrete em uma data',tipo:'date',ph:''}};
+function alCustomAdd(a){a=a||{};const w=document.getElementById('cfg-al-custom');if(!w)return;
+  const r=document.createElement('div');r.className='al-row';
+  r.innerHTML='<select class="al-tipo">'+Object.entries(AL_TIPOS).map(([k,v])=>`<option value="${k}">${v.t}</option>`).join('')+'</select><input class="al-lim"><input class="al-msg" type="text" placeholder="Mensagem do alerta (opcional)" maxlength="80"><label class="cfg-toggle" title="Ativo"><input type="checkbox" class="al-on" checked><span></span></label><button type="button" class="btn btn-ghost btn-xs" title="Remover" onclick="this.parentElement.remove()">×</button>';
+  const sel=r.querySelector('.al-tipo'),lim=r.querySelector('.al-lim');
+  const ajusta=()=>{const d=AL_TIPOS[sel.value];lim.type=d.tipo;lim.placeholder=d.ph;if(d.tipo==='number'){lim.min=0;lim.step=1}};
+  sel.addEventListener('change',()=>{lim.value='';ajusta()});
+  sel.value=a.tipo||'estoque';ajusta();lim.value=a.limite!=null?a.limite:'';r.querySelector('.al-msg').value=a.msg||'';r.querySelector('.al-on').checked=a.ativo!==false;
+  w.appendChild(r);if(!a.tipo)lim.focus()}
+function alCustomColetar(){return [...document.querySelectorAll('#cfg-al-custom .al-row')].map(r=>({tipo:r.querySelector('.al-tipo').value,limite:r.querySelector('.al-lim').value,msg:r.querySelector('.al-msg').value.trim(),ativo:r.querySelector('.al-on').checked})).filter(x=>x.limite!=='')}
+function alCustomLoad(){const w=document.getElementById('cfg-al-custom');if(!w)return;w.innerHTML='';let c=[];try{c=(JSON.parse(localStorage.getItem('cfg_alertas')||'{}').custom)||[]}catch(e){}
+  c.forEach(alCustomAdd);alCustomAdd()}
+const _loadCfgBase=loadCfg;loadCfg=function(){_loadCfgBase();alCustomLoad()};
+function alertasPersonalizados(hoje){
+  let c=[];try{c=(JSON.parse(localStorage.getItem('cfg_alertas')||'{}').custom)||[]}catch(e){}
+  const out=[];const lim=(a)=>Number(a.limite),n=20;
+  c.filter(a=>a.ativo!==false&&a.limite!=='').forEach(a=>{
+    if(a.tipo==='estoque'){(G.estoque||[]).filter(e=>e.quantidade<=lim(a)).slice(0,n).forEach(e=>out.push({nivel:'aviso',categoria:'Alerta próprio',icon:'📦',titulo:`${a.msg||'Estoque baixo'} — ${e.nome}`,desc:`Qtd: ${e.quantidade} (limite: ${a.limite})`,data:hoje,link:'estoque'}))}
+    else if(a.tipo==='contrato'){const f=new Date(hoje);f.setDate(f.getDate()+lim(a));const fs=f.toISOString().slice(0,10);
+      (G_contratos||[]).filter(x=>x.status==='Ativo'&&x.vencimento&&x.vencimento>=hoje&&x.vencimento<=fs).slice(0,n).forEach(x=>{const cli=G.clientes.find(y=>y.id===x.cliente_id);out.push({nivel:'aviso',categoria:'Alerta próprio',icon:'📋',titulo:`${a.msg||'Contrato vencendo'} — ${cli?.nome||'—'}`,desc:`Vence em ${fd(x.vencimento)}`,data:hoje,link:'contratos'})})}
+    else if(a.tipo==='os'){(G.ordens||[]).filter(o=>(o.status==='Aberta'||o.status==='Em andamento')&&o.data_ab&&Math.floor((new Date(hoje)-new Date(o.data_ab))/864e5)>=lim(a)).slice(0,n).forEach(o=>{const cli=G.clientes.find(y=>y.id===o.cliente_id);out.push({nivel:'aviso',categoria:'Alerta próprio',icon:'🔧',titulo:`${a.msg||'OS parada'} — ${o.num}`,desc:`${cli?.nome||'—'} · aberta em ${fd(o.data_ab)}`,data:hoje,link:'os'})})}
+    else if(a.tipo==='lembrete'&&a.limite<=hoje){out.push({nivel:'aviso',categoria:'Alerta próprio',icon:'🔔',titulo:a.msg||'Lembrete',desc:`Data: ${fd(a.limite)}`,data:hoje,link:'dashboard'})}});
+  return out}
+alCustomLoad();
 /* ── Contrato: campos extras e impressão ── */
 const CT_EXTRA=[['marca','cont-marca',''],['modelo','cont-modelo',''],['serie','cont-serie',''],['local','cont-local',''],['valor_rep','cont-valor-rep',0],['dia_leit','cont-dia-leit',''],['dia_pgto','cont-dia-pgto','']];
 const _openContratoBase=openContrato;
@@ -13859,7 +13892,7 @@ window.openM = function(id) {
   }
 </script>
 
-<link rel="stylesheet" href="/css/orion-ui.css?v=29">
-<script defer src="/js/orion-ui.js?v=29"></script>
+<link rel="stylesheet" href="/css/orion-ui.css?v=30">
+<script defer src="/js/orion-ui.js?v=30"></script>
 </body>
 </html>
