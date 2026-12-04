@@ -3280,6 +3280,8 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
           <div class="fg" style="grid-column:1/-1"><label>Endereço</label><input type="text" id="cfg-end-empresa"></div>
           <div class="fg"><label>Cidade</label><input type="text" id="cfg-cidade"></div>
           <div class="fg"><label>Estado</label><input type="text" id="cfg-estado" placeholder="SP"></div>
+          <div class="fg"><label>Representante legal (para contratos)</label><input type="text" id="cfg-rep-nome"></div>
+          <div class="fg"><label>CPF do representante</label><input type="text" id="cfg-rep-cpf" placeholder="000.000.000-00"></div>
         </div>
         <div style="margin-top:16px;display:flex;justify-content:flex-end">
           <button class="btn btn-primary" onclick="saveCfg('empresa')">💾 Salvar</button>
@@ -4452,6 +4454,13 @@ Outros</textarea>
       <div class="fg" style="grid-column:1/-1"><label>Equipamentos Cobertos</label>
         <input type="text" id="cont-equips" placeholder="Ex: Bizhub C368 NS:A0X123, Bizhub C458...">
       </div>
+      <div class="fg"><label>Marca</label><input type="text" id="cont-marca" placeholder="Xerox"></div>
+      <div class="fg"><label>Modelo</label><input type="text" id="cont-modelo" placeholder="VersaLink C405"></div>
+      <div class="fg"><label>Nº de série</label><input type="text" id="cont-serie"></div>
+      <div class="fg"><label>Valor de reposição R$</label><input type="number" id="cont-valor-rep" value="0" step="0.01" min="0"></div>
+      <div class="fg" style="grid-column:1/-1"><label>Local de instalação</label><input type="text" id="cont-local" placeholder="Endereço onde o equipamento ficará instalado"></div>
+      <div class="fg"><label>Dia da leitura (1-31)</label><input type="number" id="cont-dia-leit" min="1" max="31"></div>
+      <div class="fg"><label>Dia do pagamento (1-31)</label><input type="number" id="cont-dia-pgto" min="1" max="31"></div>
       <!-- Campos Fixo Mensal -->
       <div class="fg" id="cont-fixo-wrap"><label>Valor Mensal R$</label><input type="number" id="cont-valor-mensal" value="0" step="0.01" min="0"></div>
       <!-- Campos Franquia -->
@@ -8376,6 +8385,7 @@ function renderContratos(tab) {
         </div>
         <div style="display:flex;gap:6px">
           <button class="btn btn-ghost btn-xs" style="flex:1" onclick="openContrato('${c.id}')">✏️ Editar</button>
+          <button class="btn btn-ghost btn-xs" onclick="imprimirContrato('${c.id}')">🖨 Imprimir contrato</button>
           <button class="btn btn-success btn-xs" onclick="renovarContrato('${c.id}')">🔄 Renovar</button>
           <button class="btn btn-danger btn-xs" onclick="delContrato('${c.id}')">×</button>
         </div>
@@ -8434,7 +8444,10 @@ async function saveContrato() {
     vencimento:document.getElementById('cont-venc').value,
     periodicidade:document.getElementById('cont-periodo').value,
     status:document.getElementById('cont-status').value,
-    obs:document.getElementById('cont-obs').value
+    obs:document.getElementById('cont-obs').value,
+    marca:document.getElementById('cont-marca').value, modelo:document.getElementById('cont-modelo').value, serie:document.getElementById('cont-serie').value,
+    local:document.getElementById('cont-local').value, valor_rep:+document.getElementById('cont-valor-rep').value||0,
+    dia_leit:document.getElementById('cont-dia-leit').value, dia_pgto:document.getElementById('cont-dia-pgto').value
   };
   try {
     if(eid) await api('PUT',`/api/contratos/${eid}`,body);
@@ -12578,7 +12591,7 @@ function cfgTab(id) { navCfg(id); }
 
 function saveCfg(secao) {
   const data = {};
-  if (secao==='empresa') { ['nome-empresa','cnpj','tel-empresa','email-empresa','end-empresa','cidade','estado'].forEach(k=>{ const el=document.getElementById('cfg-'+k); if(el) data[k]=el.value; }); }
+  if (secao==='empresa') { ['nome-empresa','cnpj','tel-empresa','email-empresa','end-empresa','cidade','estado','rep-nome','rep-cpf'].forEach(k=>{ const el=document.getElementById('cfg-'+k); if(el) data[k]=el.value; }); }
   else if (secao==='email') { data.user=document.getElementById('cfg-smtp-user')?.value; data.pass=document.getElementById('cfg-smtp-pass')?.value; }
   else if (secao==='whatsapp') { data.key=document.getElementById('cfg-callmebot-key')?.value; }
   else if (secao==='sla') { ['corretiva','preventiva','urgente','instalacao','outros','alerta-pct'].forEach(k=>{ const el=document.getElementById('cfg-sla-'+k); if(el) data[k]=el.value; }); }
@@ -12671,7 +12684,7 @@ function aplicarLogoGlobal(src) {
 function loadCfg() {
   try {
     const emp=JSON.parse(localStorage.getItem('cfg_empresa')||'{}');
-    ['nome-empresa','cnpj','tel-empresa','email-empresa','end-empresa','cidade','estado'].forEach(k=>{ const el=document.getElementById('cfg-'+k); if(el&&emp[k]) el.value=emp[k]; });
+    ['nome-empresa','cnpj','tel-empresa','email-empresa','end-empresa','cidade','estado','rep-nome','rep-cpf'].forEach(k=>{ const el=document.getElementById('cfg-'+k); if(el&&emp[k]) el.value=emp[k]; });
     // Preenche nome no preview da sidebar
     const nomeEl = document.getElementById('cfg-nome-empresa');
     const nomePreview = document.getElementById('logo-nome-preview');
@@ -12741,6 +12754,67 @@ async function buscarChatIds() {
     wrap.style.display = 'block';
   } catch(e) { alert('Erro ao buscar: ' + e.message); }
   finally { if (btn) { btn.textContent = '🔍 Buscar Chat IDs dos usuários'; btn.disabled = false; } }
+}
+
+/* ── Contrato: campos extras e impressão ── */
+const CT_EXTRA=[['marca','cont-marca',''],['modelo','cont-modelo',''],['serie','cont-serie',''],['local','cont-local',''],['valor_rep','cont-valor-rep',0],['dia_leit','cont-dia-leit',''],['dia_pgto','cont-dia-pgto','']];
+const _openContratoBase=openContrato;
+openContrato=function(id){_openContratoBase(id);const c=id?G_contratos.find(x=>x.id===id):null;CT_EXTRA.forEach(([k,el,d])=>{document.getElementById(el).value=c&&c[k]!=null?c[k]:d})};
+const _U=['zero','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'],_D=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'],_C=['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+function _ext3(n){if(n===100)return'cem';const r=[];if(n>=100){r.push(_C[Math.floor(n/100)]);n%=100}if(n>=20)r.push(_D[Math.floor(n/10)]+(n%10?' e '+_U[n%10]:''));else if(n>0||!r.length)r.push(_U[n]);return r.join(' e ')}
+function _extenso(v){const t=Math.round((+v||0)*100),R=Math.floor(t/100),c=t%100;if(R>=1e6)return'';let o='';const m=Math.floor(R/1000),s=R%1000;
+  if(m)o=m===1?'mil':_ext3(m)+' mil';if(s)o+=(o?(s<100||s%100===0?' e ':' '):'')+_ext3(s);if(!o)o='zero';o+=R===1?' real':' reais';if(c)o+=' e '+_ext3(c)+(c===1?' centavo':' centavos');return o}
+function imprimirContrato(id){
+  const c=G_contratos.find(x=>x.id===id);if(!c)return;const cl=G.clientes.find(x=>x.id===c.cliente_id)||{};
+  let emp={};try{emp=JSON.parse(localStorage.getItem('cfg_empresa')||'{}')}catch(e){}
+  const logo=localStorage.getItem('empresa_logo')||'';
+  const E=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  const V=s=>s&&String(s).trim()?`<b>${E(s)}</b>`:'<span class="bl">&nbsp;</span>';
+  const brl=n=>'R$ '+(+n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3});
+  const dt=d=>d?d.split('-').reverse().join('/'):'';
+  const fdoc=d=>{d=String(d||'').replace(/\D/g,'');return d.length===14?d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'):d.length===11?d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'):d};
+  const ano=(c.inicio||new Date().toISOString()).slice(0,4);
+  const ordem=[...G_contratos].map(x=>x.id).sort();const num=String(ordem.indexOf(c.id)+1).padStart(3,'0')+'/'+ano;
+  const endCli=[cl.end_logradouro||cl.end,cl.end_numero,cl.bairro,[cl.cidade,cl.uf].filter(Boolean).join('/'),cl.cep?'CEP '+cl.cep:''].filter(Boolean).join(', ');
+  const endEmp=[emp['end-empresa'],[emp.cidade,emp.estado].filter(Boolean).join('/')].filter(Boolean).join(' – ');
+  const fr=c.tipo==='Franquia';
+  const preco=fr?`<p><b>Valor da locação:</b> ${brl(c.valor_mensal)}${c.valor_mensal?` (${_extenso(c.valor_mensal)})`:''}<br><b>Franquia P&amp;B:</b> ${c.franq_pb||0} páginas<br><b>Página excedente P&amp;B:</b> ${brl(c.exc_pb)}<br><b>Franquia Color:</b> ${c.franq_cor||0} páginas<br><b>Página excedente Color:</b> ${brl(c.exc_cor)}</p>`
+    :`<p><b>Valor mensal da locação:</b> ${brl(c.valor_mensal)}${c.valor_mensal?` (${_extenso(c.valor_mensal)})`:''}</p>`;
+  const hoje=new Date().toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'});
+  const eqTxt=[c.marca,c.modelo].filter(Boolean).join(' ')||c.equipamentos||'';
+  const d=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Contrato ${E(num)}</title><style>
+  @page{size:A4;margin:18mm 16mm 22mm}*{box-sizing:border-box}body{font:11pt/1.5 Arial,Helvetica,sans-serif;color:#111;margin:0}
+  .bar{position:sticky;top:0;background:#0f172a;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center}.bar button{background:#2563eb;color:#fff;border:0;border-radius:6px;padding:8px 18px;font-weight:700;cursor:pointer}
+  .pg{max-width:800px;margin:0 auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1d4ed8;padding-bottom:10px;margin-bottom:16px}
+  header img{max-height:56px}header .nm{font-size:16pt;font-weight:800}header .ct{font-size:8.5pt;text-align:right;color:#444;line-height:1.35}
+  h1{font-size:12pt;text-align:center;margin:8px 0 14px}h2{font-size:10.5pt;margin:16px 0 4px}p{margin:4px 0;text-align:justify}
+  table.pt{width:100%;border-collapse:collapse;margin:6px 0}table.pt td{padding:2px 6px;vertical-align:top;font-size:10.5pt}table.pt td:first-child{width:150px}
+  .bl{display:inline-block;min-width:220px;border-bottom:1px solid #000}.sg{margin-top:46px;display:flex;gap:40px}.sg div{flex:1;border-top:1px solid #000;padding-top:4px;text-align:center;font-size:10pt}
+  .ts{margin-top:28px;display:flex;gap:40px}.ts div{flex:1;font-size:10pt}.ts i{display:block;border-top:1px solid #000;margin-bottom:4px}
+  footer{margin-top:24px;border-top:1px solid #bbb;padding-top:6px;font-size:8.5pt;color:#555;text-align:center}
+  @media print{.bar{display:none}.pg{padding:0}h2{break-after:avoid}.sg,.ts{break-inside:avoid}}</style></head><body>
+  <div class="bar"><button onclick="print()">🖨 Imprimir / salvar PDF</button><span>Confira os dados antes de imprimir. Modelo sujeito à revisão jurídica da sua empresa.</span></div><div class="pg">
+  <header>${logo?`<img src="${logo}" alt="">`:`<div class="nm">${E(emp['nome-empresa']||'')}</div>`}<div class="ct">${E(emp['tel-empresa']||'')}<br>${E(emp['email-empresa']||'')}<br>${E(endEmp)}</div></header>
+  <h1>CONTRATO DE LOCAÇÃO DE EQUIPAMENTOS, FORNECIMENTO DE MATERIAL DE CONSUMO E ASSISTÊNCIA TÉCNICA<br>Nº ${E(num)}</h1>
+  <table class="pt"><tr><td><b>LOCADORA</b></td><td>: ${V(emp['nome-empresa'])}</td></tr><tr><td>Endereço</td><td>: ${V(endEmp)}</td></tr><tr><td>CNPJ</td><td>: ${V(fdoc(emp.cnpj))}</td></tr><tr><td>Fone</td><td>: ${V(emp['tel-empresa'])}</td></tr><tr><td>Representante legal</td><td>: ${V(emp['rep-nome'])} – CPF: ${V(emp['rep-cpf'])}</td></tr></table>
+  <table class="pt"><tr><td><b>LOCATÁRIO</b></td><td>: ${V(cl.razao_social||cl.nome)}</td></tr><tr><td>Endereço</td><td>: ${V(endCli)}</td></tr><tr><td>${cl.tipo_pessoa==='PF'?'CPF':'CNPJ'}</td><td>: ${V(fdoc(cl.doc))}</td></tr><tr><td>Fone</td><td>: ${V(cl.tel)}</td></tr><tr><td>Representante legal</td><td>: ${V(cl.contato)} – CPF: <span class="bl" style="min-width:140px">&nbsp;</span></td></tr></table>
+  <p>Os ora contratantes, denominados, respectivamente, Locadora e Locatário, têm justo e acertado o seguinte contrato, conforme as cláusulas abaixo:</p>
+  <h2>CLÁUSULA PRIMEIRA – OBJETO</h2><p>1.1 – O presente contrato tem por objeto a locação de 01 (um) equipamento ${V(eqTxt)}, número de série ${V(c.serie)}, pelo período de ${V(dt(c.inicio))} a ${V(dt(c.vencimento))}, para instalação em: ${V(c.local)}.</p>
+  <h2>CLÁUSULA SEGUNDA – ALUGUEL</h2><p>2.1 – O custo da locação será calculado pela soma dos componentes abaixo, com faturamento ${E((c.periodicidade||'Mensal').toLowerCase())}:</p>${preco}
+  <h2>CLÁUSULA TERCEIRA – MATERIAIS DE CONSUMO E PEÇAS DE REPOSIÇÃO</h2><p>3.1 – Os custos dos materiais de consumo (toner, revelador e cilindro) e de todas as peças de desgaste, exceto o papel, estão inclusos no valor do aluguel, sendo o fornecimento de responsabilidade da Locadora.</p>
+  <h2>CLÁUSULA QUARTA – LEITURA E FATURAMENTO</h2><p>4.1 – Para aferição do quantitativo a ser pago, a Locadora fará a leitura das cópias produzidas ${c.dia_leit?`no dia <b>${E(c.dia_leit)}</b> de cada período de faturamento`:'em data a ser informada ao Locatário'}.</p>
+  <h2>CLÁUSULA QUINTA – PAGAMENTO</h2><p>5.1 – O Locatário obriga-se a pagar pontualmente ${c.dia_pgto?`até o dia <b>${E(c.dia_pgto)}</b>`:'na data de vencimento informada'} os valores da Cláusula Segunda, na rede bancária ou em local indicado pela Locadora.</p><p>Parágrafo único: em caso de atraso, incidirão multa de 2% e juros moratórios de 1% ao mês sobre o valor devido, além de atualização pelo IGP-M/FGV, sem prejuízo de outras sanções aplicáveis.</p>
+  <h2>CLÁUSULA SEXTA – FURTO, ROUBO OU SINISTRO</h2><p>6.1 – Em caso de furto, roubo ou sinistro do equipamento, o Locatário indenizará a Locadora, à vista, pelo valor de reposição do equipamento.</p><p>6.2 – Valor de reposição: ${V(eqTxt)} – <b>${brl(c.valor_rep)}</b>${c.valor_rep?` (${_extenso(c.valor_rep)})`:''}.</p>
+  <h2>CLÁUSULA SÉTIMA – INSTALAÇÃO E MANUTENÇÃO</h2><p>7.1 – A Locadora instalará o equipamento em perfeitas condições de uso, cabendo ao Locatário preparar a instalação elétrica, inclusive em instalações especiais.</p><p>7.2 – Os reparos serão realizados em horário comercial normal.</p><p>7.3 – Se for necessário EPI para acesso ao equipamento em manutenções, este será de responsabilidade do Locatário.</p>
+  <h2>CLÁUSULA OITAVA – DIREITOS E DEVERES DO LOCATÁRIO</h2><p>8.1 – O Locatário terá pleno uso do equipamento a partir da instalação, obrigando-se a: (a) designar operadores para treinamento pela Locadora, sem ônus; (b) não sublocar nem transferir a terceiros os direitos deste contrato, sem aquiescência prévia e por escrito da Locadora; (c) não introduzir modificações no equipamento; (d) zelar pela conservação e operá-lo conforme as instruções da Locadora e do fabricante; (e) responder por danos decorrentes de mau uso ou negligência; (f) defender os direitos de propriedade da Locadora sobre o equipamento durante a locação.</p>
+  <h2>CLÁUSULA NONA – DEVOLUÇÃO E RESPONSABILIDADE</h2><p>9.1 – Encerrado o prazo, o Locatário disponibilizará imediatamente o equipamento à Locadora, no mesmo estado de conservação em que o recebeu.</p><p>9.2 – O Locatário é responsável pela guarda e conservação do equipamento durante toda a vigência, indenizando a Locadora por dano, extravio, furto, roubo, perda total ou não devolução, pelo valor de reposição, acrescido de eventuais perdas e danos.</p><p>9.3 – Se deixar de devolver o equipamento ou dificultar sua retirada, o Locatário pagará a locação até a efetiva devolução, sem prejuízo das medidas judiciais cabíveis.</p>
+  <h2>CLÁUSULA DÉCIMA – FORO</h2><p>10.1 – Fica eleito o foro da comarca de ${V(emp.cidade)}, com renúncia a qualquer outro, por mais privilegiado que seja, para dirimir questões deste contrato.</p>
+  <p style="margin-top:14px">Estando as partes de acordo, assinam este instrumento em 2 (duas) vias de igual teor, com vigência a partir da data de instalação.</p>
+  <p style="text-align:center;margin-top:14px">${E(emp.cidade||'')}${emp.cidade?', ':''}${E(hoje)}</p>
+  <div class="sg"><div>Locadora<br>${E(emp['nome-empresa']||'')}</div><div>Locatário<br>${E(cl.razao_social||cl.nome||'')}</div></div>
+  <div class="ts"><div><i></i>Testemunha 1<br>Nome:<br>CI:<br>CPF:</div><div><i></i>Testemunha 2<br>Nome:<br>CI:<br>CPF:</div></div>
+  <footer>${E([emp['tel-empresa'],emp['email-empresa'],endEmp].filter(Boolean).join('  ·  '))}</footer></div></body></html>`;
+  const w=window.open('','_blank');if(!w){alert('Permita pop-ups para visualizar o contrato.');return}w.document.write(d);w.document.close();
 }
 </script>
 
@@ -13785,7 +13859,7 @@ window.openM = function(id) {
   }
 </script>
 
-<link rel="stylesheet" href="/css/orion-ui.css?v=28">
-<script defer src="/js/orion-ui.js?v=28"></script>
+<link rel="stylesheet" href="/css/orion-ui.css?v=29">
+<script defer src="/js/orion-ui.js?v=29"></script>
 </body>
 </html>

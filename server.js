@@ -847,15 +847,21 @@ app.delete('/api/atendimentos/:id', requireAuth, async (req,res) => { try{await 
 
 // CONTRATOS
 app.get('/api/contratos', requireAuth, async (req,res) => { const d=await col('contratos').find().sort({vencimento:1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
+// Campos do equipamento e datas do contrato (usados na impressão do contrato)
+const contratoExtra = b => ({
+  marca:String(b.marca||'').trim().slice(0,60), modelo:String(b.modelo||'').trim().slice(0,80), serie:String(b.serie||'').trim().slice(0,60),
+  local:String(b.local||'').trim().slice(0,240), valor_rep:+(b.valor_rep||0)||0,
+  dia_leit:(+b.dia_leit>=1&&+b.dia_leit<=31)?+b.dia_leit:'', dia_pgto:(+b.dia_pgto>=1&&+b.dia_pgto<=31)?+b.dia_pgto:''
+});
 app.post('/api/contratos', requireAuth, async (req,res) => {
   try{const b=req.body;
-    const r=await col('contratos').insertOne({cliente_id:b.cliente_id,tipo:b.tipo||'Fixo Mensal',equipamentos:b.equipamentos||'',valor_mensal:+(b.valor_mensal||0),franq_pb:+(b.franq_pb||0),exc_pb:+(b.exc_pb||0),franq_cor:+(b.franq_cor||0),exc_cor:+(b.exc_cor||0),inicio:b.inicio||'',vencimento:b.vencimento||'',periodicidade:b.periodicidade||'Mensal',status:b.status||'Ativo',obs:b.obs||'',created_at:now()});
+    const r=await col('contratos').insertOne({...contratoExtra(b),cliente_id:b.cliente_id,tipo:b.tipo||'Fixo Mensal',equipamentos:b.equipamentos||'',valor_mensal:+(b.valor_mensal||0),franq_pb:+(b.franq_pb||0),exc_pb:+(b.exc_pb||0),franq_cor:+(b.franq_cor||0),exc_cor:+(b.exc_cor||0),inicio:b.inicio||'',vencimento:b.vencimento||'',periodicidade:b.periodicidade||'Mensal',status:b.status||'Ativo',obs:b.obs||'',created_at:now()});
     res.json({ok:true,id:r.insertedId.toString()});
   }catch(e){res.status(500).json({error:e.message});}
 });
 app.put('/api/contratos/:id', requireAuth, async (req,res) => {
   try{const b=req.body;
-    await col('contratos').updateOne({_id:new ObjectId(req.params.id)},{$set:{cliente_id:b.cliente_id,tipo:b.tipo,equipamentos:b.equipamentos||'',valor_mensal:+(b.valor_mensal||0),franq_pb:+(b.franq_pb||0),exc_pb:+(b.exc_pb||0),franq_cor:+(b.franq_cor||0),exc_cor:+(b.exc_cor||0),inicio:b.inicio||'',vencimento:b.vencimento||'',periodicidade:b.periodicidade,status:b.status,obs:b.obs||''}});
+    await col('contratos').updateOne({_id:new ObjectId(req.params.id)},{$set:{...contratoExtra(b),cliente_id:b.cliente_id,tipo:b.tipo,equipamentos:b.equipamentos||'',valor_mensal:+(b.valor_mensal||0),franq_pb:+(b.franq_pb||0),exc_pb:+(b.exc_pb||0),franq_cor:+(b.franq_cor||0),exc_cor:+(b.exc_cor||0),inicio:b.inicio||'',vencimento:b.vencimento||'',periodicidade:b.periodicidade,status:b.status,obs:b.obs||''}});
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message});}
 });
