@@ -3277,6 +3277,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
           <div class="fg"><label>CNPJ</label><input type="text" id="cfg-cnpj" placeholder="00.000.000/0001-00"></div>
           <div class="fg"><label>Telefone</label><input type="text" id="cfg-tel-empresa"></div>
           <div class="fg"><label>E-mail</label><input type="text" id="cfg-email-empresa"></div>
+          <div class="fg"><label>CEP</label><input type="text" id="cfg-cep" placeholder="00000-000" maxlength="9"></div>
           <div class="fg" style="grid-column:1/-1"><label>Endereço</label><input type="text" id="cfg-end-empresa"></div>
           <div class="fg"><label>Cidade</label><input type="text" id="cfg-cidade"></div>
           <div class="fg"><label>Estado</label><input type="text" id="cfg-estado" placeholder="SP"></div>
@@ -8391,7 +8392,8 @@ function renderContratos(tab) {
         </div>
         <div style="display:flex;gap:6px">
           <button class="btn btn-ghost btn-xs" style="flex:1" onclick="openContrato('${c.id}')">✏️ Editar</button>
-          <button class="btn btn-ghost btn-xs" onclick="imprimirContrato('${c.id}')">🖨 Imprimir contrato</button>
+          <button class="btn btn-ghost btn-xs" onclick="imprimirContrato('${c.id}')">👁 Visualizar contrato</button>
+          <button class="btn btn-ghost btn-xs" onclick="imprimirContrato('${c.id}',true)">🖨 Imprimir contrato</button>
           <button class="btn btn-success btn-xs" onclick="renovarContrato('${c.id}')">🔄 Renovar</button>
           <button class="btn btn-danger btn-xs" onclick="delContrato('${c.id}')">×</button>
         </div>
@@ -12598,7 +12600,7 @@ function cfgTab(id) { navCfg(id); }
 
 function saveCfg(secao) {
   const data = {};
-  if (secao==='empresa') { ['nome-empresa','cnpj','tel-empresa','email-empresa','end-empresa','cidade','estado','rep-nome','rep-cpf'].forEach(k=>{ const el=document.getElementById('cfg-'+k); if(el) data[k]=el.value; }); }
+  if (secao==='empresa') { ['nome-empresa','cnpj','tel-empresa','email-empresa','end-empresa','cidade','estado','cep','rep-nome','rep-cpf'].forEach(k=>{ const el=document.getElementById('cfg-'+k); if(el) data[k]=el.value; }); }
   else if (secao==='email') { data.user=document.getElementById('cfg-smtp-user')?.value; data.pass=document.getElementById('cfg-smtp-pass')?.value; }
   else if (secao==='whatsapp') { data.key=document.getElementById('cfg-callmebot-key')?.value; }
   else if (secao==='sla') { ['corretiva','preventiva','urgente','instalacao','outros','alerta-pct'].forEach(k=>{ const el=document.getElementById('cfg-sla-'+k); if(el) data[k]=el.value; }); }
@@ -12691,7 +12693,7 @@ function aplicarLogoGlobal(src) {
 function loadCfg() {
   try {
     const emp=JSON.parse(localStorage.getItem('cfg_empresa')||'{}');
-    ['nome-empresa','cnpj','tel-empresa','email-empresa','end-empresa','cidade','estado','rep-nome','rep-cpf'].forEach(k=>{ const el=document.getElementById('cfg-'+k); if(el&&emp[k]) el.value=emp[k]; });
+    ['nome-empresa','cnpj','tel-empresa','email-empresa','end-empresa','cidade','estado','cep','rep-nome','rep-cpf'].forEach(k=>{ const el=document.getElementById('cfg-'+k); if(el&&emp[k]) el.value=emp[k]; });
     // Preenche nome no preview da sidebar
     const nomeEl = document.getElementById('cfg-nome-empresa');
     const nomePreview = document.getElementById('logo-nome-preview');
@@ -12797,7 +12799,7 @@ const _U=['zero','um','dois','três','quatro','cinco','seis','sete','oito','nove
 function _ext3(n){if(n===100)return'cem';const r=[];if(n>=100){r.push(_C[Math.floor(n/100)]);n%=100}if(n>=20)r.push(_D[Math.floor(n/10)]+(n%10?' e '+_U[n%10]:''));else if(n>0||!r.length)r.push(_U[n]);return r.join(' e ')}
 function _extenso(v){const t=Math.round((+v||0)*100),R=Math.floor(t/100),c=t%100;if(R>=1e6)return'';let o='';const m=Math.floor(R/1000),s=R%1000;
   if(m)o=m===1?'mil':_ext3(m)+' mil';if(s)o+=(o?(s<100||s%100===0?' e ':' '):'')+_ext3(s);if(!o)o='zero';o+=R===1?' real':' reais';if(c)o+=' e '+_ext3(c)+(c===1?' centavo':' centavos');return o}
-function imprimirContrato(id){
+function imprimirContrato(id,auto){
   const c=G_contratos.find(x=>x.id===id);if(!c)return;const cl=G.clientes.find(x=>x.id===c.cliente_id)||{};
   let emp={};try{emp=JSON.parse(localStorage.getItem('cfg_empresa')||'{}')}catch(e){}
   const logo=localStorage.getItem('empresa_logo')||'';
@@ -12809,15 +12811,16 @@ function imprimirContrato(id){
   const ano=(c.inicio||new Date().toISOString()).slice(0,4);
   const ordem=[...G_contratos].map(x=>x.id).sort();const num=String(ordem.indexOf(c.id)+1).padStart(3,'0')+'/'+ano;
   const endCli=[cl.end_logradouro||cl.end,cl.end_numero,cl.bairro,[cl.cidade,cl.uf].filter(Boolean).join('/'),cl.cep?'CEP '+cl.cep:''].filter(Boolean).join(', ');
-  const endEmp=[emp['end-empresa'],[emp.cidade,emp.estado].filter(Boolean).join('/')].filter(Boolean).join(' – ');
+  const endEmp=[emp['end-empresa'],[emp.cidade,emp.estado].filter(Boolean).join('/'),emp.cep?'CEP '+emp.cep:''].filter(Boolean).join(' – ');
   const fr=c.tipo==='Franquia';
   const preco=fr?`<p><b>Valor da locação:</b> ${brl(c.valor_mensal)}${c.valor_mensal?` (${_extenso(c.valor_mensal)})`:''}<br><b>Franquia P&amp;B:</b> ${c.franq_pb||0} páginas<br><b>Página excedente P&amp;B:</b> ${brl(c.exc_pb)}<br><b>Franquia Color:</b> ${c.franq_cor||0} páginas<br><b>Página excedente Color:</b> ${brl(c.exc_cor)}</p>`
     :`<p><b>Valor mensal da locação:</b> ${brl(c.valor_mensal)}${c.valor_mensal?` (${_extenso(c.valor_mensal)})`:''}</p>`;
+  const falta=[];[[c.marca||c.modelo||c.equipamentos,'equipamento (marca/modelo)'],[c.serie,'nº de série'],[c.local,'local de instalação'],[c.valor_rep,'valor de reposição'],[c.inicio,'início'],[c.vencimento,'vencimento'],[c.dia_leit,'dia da leitura'],[c.dia_pgto,'dia do pagamento'],[c.valor_mensal,'valor da locação'],[emp.cnpj,'CNPJ da empresa'],[emp['rep-nome'],'representante da empresa'],[cl.doc,'CPF/CNPJ do cliente'],[endCli,'endereço do cliente']].forEach(([v,n])=>{if(!v)falta.push(n)});
   const hoje=new Date().toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'});
   const eqTxt=[c.marca,c.modelo].filter(Boolean).join(' ')||c.equipamentos||'';
   const d=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Contrato ${E(num)}</title><style>
   @page{size:A4;margin:18mm 16mm 22mm}*{box-sizing:border-box}body{font:11pt/1.5 Arial,Helvetica,sans-serif;color:#111;margin:0}
-  .bar{position:sticky;top:0;background:#0f172a;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center}.bar button{background:#2563eb;color:#fff;border:0;border-radius:6px;padding:8px 18px;font-weight:700;cursor:pointer}
+  .bar{position:sticky;top:0;background:${falta.length?'#92400e':'#0f172a'};color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center}.bar button{background:#2563eb;color:#fff;border:0;border-radius:6px;padding:8px 18px;font-weight:700;cursor:pointer}
   .pg{max-width:800px;margin:0 auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1d4ed8;padding-bottom:10px;margin-bottom:16px}
   header img{max-height:56px}header .nm{font-size:16pt;font-weight:800}header .ct{font-size:8.5pt;text-align:right;color:#444;line-height:1.35}
   h1{font-size:12pt;text-align:center;margin:8px 0 14px}h2{font-size:10.5pt;margin:16px 0 4px}p{margin:4px 0;text-align:justify}
@@ -12826,7 +12829,7 @@ function imprimirContrato(id){
   .ts{margin-top:28px;display:flex;gap:40px}.ts div{flex:1;font-size:10pt}.ts i{display:block;border-top:1px solid #000;margin-bottom:4px}
   footer{margin-top:24px;border-top:1px solid #bbb;padding-top:6px;font-size:8.5pt;color:#555;text-align:center}
   @media print{.bar{display:none}.pg{padding:0}h2{break-after:avoid}.sg,.ts{break-inside:avoid}}</style></head><body>
-  <div class="bar"><button onclick="print()">🖨 Imprimir / salvar PDF</button><span>Confira os dados antes de imprimir. Modelo sujeito à revisão jurídica da sua empresa.</span></div><div class="pg">
+  <div class="bar"><button onclick="print()">🖨 Imprimir / salvar PDF</button><span>${falta.length?'⚠ Faltam no cadastro: <b>'+E(falta.join(', '))+'</b>':'Confira os dados antes de imprimir. Modelo sujeito à revisão jurídica da sua empresa.'}</span></div><div class="pg">
   <header>${logo?`<img src="${logo}" alt="">`:`<div class="nm">${E(emp['nome-empresa']||'')}</div>`}<div class="ct">${E(emp['tel-empresa']||'')}<br>${E(emp['email-empresa']||'')}<br>${E(endEmp)}</div></header>
   <h1>CONTRATO DE LOCAÇÃO DE EQUIPAMENTOS, FORNECIMENTO DE MATERIAL DE CONSUMO E ASSISTÊNCIA TÉCNICA<br>Nº ${E(num)}</h1>
   <table class="pt"><tr><td><b>LOCADORA</b></td><td>: ${V(emp['nome-empresa'])}</td></tr><tr><td>Endereço</td><td>: ${V(endEmp)}</td></tr><tr><td>CNPJ</td><td>: ${V(fdoc(emp.cnpj))}</td></tr><tr><td>Fone</td><td>: ${V(emp['tel-empresa'])}</td></tr><tr><td>Representante legal</td><td>: ${V(emp['rep-nome'])} – CPF: ${V(emp['rep-cpf'])}</td></tr></table>
@@ -12847,7 +12850,7 @@ function imprimirContrato(id){
   <div class="sg"><div>Locadora<br>${E(emp['nome-empresa']||'')}</div><div>Locatário<br>${E(cl.razao_social||cl.nome||'')}</div></div>
   <div class="ts"><div><i></i>Testemunha 1<br>Nome:<br>CI:<br>CPF:</div><div><i></i>Testemunha 2<br>Nome:<br>CI:<br>CPF:</div></div>
   <footer>${E([emp['tel-empresa'],emp['email-empresa'],endEmp].filter(Boolean).join('  ·  '))}</footer></div></body></html>`;
-  const w=window.open('','_blank');if(!w){alert('Permita pop-ups para visualizar o contrato.');return}w.document.write(d);w.document.close();
+  const w=window.open('','_blank');if(!w){alert('Permita pop-ups para visualizar o contrato.');return}w.document.write(d);w.document.close();if(auto)setTimeout(()=>w.print(),700);
 }
 </script>
 
@@ -13892,7 +13895,7 @@ window.openM = function(id) {
   }
 </script>
 
-<link rel="stylesheet" href="/css/orion-ui.css?v=30">
-<script defer src="/js/orion-ui.js?v=30"></script>
+<link rel="stylesheet" href="/css/orion-ui.css?v=31">
+<script defer src="/js/orion-ui.js?v=31"></script>
 </body>
 </html>
