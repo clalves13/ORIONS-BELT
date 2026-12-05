@@ -43,7 +43,7 @@ function enhance(g){
   if(k==='cep')inp.addEventListener('blur',async()=>{
     const c=dig(inp.value);if(c.length!==8)return;
     try{const r=await fetch('https://viacep.com.br/ws/'+c+'/json/');const j=await r.json();if(j.erro)return;
-      const root=inp.closest('.modal')||document;
+      const root=inp.closest('.modal,.cfg-panel,.card')||document;
       const bf=byLabel(root,/^\s*bairro/i);setv(byLabel(root,/^\s*(endere[cç]o|logradouro|rua)/i),bf?j.logradouro:[j.logradouro,j.bairro].filter(Boolean).join(' - '));setv(bf,j.bairro);
       setv(byLabel(root,/cidade|munic/i),j.localidade);setv(byLabel(root,/^\s*(uf|estado)/i),j.uf)}catch(e){}});
 }
@@ -95,7 +95,7 @@ function prep(){
       if(!p.querySelector(':scope > .o-selbar')){const s=document.createElement('label');s.className='o-selbar';s.innerHTML='<input type="checkbox" class="o-cb o-all"> <span>Selecionar todos</span>';p.insertBefore(s,p.firstChild);hook(s.firstChild,()=>p)}}});
 }
 const lbl=b=>{let t=(b.textContent||'').replace(/[^\p{L}\p{N}+ ./]/gu,'').trim();if(!/\p{L}/u.test(t))t=b.title||(b.classList.contains('btn-danger')?'Excluir':'Ação');
-  t=t.split('/')[0].trim();if(/^ver detalhes$/i.test(t))t='Detalhes';if(/^(imprimir|visualizar)/i.test(t))t='Imprimir';return t.length>16?t.slice(0,15).trim()+'…':t};
+  t=t.split('/')[0].trim();if(/^ver detalhes$/i.test(t))t='Detalhes';if(/^visualizar/i.test(t))t='Visualizar';else if(/^imprimir/i.test(t))t='Imprimir';return t.length>16?t.slice(0,15).trim()+'…':t};
 function bar(){
   let B=document.getElementById('o-actbar');if(!B){B=document.createElement('div');B.id='o-actbar';document.body.appendChild(B)}
   document.querySelectorAll('.o-rec.o-sel').forEach(r=>{if(!vis(r)){r.classList.remove('o-sel');const c=r.querySelector('.o-cb');if(c)c.checked=false}}); // sair da tela limpa a seleção
