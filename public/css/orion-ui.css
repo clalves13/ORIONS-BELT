@@ -167,3 +167,12 @@ body:has(.mov.open) #o-actbar{display:none!important}
 .al-plus{width:36px;height:36px;border-radius:8px;border:1px dashed #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:22px;line-height:1;font-weight:600;cursor:pointer}
 .al-plus:hover{background:#dbeafe}
 @media (max-width:900px){.al-row{grid-template-columns:1fr 1fr}}
+
+/* v2.13: equipamentos do contrato */
+.ct-it{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:8px 10px;padding:12px 40px 12px 12px;margin-bottom:10px;background:#f8fafc;border:1px solid #e6ebf2;border-radius:10px}
+.ct-n{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#475569}
+.ct-f{display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:600;color:#334155}.ct-loc{grid-column:1/-1}
+.ct-f input{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:13px;background:#fff;min-height:36px;width:100%}
+.ct-f input:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.16);outline:none}
+.ct-x{position:absolute;top:8px;right:8px}
+@media (max-width:700px){.ct-it{grid-template-columns:1fr 1fr}}
