@@ -1,0 +1,35 @@
+/* ORION PORTAL — padrão visual do portal do cliente e do monitor (carregado por último) */
+:root{--bl:#2563eb;--o-line:#e6ebf2}
+html body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif!important;-webkit-font-smoothing:antialiased}
+html body input,html body select,html body textarea,html body button{font-family:inherit!important}
+/* logo vetorial */
+.o-logo{display:flex;align-items:center;gap:10px;line-height:1;justify-content:center}
+.o-mark{width:38px;height:38px;flex:none;filter:drop-shadow(0 4px 10px rgba(37,99,235,.3))}
+.o-wm{display:flex;flex-direction:column;gap:3px}.o-wm b{font-size:24px;font-weight:700;letter-spacing:-.4px;color:#0f172a}.o-wm i{font-style:normal;font-size:9px;font-weight:600;letter-spacing:.34em;color:#2563eb}
+.plogo .o-mark{width:46px;height:46px}.plogo .o-wm b{font-size:28px}.plogo{margin-bottom:4px}
+header .o-mark,.mon-logo .o-mark{width:32px;height:32px;filter:none}
+/* botões */
+html body .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 15px!important;border-radius:6px!important;font-size:13px!important;font-weight:600!important;box-shadow:none!important;border:1px solid transparent;white-space:nowrap}
+html body .btn-sm{height:30px;padding:0 12px!important;font-size:12.5px!important}
+html body .btn-primary{background:#3566d6!important;border-color:#3566d6!important;color:#fff!important}
+html body .btn-primary:hover{background:#2b56b8!important}
+html body .btn-ghost{background:#fff!important;border:1px solid #dbe2ec!important;color:#334155!important}
+html body .btn-ghost:hover{background:#f1f5f9!important}
+/* campos */
+html body .lfg input,html body .fg input,html body .fg select,html body .fg textarea,html body .fsel{border:1px solid #cbd5e1!important;border-radius:8px!important;background:#fff;min-height:38px}
+html body .lfg input:focus,html body .fg input:focus,html body .fg select:focus,html body .fsel:focus{border-color:#2563eb!important;box-shadow:0 0 0 3px rgba(37,99,235,.16)!important;outline:none}
+html body .lfg label,html body .fg label{text-transform:none!important;letter-spacing:0!important;font-size:12px!important;font-weight:600!important;color:#334155!important}
+/* cartões e indicadores */
+html body .pbox{border-radius:16px;box-shadow:0 20px 50px rgba(2,8,23,.28)}
+html body .kpi,html body .kpi-card{border:1px solid var(--o-line)!important;border-radius:12px!important;box-shadow:0 1px 2px rgba(15,23,42,.04)!important}
+html body th{background:#f8fafc!important;color:#475569!important;font-size:11px!important;font-weight:600!important;text-transform:uppercase;letter-spacing:.04em}
+html body td{border-bottom:1px solid #eef2f7!important}
+/* monitor: cartões de impressoras */
+html body .imp-card{border-top:1px solid var(--o-line)!important;border-right:1px solid var(--o-line)!important;border-bottom:1px solid var(--o-line)!important;border-radius:12px!important;box-shadow:0 1px 2px rgba(15,23,42,.04),0 4px 12px rgba(15,23,42,.03)!important}
+html body .imp-del{height:28px;padding:0 11px;border:1px solid #dbe2ec;border-radius:6px;background:#fff;color:#475569;font-size:12px;font-weight:600;cursor:pointer}
+html body .imp-del:hover{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+html body .imp-pill,html body .imp-fab,html body .err-tag{border-radius:6px!important;font-weight:600}
+html body .toner-lbl,html body .imp-contato,html body .imp-ip,html body .imp-cnt-val{font-family:'Inter',sans-serif!important;font-variant-numeric:tabular-nums}
+/* login do portal: respiros e link no azul da marca */
+html body .plogo{margin-bottom:22px}html body .plogo-sub{margin-top:12px}html body .plogo-badge{margin-top:8px}
+html body #portal-login a,html body #portal-login .lforgot{color:#2563eb!important}
