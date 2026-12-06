@@ -932,7 +932,7 @@ const contratoExtra = b => ({
   marca:String(b.marca||'').trim().slice(0,60), modelo:String(b.modelo||'').trim().slice(0,80), serie:String(b.serie||'').trim().slice(0,60),
   local:String(b.local||'').trim().slice(0,240), valor_rep:+(b.valor_rep||0)||0,
   dia_leit:(+b.dia_leit>=1&&+b.dia_leit<=31)?+b.dia_leit:'', dia_pgto:(+b.dia_pgto>=1&&+b.dia_pgto<=31)?+b.dia_pgto:'',
-  itens:(Array.isArray(b.itens)?b.itens:[]).slice(0,50).map(x=>({marca:String(x.marca||'').trim().slice(0,60),modelo:String(x.modelo||'').trim().slice(0,80),serie:String(x.serie||'').trim().slice(0,60),local:String(x.local||'').trim().slice(0,240),valor_rep:+x.valor_rep||0,valor_loc:+x.valor_loc||0,franq_pb:+x.franq_pb||0,franq_cor:+x.franq_cor||0}))
+  itens:(Array.isArray(b.itens)?b.itens:[]).slice(0,50).map(x=>({marca:String(x.marca||'').trim().slice(0,60),modelo:String(x.modelo||'').trim().slice(0,80),serie:String(x.serie||'').trim().slice(0,60),equipamento_id:String(x.equipamento_id||'').slice(0,40),local:String(x.local||'').trim().slice(0,240),valor_rep:+x.valor_rep||0,valor_loc:+x.valor_loc||0,franq_pb:+x.franq_pb||0,franq_cor:+x.franq_cor||0}))
 });
 app.post('/api/contratos', requireAuth, async (req,res) => {
   try{const b=req.body;

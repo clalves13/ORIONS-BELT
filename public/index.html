@@ -4477,6 +4477,7 @@ Outros</textarea>
     <input type="hidden" id="cont-id">
     <div class="fgrid fg2">
       <div class="fg"><label>Cliente *</label><select id="cont-cli"><option value="">— Selecione —</option></select></div>
+      <div id="cont-cli-info" class="cli-info" style="display:none"></div>
       <div class="fg"><label>Tipo de Contrato *</label>
         <select id="cont-tipo" onchange="toggleContTipo()">
           <option value="Fixo Mensal">Fixo Mensal</option>
@@ -4486,7 +4487,7 @@ Outros</textarea>
       <div class="fg" style="grid-column:1/-1"><label>Equipamentos Cobertos</label>
         <input type="text" id="cont-equips" placeholder="Ex: Bizhub C368 NS:A0X123, Bizhub C458...">
       </div>
-      <div style="grid-column:1/-1"><div class="o-sec">Equipamentos do contrato</div><div id="cont-itens"></div><button type="button" class="btn btn-ghost btn-sm" onclick="ctItemAdd()">+ Adicionar equipamento</button></div>
+      <div style="grid-column:1/-1"><div class="o-sec">Equipamentos do contrato <button type="button" class="btn btn-ghost btn-xs" onclick="ctAtualizar()" title="Recarrega clientes e equipamentos do cadastro">↻ Atualizar lista</button></div><p class="ct-dica">Escolha os equipamentos <b>pelo nº de série</b>. Os dados vêm do cadastro de Equipamentos e não precisam ser digitados. Cadastrou um equipamento agora? Clique em <b>Atualizar lista</b>.</p><div id="cont-itens"></div><button type="button" class="btn btn-ghost btn-sm" onclick="ctItemAdd()">+ Adicionar equipamento</button></div>
       <div class="fg"><label>Dia da leitura (1-31)</label><input type="number" id="cont-dia-leit" min="1" max="31"></div>
       <div class="fg"><label>Dia do pagamento (1-31)</label><input type="number" id="cont-dia-pgto" min="1" max="31"></div>
       <!-- Campos Fixo Mensal -->
@@ -12841,14 +12842,56 @@ async function baixarCliente(id){const c=G.clientes.find(x=>x.id===id);if(!c)ret
   try{const r=await api('POST',`/api/clientes/${id}/baixar`,{motivo});await loadAll();renderClientes();showToast(`Baixa concluída: ${r.equipamentos} equipamento(s) disponíveis, ${r.contratos} contrato(s) encerrado(s)`)}catch(e){alert(e.message)}}
 /* ── Contrato com vários equipamentos (Anexo I) ── */
 const CT_IT=[['marca','Marca','text'],['modelo','Modelo','text'],['serie','Nº de série','text'],['valor_loc','Locação R$/mês','number'],['franq_pb','Franquia P&B','number'],['franq_cor','Franquia Color','number'],['valor_rep','Reposição R$','number']];
+const _sit=e=>e.localizacao_status||'No cliente';
+function ctCliId(){return document.getElementById('cont-cli').value}
+function ctUsados(exceto){return [...document.querySelectorAll('#cont-itens .ct-it')].filter(r=>r!==exceto&&r.dataset.eq).map(r=>r.dataset.eq)}
+function ctOpcoes(atual,exceto){const cid=ctCliId(),us=ctUsados(exceto);
+  const mk=e=>`<option value="${e.id}">${e.nserie||'sem série'} — ${[e.marca,e.modelo].filter(Boolean).join(' ')||e.nome||''}</option>`;
+  const doCli=G.equipamentos.filter(e=>e.cliente_id===cid&&_sit(e)==='No cliente'&&!us.includes(e.id));
+  const estq=G.equipamentos.filter(e=>_sit(e)==='Em estoque'&&!us.includes(e.id));
+  const ja=atual&&![...doCli,...estq].some(e=>e.id===atual)?G.equipamentos.find(e=>e.id===atual):null;
+  return '<option value="">Selecione o equipamento pelo nº de série…</option>'+(ja?mk(ja):'')+(doCli.length?'<optgroup label="Instalados neste cliente">'+doCli.map(mk).join('')+'</optgroup>':'')+(estq.length?'<optgroup label="Em estoque (será instalado ao salvar)">'+estq.map(mk).join('')+'</optgroup>':'')}
+function ctEndCli(){const c=G.clientes.find(x=>x.id===ctCliId());return c?[c.end_logradouro||c.end,c.end_numero,c.bairro,[c.cidade,c.uf].filter(Boolean).join('/')].filter(Boolean).join(', '):''}
+function ctRowFill(r,e){const set=(k,v)=>{const i=r.querySelector(`[data-k=${k}]`);i.value=v==null?'':v};
+  set('marca',e.marca);set('modelo',e.modelo);set('serie',e.nserie);
+  const loc=r.querySelector('[data-k=local]');if(!loc.value)loc.value=e.localizacao||ctEndCli();
+  ['marca','modelo','serie'].forEach(k=>r.querySelector(`[data-k=${k}]`).readOnly=true);
+  r.dataset.eq=e.id;r.dataset.instalar=_sit(e)==='Em estoque'?'1':'';r.classList.remove('ct-legado');
+  r.querySelector('.ct-st').textContent=_sit(e)==='Em estoque'?'Em estoque · será instalado no cliente ao salvar':'Instalado no cliente · cadastro vinculado';r.querySelector('.ct-st').className='ct-st '+(_sit(e)==='Em estoque'?'ct-st-e':'ct-st-ok')}
+function ctRowLimpa(r){['marca','modelo','serie'].forEach(k=>{const i=r.querySelector(`[data-k=${k}]`);i.value='';i.readOnly=false});r.dataset.eq='';r.dataset.instalar='';r.querySelector('.ct-st').textContent='';r.querySelector('.ct-st').className='ct-st'}
 function ctItemAdd(it){it=it||{};const w=document.getElementById('cont-itens');if(!w)return;const r=document.createElement('div');r.className='ct-it';
-  r.innerHTML='<div class="ct-n"></div>'+CT_IT.map(([k,l,t])=>`<label class="ct-f"><span>${l}</span><input type="${t}" data-k="${k}" ${t==='number'?'min="0" step="0.01"':''}></label>`).join('')+'<label class="ct-f ct-loc"><span>Local de instalação</span><input type="text" data-k="local" placeholder="Endereço onde o equipamento ficará"></label><button type="button" class="btn btn-ghost btn-xs ct-x" title="Remover equipamento" onclick="this.closest(\'.ct-it\').remove();ctItensNum()">×</button>';
-  r.querySelectorAll('input').forEach(i=>{const v=it[i.dataset.k];i.value=v==null||v===0?'':v});w.appendChild(r);ctItensNum();if(!Object.keys(it).length)r.querySelector('input').focus()}
+  r.innerHTML='<div class="ct-n"></div><label class="ct-f ct-sel"><span>Equipamento do cadastro (nº de série)</span><select class="ct-eq"></select></label><div class="ct-st"></div>'+CT_IT.map(([k,l,t])=>`<label class="ct-f"><span>${l}</span><input type="${t}" data-k="${k}" ${t==='number'?'min="0" step="0.01"':''}></label>`).join('')+'<label class="ct-f ct-loc"><span>Local de instalação</span><input type="text" data-k="local" placeholder="Preenchido pelo cadastro; ajuste se for outro endereço"></label><button type="button" class="btn btn-ghost btn-xs ct-x" title="Remover equipamento" onclick="this.closest(\'.ct-it\').remove();ctItensNum();ctRefreshOpcoes()">×</button>';
+  r.querySelectorAll('input').forEach(i=>{const v=it[i.dataset.k];i.value=v==null||v===0?'':v});
+  let atual=it.equipamento_id||'';if(!atual&&(it.serie||it.marca)){const m=G.equipamentos.find(e=>e.cliente_id===ctCliId()&&it.serie&&e.nserie===it.serie);if(m)atual=m.id}
+  w.appendChild(r);const sel=r.querySelector('.ct-eq');sel.innerHTML=ctOpcoes(atual,r);
+  sel.addEventListener('change',()=>{const e=G.equipamentos.find(x=>x.id===sel.value);if(e)ctRowFill(r,e);else ctRowLimpa(r);ctRefreshOpcoes()});
+  const e0=atual&&G.equipamentos.find(x=>x.id===atual);
+  if(e0){sel.value=atual;ctRowFill(r,e0);r.querySelectorAll('[data-k=local]').forEach(i=>{if(it.local)i.value=it.local})}
+  else if(it.serie||it.marca){r.classList.add('ct-legado');r.querySelector('.ct-st').textContent='⚠ Não vinculado ao cadastro — selecione o equipamento pelo nº de série';r.querySelector('.ct-st').className='ct-st ct-st-w'}
+  ctItensNum();if(!Object.keys(it).length)sel.focus()}
+function ctRefreshOpcoes(){document.querySelectorAll('#cont-itens .ct-it').forEach(r=>{const s=r.querySelector('.ct-eq'),v=r.dataset.eq||'';s.innerHTML=ctOpcoes(v,r);s.value=v})}
+async function ctAtualizar(){try{await loadAll()}catch(e){alert('Não foi possível atualizar agora: '+e.message);return}ctCliInfo();ctRefreshOpcoes();showToast('Lista de equipamentos atualizada')}
+function ctCliInfo(){const el=document.getElementById('cont-cli-info'),c=G.clientes.find(x=>x.id===ctCliId());if(!c){el.style.display='none';return}
+  const d=String(c.doc||'').replace(/\D/g,''),fd=d.length===14?d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'):d.length===11?d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'):'';
+  const qtd=G.equipamentos.filter(e=>e.cliente_id===c.id&&_sit(e)==='No cliente').length;
+  el.innerHTML=`<b>${c.razao_social||c.nome}</b>${fd?' · '+(d.length===14?'CNPJ ':'CPF ')+fd:''}<br>${ctEndCli()||'Endereço não cadastrado'}${c.contato?' · Contato: '+c.contato:''}${c.tel?' · '+c.tel:''}<br><span style="color:#64748b">${qtd} equipamento(s) instalado(s) neste cliente</span>`;el.style.display=''}
 function ctItensNum(){document.querySelectorAll('#cont-itens .ct-it').forEach((r,i)=>r.querySelector('.ct-n').textContent='Equipamento '+(i+1))}
-function ctItensColetar(){return [...document.querySelectorAll('#cont-itens .ct-it')].map(r=>{const o={};r.querySelectorAll('input').forEach(i=>{o[i.dataset.k]=i.type==='number'?(+i.value||0):i.value.trim()});return o}).filter(o=>o.marca||o.modelo||o.serie)}
-function ctItensLoad(c){const w=document.getElementById('cont-itens');if(!w)return;w.innerHTML='';
+function ctItensColetar(){return [...document.querySelectorAll('#cont-itens .ct-it')].map(r=>{const o={};r.querySelectorAll('input').forEach(i=>{o[i.dataset.k]=i.type==='number'?(+i.value||0):i.value.trim()});o.equipamento_id=r.dataset.eq||'';return o}).filter(o=>o.marca||o.modelo||o.serie)}
+function ctItensLoad(c){const w=document.getElementById('cont-itens');if(!w)return;w.innerHTML='';ctCliInfo();
   const its=c&&c.itens&&c.itens.length?c.itens:(c&&(c.marca||c.modelo||c.serie)?[{marca:c.marca,modelo:c.modelo,serie:c.serie,local:c.local,valor_rep:c.valor_rep}]:[]);
   its.forEach(ctItemAdd);if(!its.length)ctItemAdd({})}
+document.getElementById('cont-cli').addEventListener('change',()=>{ctCliInfo();document.querySelectorAll('#cont-itens .ct-it').forEach(r=>{r.querySelector('.ct-eq').value='';ctRowLimpa(r);r.querySelector('[data-k=local]').value=''});ctRefreshOpcoes()});
+const _saveContratoBase=saveContrato;
+saveContrato=async function(){
+  const rows=[...document.querySelectorAll('#cont-itens .ct-it')].filter(r=>r.querySelector('[data-k=marca]').value||r.querySelector('[data-k=serie]').value);
+  const sem=rows.filter(r=>!r.dataset.eq);
+  if(sem.length&&!confirm(sem.length+' equipamento(s) não estão vinculados ao cadastro de equipamentos (foram digitados). Salvar mesmo assim?'))return;
+  const inst=rows.filter(r=>r.dataset.eq&&r.dataset.instalar==='1').map(r=>r.dataset.eq),cid=ctCliId();
+  await _saveContratoBase();
+  if(!document.getElementById('m-cont').classList.contains('open')&&inst.length){
+    for(const id of inst){try{await api('POST',`/api/equipamentos/${id}/mover`,{destino:'No cliente',cliente_id:cid,motivo:'Instalação conforme contrato'})}catch(e){alert('Contrato salvo, mas não foi possível instalar um equipamento: '+e.message)}}
+    await loadAll();if(typeof renderEquipamentos==='function')renderEquipamentos()}
+};
 function ctResumo(){const it=ctItensColetar(),s=k=>it.reduce((a,x)=>a+(+x[k]||0),0),o={itens:it};if(!it.length)return o;
   o.marca=it[0].marca;o.modelo=it[0].modelo;o.serie=it[0].serie;o.local=it[0].local;o.valor_rep=it[0].valor_rep||0;
   if(!document.getElementById('cont-equips').value.trim())o.equipamentos=it.map(x=>[x.marca,x.modelo,x.serie?'NS:'+x.serie:''].filter(Boolean).join(' ')).join(', ');
@@ -13957,7 +14000,7 @@ window.openM = function(id) {
   }
 </script>
 
-<link rel="stylesheet" href="/css/orion-ui.css?v=32">
-<script defer src="/js/orion-ui.js?v=32"></script>
+<link rel="stylesheet" href="/css/orion-ui.css?v=33">
+<script defer src="/js/orion-ui.js?v=33"></script>
 </body>
 </html>
