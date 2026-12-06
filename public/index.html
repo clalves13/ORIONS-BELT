@@ -2973,6 +2973,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
       <select id="eq-f-status" onchange="renderEquipamentos()" style="height:32px;border-radius:8px;border:1.5px solid var(--bd2);padding:0 10px;font-size:11px">
         <option value="">Todos os status</option>
         <option value="No cliente">No cliente</option>
+        <option value="Disponível">Disponível</option>
         <option value="Em estoque">Em estoque</option>
         <option value="Em manutenção">Em manutenção</option>
         <option value="Baixado">Baixado</option>
@@ -4293,6 +4294,7 @@ Outros</textarea>
       <div class="fg"><label>Localização (endereço/sala)</label><input type="text" id="e-local"></div>
       <div class="fg"><label>Status / Onde está</label><select id="e-status">
         <option value="No cliente">No cliente</option>
+        <option value="Disponível">Disponível</option>
         <option value="Em estoque">Em estoque</option>
         <option value="Em manutenção">Em manutenção</option>
         <option value="Baixado">Baixado</option>
@@ -4301,6 +4303,29 @@ Outros</textarea>
     </div>
   </div>
   <div class="mfoot"><button class="btn btn-ghost" onclick="closeM('m-eq')">Cancelar</button><button class="btn btn-primary" onclick="saveEq()">Salvar</button></div>
+</div></div>
+
+<div class="mov" id="m-eqmov">
+<div class="modal">
+  <div class="mhd"><div class="mhd-title">Mover equipamento</div><button class="btnx" onclick="closeM('m-eqmov')">×</button></div>
+  <div class="mbody">
+    <input type="hidden" id="em-id">
+    <div id="em-info" style="padding:10px 12px;background:#f8fafc;border:1px solid #e6ebf2;border-radius:8px;font-size:13px;margin-bottom:14px"></div>
+    <div class="fgrid fg2">
+      <div class="fg"><label>Mover para *</label><select id="em-destino" onchange="eqMoverCampos()"></select></div>
+      <div class="fg" id="em-cli-g" style="display:none"><label>Cliente *</label><select id="em-cli"></select></div>
+      <div class="fg" id="em-tipo-g" style="display:none"><label>Tipo de baixa *</label><select id="em-tipo"><option value="">Selecione</option><option>Sucata</option><option>Descarte</option></select></div>
+      <div class="fg" style="grid-column:1/-1"><label>Motivo</label><input type="text" id="em-motivo" placeholder="Ex.: fim de contrato, revisão concluída, defeito sem reparo"></div>
+      <div class="fg" style="grid-column:1/-1"><label>Observações</label><textarea id="em-obs" rows="2"></textarea></div>
+    </div>
+  </div>
+  <div class="mfoot"><button class="btn btn-ghost" onclick="closeM('m-eqmov')">Cancelar</button><button class="btn btn-primary" onclick="saveEqMover()">Confirmar movimentação</button></div>
+</div></div>
+<div class="mov" id="m-eqhist">
+<div class="modal">
+  <div class="mhd"><div class="mhd-title" id="eh-title">Histórico do equipamento</div><button class="btnx" onclick="closeM('m-eqhist')">×</button></div>
+  <div class="mbody" id="eh-body"></div>
+  <div class="mfoot"><button class="btn btn-ghost" onclick="closeM('m-eqhist')">Fechar</button></div>
 </div></div>
 
 <!-- Técnico -->
@@ -4971,15 +4996,15 @@ function renderEquipamentos() {
   });
   const kpiEl = document.getElementById('eq-kpis');
   if (kpiEl) {
-    const noCli = G.equipamentos.filter(e=>(e.localizacao_status||'No cliente')==='No cliente').length;
-    const emEst = G.equipamentos.filter(e=>e.localizacao_status==='Em estoque').length;
-    const emMan = G.equipamentos.filter(e=>e.localizacao_status==='Em manutenção').length;
+    const n = s => G.equipamentos.filter(e=>(e.localizacao_status||'No cliente')===s).length;
     kpiEl.innerHTML = [
-      {ico:'🖨',lbl:'Total',val:G.equipamentos.length,cor:'#2563eb'},
-      {ico:'🏢',lbl:'No cliente',val:noCli,cor:'#16a34a'},
-      {ico:'📦',lbl:'Em estoque',val:emEst,cor:'#ea580c'},
-      {ico:'🔧',lbl:'Em manutenção',val:emMan,cor:'#dc2626'},
-    ].map(k=>`<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;border-top:3px solid ${k.cor}"><div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><span style="font-size:16px">${k.ico}</span><span style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#64748b">${k.lbl}</span></div><div style="font-size:22px;font-weight:800;color:${k.cor}">${k.val}</div></div>`).join('');
+      {ico:'🖨',lbl:'Total',val:G.equipamentos.length,cor:'#2563eb',fs:''},
+      {ico:'🏢',lbl:'No cliente',val:n('No cliente'),cor:'#16a34a',fs:'No cliente'},
+      {ico:'↩',lbl:'Disponível',val:n('Disponível'),cor:'#0ea5e9',fs:'Disponível'},
+      {ico:'🔧',lbl:'Em manutenção',val:n('Em manutenção'),cor:'#dc2626',fs:'Em manutenção'},
+      {ico:'📦',lbl:'Em estoque',val:n('Em estoque'),cor:'#ea580c',fs:'Em estoque'},
+      {ico:'🗑',lbl:'Baixado',val:n('Baixado'),cor:'#94a3b8',fs:'Baixado'},
+    ].map(k=>`<div onclick="eqFiltrar('${k.fs}')" title="Filtrar por ${k.lbl}" style="cursor:pointer;background:#fff;border:1px solid ${filtStatus===k.fs?k.cor:'#e2e8f0'};border-radius:12px;padding:12px 14px;border-top:3px solid ${k.cor}"><div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><span style="font-size:16px">${k.ico}</span><span style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#64748b">${k.lbl}</span></div><div style="font-size:22px;font-weight:800;color:${k.cor}">${k.val}</div></div>`).join('');
   }
   const tbody = document.getElementById('eq-tbody');
   const empty = document.getElementById('eq-empty');
@@ -4987,7 +5012,7 @@ function renderEquipamentos() {
   if(empty) empty.style.display='none';
   const osCount = {};
   G.ordens.forEach(o=>{ if(o.equip_id) osCount[o.equip_id]=(osCount[o.equip_id]||0)+1; });
-  const STATUS_COR = {'No cliente':'#16a34a','Em estoque':'#ea580c','Em manutenção':'#dc2626','Baixado':'#94a3b8'};
+  const STATUS_COR = {'No cliente':'#16a34a','Disponível':'#0ea5e9','Em estoque':'#ea580c','Em manutenção':'#dc2626','Baixado':'#94a3b8'};
   if(tbody) tbody.innerHTML = eqs.map(e => {
     const cli = G.clientes.find(c=>c.id===(e.cliente_id||e.clienteId));
     const st = e.localizacao_status||'No cliente';
@@ -5000,7 +5025,7 @@ function renderEquipamentos() {
       <td style="padding:10px 14px;font-size:12px">${e.localizacao||'—'}</td>
       <td style="padding:10px 14px"><span style="background:${cor}18;color:${cor};border:1px solid ${cor}40;border-radius:20px;padding:2px 10px;font-size:10px;font-weight:700">${st}</span></td>
       <td style="padding:10px 14px;font-size:12px;font-weight:700;color:var(--bl2)">${osN>0?osN:'—'}</td>
-      <td style="padding:10px 14px"><div style="display:flex;gap:4px"><button class="btn btn-ghost btn-xs" onclick="openEquipPage('${e.id}')">Editar</button><button class="btn btn-danger btn-xs" onclick="delEquipPage('${e.id}')">×</button></div></td>
+      <td style="padding:10px 14px"><div style="display:flex;gap:4px">${st!=='Baixado'?`<button class="btn btn-ghost btn-xs" onclick="openEqMover('${e.id}')">Mover</button>`:''}<button class="btn btn-ghost btn-xs" onclick="openEqHist('${e.id}')">Histórico</button><button class="btn btn-ghost btn-xs" onclick="openEquipPage('${e.id}')">Editar</button><button class="btn btn-danger btn-xs" onclick="delEquipPage('${e.id}')">×</button></div></td>
     </tr>`;
   }).join('');
 }
@@ -7534,7 +7559,7 @@ function renderClientes(){
   const el=document.getElementById('cli-list');
   if(!clis.length){el.innerHTML=`<div class="empty"><div class="empty-ico">👥</div><div class="empty-t">Nenhum cliente</div></div>`;return}
   el.innerHTML=clis.map(c=>{const eqs=G.equipamentos.filter(e=>e.cliente_id===c.id);const ini=c.nome.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
-  return`<div class="cli-card"><div class="cli-hd" onclick="togEq('${c.id}')"><div class="cli-av">${ini}</div><div style="flex:1"><div class="cli-name">${c.nome}</div><div class="cli-sub">${c.cidade||''} ${c.tel?'· '+c.tel:''} · ${eqs.length} equip.</div>${c.monitor_key?`<div style="font-size:9px;color:var(--tx3);margin-top:2px;display:flex;align-items:center;gap:4px">🔑 <span style="font-family:monospace;letter-spacing:.5px">${c.monitor_key.substring(0,16)}...</span><button onclick="event.stopPropagation();navigator.clipboard.writeText('${c.monitor_key}').then(()=>showToast('Chave copiada!'))" style="border:none;background:none;cursor:pointer;font-size:11px;padding:0" title="Copiar chave completa">📋</button></div>`:'<div style="font-size:9px;color:var(--tx3);margin-top:2px">🔑 Chave: —</div>'}</div><div style="display:flex;gap:4px;align-items:center"><button class="btn btn-ghost btn-xs" onclick="event.stopPropagation();openCliente('${c.id}')">Editar</button><button class="btn btn-success btn-xs" onclick="event.stopPropagation();openEquip(null,'${c.id}')">+ Equip.</button><button class="btn btn-xs" style="background:var(--bl2bg);color:var(--bl2);border:1px solid var(--bl2bd)" onclick="event.stopPropagation();openMonitorCli('${c.id}')">🖨 Monitor</button><button class="btn btn-danger btn-xs" onclick="event.stopPropagation();delCli('${c.id}')">×</button><span id="arr-${c.id}" style="color:var(--tx3)">▸</span></div></div><div class="cli-equips" id="eq-${c.id}">${eqs.length===0?'<div style="font-size:11px;color:var(--tx3);padding:6px 0">Nenhum equipamento.</div>':eqs.map(e=>`<div class="eq-row"><div style="display:flex;align-items:center;gap:6px"><div class="eq-ico">${(e.nome||'E')[0].toUpperCase()}</div><div><div style="font-weight:700;font-size:11px">${e.nome}</div><div style="font-size:10px;color:var(--tx3)">${e.marca||''} ${e.modelo||''}</div></div></div><div><div style="font-size:9px;color:var(--tx3)">Nº Série</div><div style="font-family:'JetBrains Mono',monospace;font-size:11px">${e.nserie||'—'}</div></div><div><div style="font-size:9px;color:var(--tx3)">Local</div><div style="font-size:11px">${e.localizacao||'—'}</div></div><div><span class="badge ${e.status==='Ativo'?'bg':e.status==='Inativo'?'br':'bo'}">${e.status||'Ativo'}</span></div><div style="display:flex;gap:3px"><button class="btn btn-ghost btn-xs" onclick="openEquip('${e.id}')">Editar</button><button class="btn btn-danger btn-xs" onclick="delEq('${e.id}')">×</button></div></div>`).join('')}</div></div>`}).join('');
+  return`<div class="cli-card"><div class="cli-hd" onclick="togEq('${c.id}')"><div class="cli-av">${ini}</div><div style="flex:1"><div class="cli-name">${c.nome}</div><div class="cli-sub">${c.cidade||''} ${c.tel?'· '+c.tel:''} · ${eqs.length} equip.</div>${c.monitor_key?`<div style="font-size:9px;color:var(--tx3);margin-top:2px;display:flex;align-items:center;gap:4px">🔑 <span style="font-family:monospace;letter-spacing:.5px">${c.monitor_key.substring(0,16)}...</span><button onclick="event.stopPropagation();navigator.clipboard.writeText('${c.monitor_key}').then(()=>showToast('Chave copiada!'))" style="border:none;background:none;cursor:pointer;font-size:11px;padding:0" title="Copiar chave completa">📋</button></div>`:'<div style="font-size:9px;color:var(--tx3);margin-top:2px">🔑 Chave: —</div>'}</div><div style="display:flex;gap:4px;align-items:center"><button class="btn btn-ghost btn-xs" onclick="event.stopPropagation();openCliente('${c.id}')">Editar</button><button class="btn btn-ghost btn-xs" onclick="event.stopPropagation();baixarCliente('${c.id}')">Dar baixa</button><button class="btn btn-success btn-xs" onclick="event.stopPropagation();openEquip(null,'${c.id}')">+ Equip.</button><button class="btn btn-xs" style="background:var(--bl2bg);color:var(--bl2);border:1px solid var(--bl2bd)" onclick="event.stopPropagation();openMonitorCli('${c.id}')">🖨 Monitor</button><button class="btn btn-danger btn-xs" onclick="event.stopPropagation();delCli('${c.id}')">×</button><span id="arr-${c.id}" style="color:var(--tx3)">▸</span></div></div><div class="cli-equips" id="eq-${c.id}">${eqs.length===0?'<div style="font-size:11px;color:var(--tx3);padding:6px 0">Nenhum equipamento.</div>':eqs.map(e=>`<div class="eq-row"><div style="display:flex;align-items:center;gap:6px"><div class="eq-ico">${(e.nome||'E')[0].toUpperCase()}</div><div><div style="font-weight:700;font-size:11px">${e.nome}</div><div style="font-size:10px;color:var(--tx3)">${e.marca||''} ${e.modelo||''}</div></div></div><div><div style="font-size:9px;color:var(--tx3)">Nº Série</div><div style="font-family:'JetBrains Mono',monospace;font-size:11px">${e.nserie||'—'}</div></div><div><div style="font-size:9px;color:var(--tx3)">Local</div><div style="font-size:11px">${e.localizacao||'—'}</div></div><div><span class="badge ${e.status==='Ativo'?'bg':e.status==='Inativo'?'br':'bo'}">${e.status||'Ativo'}</span></div><div style="display:flex;gap:3px"><button class="btn btn-ghost btn-xs" onclick="openEquip('${e.id}')">Editar</button><button class="btn btn-danger btn-xs" onclick="delEq('${e.id}')">×</button></div></div>`).join('')}</div></div>`}).join('');
 }
 function togEq(cid){const el=document.getElementById('eq-'+cid);const ar=document.getElementById('arr-'+cid);const op=!el.classList.contains('open');el.style.display=op?'block':'none';el.classList.toggle('open',op);if(ar)ar.textContent=op?'▾':'▸';}
 
@@ -12791,6 +12816,29 @@ const CT_EXTRA=[['dia_leit','cont-dia-leit',''],['dia_pgto','cont-dia-pgto','']]
 const _openContratoBase=openContrato;
 openContrato=function(id){_openContratoBase(id);const c=id?G_contratos.find(x=>x.id===id):null;ctItensLoad(c);CT_EXTRA.forEach(([k,el,d])=>{document.getElementById(el).value=c&&c[k]!=null?c[k]:d})};
 
+
+/* ── Situação do equipamento: mover, histórico e baixa do cliente ── */
+const EQ_FLUXO={'No cliente':['Disponível'],'Disponível':['Em manutenção','Em estoque','Baixado'],'Em manutenção':['Disponível','Em estoque','Baixado'],'Em estoque':['No cliente','Em manutenção','Baixado'],'Baixado':[]};
+function eqFiltrar(s){document.getElementById('eq-f-status').value=s;renderEquipamentos()}
+function openEqMover(id){const e=G.equipamentos.find(x=>x.id===id);if(!e)return;const st=e.localizacao_status||'No cliente',cli=G.clientes.find(c=>c.id===e.cliente_id);
+  document.getElementById('em-id').value=id;
+  document.getElementById('em-info').innerHTML=`<b>${e.nome||e.modelo||'Equipamento'}</b> · ${[e.marca,e.modelo].filter(Boolean).join(' ')} · Série <b>${e.nserie||'—'}</b><br>Situação atual: <b>${st}</b>${cli?' · Cliente: '+cli.nome:''}`;
+  document.getElementById('em-destino').innerHTML=(EQ_FLUXO[st]||[]).map(d=>`<option>${d}</option>`).join('');
+  document.getElementById('em-cli').innerHTML='<option value="">Selecione o cliente</option>'+G.clientes.filter(c=>c.status!=='Inativo').map(c=>`<option value="${c.id}">${c.nome}</option>`).join('');
+  ['em-motivo','em-obs','em-tipo'].forEach(i=>document.getElementById(i).value='');eqMoverCampos();openM('m-eqmov')}
+function eqMoverCampos(){const d=document.getElementById('em-destino').value;document.getElementById('em-cli-g').style.display=d==='No cliente'?'':'none';document.getElementById('em-tipo-g').style.display=d==='Baixado'?'':'none'}
+async function saveEqMover(){const id=document.getElementById('em-id').value,d=document.getElementById('em-destino').value;
+  const body={destino:d,cliente_id:document.getElementById('em-cli').value,tipo_baixa:document.getElementById('em-tipo').value,motivo:document.getElementById('em-motivo').value.trim(),obs:document.getElementById('em-obs').value.trim()};
+  if(d==='No cliente'&&!body.cliente_id){alert('Selecione o cliente.');return}if(d==='Baixado'&&!body.tipo_baixa){alert('Informe se a baixa é Sucata ou Descarte.');return}
+  try{await api('POST',`/api/equipamentos/${id}/mover`,body);await loadAll();closeM('m-eqmov');renderEquipamentos();if(typeof renderClientes==='function')renderClientes();showToast('Equipamento movido para '+d)}catch(e){alert(e.message)}}
+function openEqHist(id){const e=G.equipamentos.find(x=>x.id===id);if(!e)return;const mv=[...(e.movimentos||[])].reverse();
+  document.getElementById('eh-title').textContent='Histórico · '+[e.marca,e.modelo,e.nserie].filter(Boolean).join(' · ');
+  document.getElementById('eh-body').innerHTML=mv.length?mv.map(m=>`<div style="padding:10px 12px;border:1px solid #e6ebf2;border-radius:8px;margin-bottom:8px"><div style="font-size:12px;color:#64748b">${(m.data||'').replace('T',' ').slice(0,16)} · ${m.usuario||'—'}</div><div style="font-size:13px;margin-top:2px"><b>${m.de}</b> → <b>${m.para}</b>${m.tipo_baixa?' ('+m.tipo_baixa+')':''}</div>${m.motivo?`<div style="font-size:12px;margin-top:2px">${m.motivo}</div>`:''}${m.obs?`<div style="font-size:12px;color:#64748b">${m.obs}</div>`:''}</div>`).join(''):'<div style="color:#64748b;font-size:13px">Nenhuma movimentação registrada ainda. As próximas mudanças de situação aparecem aqui.</div>';
+  openM('m-eqhist')}
+async function baixarCliente(id){const c=G.clientes.find(x=>x.id===id);if(!c)return;const n=G.equipamentos.filter(e=>e.cliente_id===id&&(e.localizacao_status||'No cliente')==='No cliente').length;
+  if(!confirm(`Dar baixa no cliente "${c.nome}"?\n\n• ${n} equipamento(s) voltam como Disponíveis (aguardando revisão)\n• Os contratos ativos serão encerrados`))return;
+  const motivo=prompt('Motivo da baixa (opcional):','')||'';
+  try{const r=await api('POST',`/api/clientes/${id}/baixar`,{motivo});await loadAll();renderClientes();showToast(`Baixa concluída: ${r.equipamentos} equipamento(s) disponíveis, ${r.contratos} contrato(s) encerrado(s)`)}catch(e){alert(e.message)}}
 /* ── Contrato com vários equipamentos (Anexo I) ── */
 const CT_IT=[['marca','Marca','text'],['modelo','Modelo','text'],['serie','Nº de série','text'],['valor_loc','Locação R$/mês','number'],['franq_pb','Franquia P&B','number'],['franq_cor','Franquia Color','number'],['valor_rep','Reposição R$','number']];
 function ctItemAdd(it){it=it||{};const w=document.getElementById('cont-itens');if(!w)return;const r=document.createElement('div');r.className='ct-it';

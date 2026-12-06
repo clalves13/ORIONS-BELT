@@ -343,6 +343,50 @@ app.post('/api/admin/migrar-os-num', requireAuth, requireAdmin, async (req,res) 
 
 app.get('/api/equipamentos', requireAuth, async (req,res) => { const d=await tenantCol('equipamentos', req).find().toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
 app.get('/api/equipamentos/cliente/:cid', requireAuth, async (req,res) => { const d=await tenantCol('equipamentos', req).find({cliente_id:req.params.cid}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
+// ─── SITUAÇÃO DO EQUIPAMENTO: fluxo de movimentação e histórico ────────────────────
+// No cliente → (baixa) → Disponível → (revisão) → Em estoque → (instalação) → No cliente
+// Qualquer situação, exceto Baixado, pode ir para Em manutenção (laboratório) ou Baixado (Sucata/Descarte).
+const EQ_FLUXO = {
+  'No cliente':    ['Disponível'],
+  'Disponível':    ['Em manutenção','Em estoque','Baixado'],
+  'Em manutenção': ['Disponível','Em estoque','Baixado'],
+  'Em estoque':    ['No cliente','Em manutenção','Baixado'],
+  'Baixado':       []
+};
+async function eqMoverImpl(ec, baixCol, usuario, id, b) {
+  const eq = await ec.findOne({ _id:new ObjectId(id) });
+  if (!eq) { const e=new Error('Equipamento não encontrado'); e.status=404; throw e; }
+  const de = eq.localizacao_status || eq.status || 'No cliente', para = b.destino;
+  if (!(EQ_FLUXO[de]||[]).includes(para)) { const e=new Error(`Movimentação não permitida: ${de} → ${para||'?'}`); e.status=400; throw e; }
+  const hoje = new Date().toISOString().slice(0,10);
+  const set = { localizacao_status:para, status:para };
+  if (para === 'No cliente') {
+    if (!b.cliente_id) { const e=new Error('Informe o cliente para instalar o equipamento'); e.status=400; throw e; }
+    set.cliente_id = b.cliente_id; set.data_inst = b.data || hoje;
+  } else if (de === 'No cliente') { set.cliente_anterior_id = eq.cliente_id || ''; set.cliente_id = ''; }
+  if (para === 'Baixado') {
+    if (!['Sucata','Descarte'].includes(b.tipo_baixa)) { const e=new Error('Informe se a baixa é Sucata ou Descarte'); e.status=400; throw e; }
+    await baixCol.insertOne({ data:hoje, nome:eq.nome||'', marca:eq.marca||'', modelo:eq.modelo||'', nserie:eq.nserie||'', contador_final:eq.contador||'', motivo:b.motivo||'', destino:b.tipo_baixa, os_id:'', lab_id:'', pecas_aproveitadas:'', obs:b.obs||'', equipamento_id:id, created_at:now() });
+  }
+  const mov = { data:now(), de, para, motivo:b.motivo||'', obs:b.obs||'', tipo_baixa:b.tipo_baixa||'', usuario:usuario||'', cliente_id:(set.cliente_id!==undefined?set.cliente_id:(eq.cliente_id||'')) };
+  await ec.updateOne({ _id:new ObjectId(id) }, { $set:set, $push:{ movimentos:mov } });
+  return { de, para };
+}
+app.post('/api/equipamentos/:id/mover', requireAuth, async (req,res) => {
+  try { const u=req.session.user||{}; res.json({ ok:true, ...(await eqMoverImpl(tenantCol('equipamentos',req), col('eq_baixados'), u.nome||u.login, req.params.id, req.body||{})) }); }
+  catch(e){ res.status(e.status||500).json({ error:e.message }); }
+});
+// Baixa do cliente: equipamentos voltam como Disponíveis (aguardam revisão) e os contratos ativos são encerrados
+app.post('/api/clientes/:id/baixar', requireAuth, async (req,res) => {
+  try {
+    const cid=req.params.id, b=req.body||{}, u=req.session.user||{}, ec=tenantCol('equipamentos',req);
+    const eqs=await ec.find({ cliente_id:cid, $or:[{localizacao_status:'No cliente'},{localizacao_status:{$exists:false}}] }).toArray();
+    for (const e of eqs) await eqMoverImpl(ec, col('eq_baixados'), u.nome||u.login, e._id.toString(), { destino:'Disponível', motivo:b.motivo||'Baixa do cliente' });
+    const r=await col('contratos').updateMany({ cliente_id:cid, status:{ $ne:'Encerrado' } }, { $set:{ status:'Encerrado', encerrado_em:now(), motivo_encerramento:b.motivo||'Baixa do cliente' } });
+    await tenantCol('clientes',req).updateOne({ _id:new ObjectId(cid) }, { $set:{ status:'Inativo', data_baixa:now(), motivo_baixa:b.motivo||'' } });
+    res.json({ ok:true, equipamentos:eqs.length, contratos:r.modifiedCount||0 });
+  } catch(e){ res.status(500).json({ error:e.message }); }
+});
 app.post('/api/equipamentos', requireAuth, async (req,res) => { const b=req.body; const r=await tenantCol('equipamentos', req).insertOne({cliente_id:b.clienteId,nome:b.nome,marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||0,data_inst:b.dataInst||'',contrato_ate:b.contrato||'',localizacao:b.local||b.localizacao||'',localizacao_status:b.localizacao_status||b.status||'No cliente',status:b.localizacao_status||b.status||'No cliente',obs:b.obs||'',created_at:now()}); res.json({ok:true,id:r.insertedId.toString()}); });
 app.put('/api/equipamentos/:id', requireAuth, async (req,res) => { try{const b=req.body; await tenantCol('equipamentos', req).updateOne({_id:new ObjectId(req.params.id)},{$set:{cliente_id:b.clienteId,nome:b.nome,marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||0,data_inst:b.dataInst||'',contrato_ate:b.contrato||'',localizacao:b.local||b.localizacao||'',localizacao_status:b.localizacao_status||b.status||'No cliente',status:b.localizacao_status||b.status||'No cliente',obs:b.obs||''}}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 app.delete('/api/equipamentos/:id', requireAuth, async (req,res) => { try{await tenantCol('equipamentos', req).deleteOne({_id:new ObjectId(req.params.id)}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
