@@ -92,12 +92,48 @@ app.use(session({
   store: MongoStore.create({ mongoUrl: MONGO_URI, dbName:'orion_at', collectionName:'sessions', ttl: 24*60*60 }),
   cookie: { maxAge: 24*60*60*1000, secure: false, sameSite: 'lax' }
 }));
+// Contexto do tenant do usuário logado (usado pelo isolamento acima)
+app.use((req,res,next)=>{ const u=req.session&&req.session.user; if(!u) return next(); _als.run({ tid: u.tenant_id || TENANT_PADRAO }, next); });
 app.use('/dados', express.static(path.join(__dirname,'public','dados'),{maxAge:'1h'}));
 app.use(express.static(path.join(__dirname,'public')));
 
 const uid = () => new ObjectId().toString();
 const now = () => new Date().toISOString();
-const col = (name) => db.collection(name);
+// ─── ISOLAMENTO POR EMPRESA (tenant) EM TODAS AS COLEÇÕES ────────────────────────
+// Liga com a variável de ambiente TENANT_ISOLATION=1. Desligada (padrão) o comportamento é o de sempre.
+// Ligada, toda chamada col('x') feita DURANTE uma requisição de usuário logado passa a:
+//  - filtrar leituras/alterações/exclusões pelo tenant do usuário;
+//  - carimbar o tenant em toda escrita nova.
+// O tenant padrão (sua empresa) continua enxergando também os documentos antigos, que ainda não têm tenant_id.
+// Rotas sem sessão (agente de monitoramento, tarefas em segundo plano) não mudam.
+const { AsyncLocalStorage } = require('async_hooks');
+const _als = new AsyncLocalStorage();
+const ISOLAR_TENANT = process.env.TENANT_ISOLATION === '1';
+const SEM_ISOLAMENTO = new Set(['tenants','counter','sessions']);
+function _escopoTenant(c, tid) {
+  const f = (x={}) => tid === TENANT_PADRAO
+    ? { $and: [x, { $or: [{ tenant_id: TENANT_PADRAO }, { tenant_id: { $exists: false } }] }] }
+    : { ...x, tenant_id: tid };
+  const m = {
+    find:(x,...r)=>c.find(f(x),...r), findOne:(x,...r)=>c.findOne(f(x),...r),
+    countDocuments:(x,...r)=>c.countDocuments(f(x),...r),
+    updateOne:(x,u,...r)=>c.updateOne(f(x),u,...r), updateMany:(x,u,...r)=>c.updateMany(f(x),u,...r),
+    deleteOne:(x,...r)=>c.deleteOne(f(x),...r), deleteMany:(x,...r)=>c.deleteMany(f(x),...r),
+    replaceOne:(x,d,...r)=>c.replaceOne(f(x),{...d,tenant_id:tid},...r),
+    findOneAndUpdate:(x,u,...r)=>c.findOneAndUpdate(f(x),u,...r), findOneAndDelete:(x,...r)=>c.findOneAndDelete(f(x),...r),
+    distinct:(k,x,...r)=>c.distinct(k,f(x),...r),
+    insertOne:(d,...r)=>c.insertOne({...d,tenant_id:tid},...r),
+    insertMany:(ds,...r)=>c.insertMany(ds.map(d=>({...d,tenant_id:tid})),...r),
+    aggregate:(p=[],...r)=>c.aggregate([{ $match: f({}) },...p],...r),
+  };
+  return new Proxy(c, { get:(t,k)=> k in m ? m[k] : (typeof t[k]==='function' ? t[k].bind(t) : t[k]) });
+}
+const col = (name) => {
+  const c = db.collection(name);
+  if (!ISOLAR_TENANT || SEM_ISOLAMENTO.has(name)) return c;
+  const st = _als.getStore();
+  return st ? _escopoTenant(c, st.tid) : c;
+};
 
 // ─── MULTI-TENANT ────────────────────────────────────────────────────────────
 // Em vez de adicionar `tenant_id` manualmente em cada uma das ~170 chamadas de
@@ -2499,6 +2535,19 @@ async function enviarAlertaMonitor(destinatario, nomeCliente, assunto, corpo) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── SIMULADOR DE IMPRESSORAS ────────────────────────────────────────────────
+// Diagnóstico do isolamento (só master): documentos sem tenant_id e contagem por tenant, em cada coleção
+app.get('/api/master/isolamento', requireAuth, requireMaster, async (req,res) => {
+  try {
+    const nomes=(await db.listCollections().toArray()).map(x=>x.name).filter(n=>!SEM_ISOLAMENTO.has(n)&&!n.startsWith('system.'));
+    const out=[];
+    for (const n of nomes) {
+      const raw=db.collection(n);
+      const [total,semTenant]=await Promise.all([raw.countDocuments({}),raw.countDocuments({tenant_id:{$exists:false}})]);
+      out.push({colecao:n,total,sem_tenant_id:semTenant});
+    }
+    res.json({isolamento_ligado:ISOLAR_TENANT,tenant_padrao:TENANT_PADRAO,colecoes:out});
+  } catch(e){ res.status(500).json({error:e.message}); }
+});
 app.post('/api/monitor/simular', requireAuth, requireMaster, async (req,res) => {
   try {
     // Busca clientes reais com equipamentos cadastrados
