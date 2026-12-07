@@ -4284,6 +4284,8 @@ Outros</textarea>
     <input type="hidden" id="e-id">
     <div class="fgrid fg2">
       <div class="fg"><label>Cliente *</label><select id="e-cli"></select></div>
+      <div class="fg" id="e-est-g" style="display:none"><label>Equipamento em estoque (nº de série) *</label><select id="e-estoque"></select></div>
+      <div class="fg" id="e-est-info" style="grid-column:1/-1;display:none"></div>
       <div class="fg"><label>Nome/Tipo *</label><input type="text" id="e-nome"></div>
       <div class="fg"><label>Marca</label><input type="text" id="e-marca"></div>
       <div class="fg"><label>Modelo</label><input type="text" id="e-modelo"></div>
@@ -7837,8 +7839,8 @@ function tempoRel(ts) {
 // ─── EQUIPAMENTOS ─────────────────────────────────────────
 function openEquip(id,preCli){
   popCli(['e-cli']); document.getElementById('m-eq-title').textContent=id?'Editar Equipamento':'Novo Equipamento';
-  if(id){const e=G.equipamentos.find(x=>x.id===id);if(!e)return;document.getElementById('e-id').value=e.id;document.getElementById('e-cli').value=e.cliente_id||'';document.getElementById('e-nome').value=e.nome||'';document.getElementById('e-marca').value=e.marca||'';document.getElementById('e-modelo').value=e.modelo||'';document.getElementById('e-nserie').value=e.nserie||'';document.getElementById('e-cont').value=e.contador||0;document.getElementById('e-inst').value=e.data_inst||'';document.getElementById('e-contrato').value=e.contrato_ate||'';document.getElementById('e-local').value=e.localizacao||'';document.getElementById('e-status').value=e.status||'Ativo';document.getElementById('e-obs').value=e.obs||'';}
-  else{['e-id','e-nome','e-marca','e-modelo','e-nserie','e-inst','e-contrato','e-local','e-obs'].forEach(f=>document.getElementById(f).value='');document.getElementById('e-cont').value=0;document.getElementById('e-status').value='Ativo';document.getElementById('e-cli').value=preCli||'';}
+  if(id){const e=G.equipamentos.find(x=>x.id===id);if(!e)return;document.getElementById('e-id').value=e.id;document.getElementById('e-cli').value=e.cliente_id||'';document.getElementById('e-nome').value=e.nome||'';document.getElementById('e-marca').value=e.marca||'';document.getElementById('e-modelo').value=e.modelo||'';document.getElementById('e-nserie').value=e.nserie||'';document.getElementById('e-cont').value=e.contador||0;document.getElementById('e-inst').value=e.data_inst||'';document.getElementById('e-contrato').value=e.contrato_ate||'';document.getElementById('e-local').value=e.localizacao||'';document.getElementById('e-status').value=e.localizacao_status||e.status||'No cliente';document.getElementById('e-obs').value=e.obs||'';}
+  else{['e-id','e-nome','e-marca','e-modelo','e-nserie','e-inst','e-contrato','e-local','e-obs'].forEach(f=>document.getElementById(f).value='');document.getElementById('e-cont').value=0;document.getElementById('e-status').value='No cliente';document.getElementById('e-cli').value=preCli||'';}
   openM('m-eq');
 }
 async function saveEq(){const cid=document.getElementById('e-cli').value;const nome=document.getElementById('e-nome').value.trim();if(!nome){alert('Informe o nome/modelo do equipamento.');return}const eid=document.getElementById('e-id').value;const locStatus=document.getElementById('e-status').value;const body={clienteId:cid,nome,marca:document.getElementById('e-marca').value,modelo:document.getElementById('e-modelo').value,nserie:document.getElementById('e-nserie').value,contador:+document.getElementById('e-cont').value||0,dataInst:document.getElementById('e-inst').value,contrato:document.getElementById('e-contrato').value,local:document.getElementById('e-local').value,localizacao:document.getElementById('e-local').value,localizacao_status:locStatus,status:locStatus,obs:document.getElementById('e-obs').value};try{if(eid)await api('PUT',`/api/equipamentos/${eid}`,body);else await api('POST','/api/equipamentos',body);await loadAll();closeM('m-eq');renderClientes();renderEquipamentos();}catch(e){alert(e.message)}}
@@ -12840,6 +12842,32 @@ async function baixarCliente(id){const c=G.clientes.find(x=>x.id===id);if(!c)ret
   if(!confirm(`Dar baixa no cliente "${c.nome}"?\n\n• ${n} equipamento(s) voltam como Disponíveis (aguardando revisão)\n• Os contratos ativos serão encerrados`))return;
   const motivo=prompt('Motivo da baixa (opcional):','')||'';
   try{const r=await api('POST',`/api/clientes/${id}/baixar`,{motivo});await loadAll();renderClientes();showToast(`Baixa concluída: ${r.equipamentos} equipamento(s) disponíveis, ${r.contratos} contrato(s) encerrado(s)`)}catch(e){alert(e.message)}}
+
+/* ── Equipamento: instalar do estoque (seleção por nº de série) ou cadastrar novo ── */
+window._eqModo='novo';
+function eqModo(m){window._eqModo=m;const g=id=>document.getElementById(id),pai=id=>g(id).closest('.fg');
+  const inst=m==='instalar';['e-nome','e-marca','e-modelo','e-nserie'].forEach(i=>g(i).readOnly=inst);
+  g('e-est-g').style.display=inst?'':'none';pai('e-status').style.display=(inst||m==='novo')?'none':'';
+  g('e-status').disabled=(m==='edit');g('e-est-info').style.display='none';
+  if(inst){g('m-eq-title').textContent='Instalar equipamento do estoque no cliente';
+    const lista=G.equipamentos.filter(e=>_sit(e)==='Em estoque');const s=g('e-estoque');
+    s.innerHTML=lista.length?'<option value="">Selecione pelo nº de série…</option>'+lista.map(e=>`<option value="${e.id}">${e.nserie||'sem série'} — ${[e.marca,e.modelo].filter(Boolean).join(' ')||e.nome||''}</option>`).join(''):'<option value="">Nenhum equipamento em estoque</option>';
+    if(!lista.length){const i=g('e-est-info');i.style.display='';i.innerHTML='<div style="padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:12.5px;color:#92400e">Não há equipamentos <b>em estoque</b>. Cadastre o equipamento em <b>Equipamentos → + Equipamento</b> (sem cliente) ou devolva um equipamento ao estoque pelo botão <b>Mover</b>.</div>'}
+    ['e-nome','e-marca','e-modelo','e-nserie'].forEach(i=>g(i).value='');g('e-cont').value=0}
+  else if(m==='novo')g('m-eq-title').textContent='Cadastrar equipamento'}
+document.getElementById('e-estoque').addEventListener('change',()=>{const g=id=>document.getElementById(id),e=G.equipamentos.find(x=>x.id===g('e-estoque').value);
+  if(!e){['e-nome','e-marca','e-modelo','e-nserie'].forEach(i=>g(i).value='');return}
+  g('e-nome').value=e.nome||'';g('e-marca').value=e.marca||'';g('e-modelo').value=e.modelo||'';g('e-nserie').value=e.nserie||'';g('e-cont').value=e.contador||0;
+  if(!g('e-local').value)g('e-local').value=e.localizacao||'';g('e-contrato').value=e.contrato_ate||''});
+const _openEquipBase=openEquip;openEquip=function(id,preCli){_openEquipBase(id,preCli);eqModo(id?'edit':'instalar')};
+const _openEquipPageBase=openEquipPage;openEquipPage=function(id,cliId){_openEquipPageBase(id,cliId);eqModo(id?'edit':'novo')};
+const _saveEqBase=saveEq;
+saveEq=async function(){const g=id=>document.getElementById(id);
+  if(window._eqModo==='instalar'){const id=g('e-estoque').value,cid=g('e-cli').value;
+    if(!cid){alert('Selecione o cliente.');return}if(!id){alert('Selecione o equipamento em estoque.');return}
+    try{await api('POST',`/api/equipamentos/${id}/mover`,{destino:'No cliente',cliente_id:cid,motivo:'Instalação no cliente'});g('e-id').value=id;g('e-status').value='No cliente';await _saveEqBase()}catch(e){alert(e.message)}return}
+  if(window._eqModo==='novo')g('e-status').value=g('e-cli').value?'No cliente':'Em estoque';
+  return _saveEqBase()};
 /* ── Contrato com vários equipamentos (Anexo I) ── */
 const CT_IT=[['marca','Marca','text'],['modelo','Modelo','text'],['serie','Nº de série','text'],['valor_loc','Locação R$/mês','number'],['franq_pb','Franquia P&B','number'],['franq_cor','Franquia Color','number'],['valor_rep','Reposição R$','number']];
 const _sit=e=>e.localizacao_status||'No cliente';
@@ -14000,7 +14028,7 @@ window.openM = function(id) {
   }
 </script>
 
-<link rel="stylesheet" href="/css/orion-ui.css?v=33">
-<script defer src="/js/orion-ui.js?v=33"></script>
+<link rel="stylesheet" href="/css/orion-ui.css?v=34">
+<script defer src="/js/orion-ui.js?v=34"></script>
 </body>
 </html>

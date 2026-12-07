@@ -186,3 +186,9 @@ body:has(.mov.open) #o-actbar{display:none!important}
 .ct-st-ok{color:#047857}.ct-st-e{color:#1d4ed8}.ct-st-w{color:#b45309}
 .ct-f input[readonly]{background:#f1f5f9;color:#475569}
 .ct-legado{border-color:#f59e0b;background:#fffbeb}
+
+/* v2.17: campos vindos do cadastro ficam somente leitura */
+html body .fg input[readonly]{background:#f1f5f9!important;color:#475569}
+html body .fg select:disabled{background:#f1f5f9!important;color:#64748b}
+html body .fg input[readonly][readonly],html body .ct-f input[readonly][readonly]{background:#f1f5f9!important;color:#475569!important}
+html body .fg select:disabled:disabled{background:#f1f5f9!important;color:#64748b!important}
