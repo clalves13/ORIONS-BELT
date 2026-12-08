@@ -89,7 +89,8 @@ app.use(session({
   secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
   resave: false,
   saveUninitialized: false,
-  store: MongoStore.create({ mongoUrl: MONGO_URI, dbName:'orion_at', collectionName:'sessions', ttl: 24*60*60 }),
+  rolling: true, // renova o prazo a cada uso: só expira após 24h SEM atividade
+  store: MongoStore.create({ mongoUrl: MONGO_URI, dbName:'orion_at', collectionName:'sessions', ttl: 24*60*60, touchAfter: 15*60 }),
   cookie: { maxAge: 24*60*60*1000, secure: false, sameSite: 'lax' }
 }));
 // Contexto do tenant do usuário logado (usado pelo isolamento acima)
