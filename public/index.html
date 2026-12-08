@@ -4505,7 +4505,7 @@ Outros</textarea>
         <select id="cont-periodo"><option>Mensal</option><option>Trimestral</option><option>Semestral</option><option>Anual</option></select>
       </div>
       <div class="fg"><label>Status</label>
-        <select id="cont-status"><option>Ativo</option><option>Suspenso</option><option>Cancelado</option></select>
+        <select id="cont-status"><option>Ativo</option><option>Suspenso</option><option>Cancelado</option><option>Encerrado</option></select>
       </div>
       <div class="fg" style="grid-column:1/-1"><label>Observações</label><textarea id="cont-obs" rows="2" placeholder="SLA, condições especiais..."></textarea></div>
     </div>
@@ -8418,7 +8418,8 @@ function renderContratos(tab) {
           <button class="btn btn-ghost btn-xs" style="flex:1" onclick="openContrato('${c.id}')">✏️ Editar</button>
           <button class="btn btn-ghost btn-xs" onclick="imprimirContrato('${c.id}')">👁 Visualizar contrato</button>
           <button class="btn btn-ghost btn-xs" onclick="imprimirContrato('${c.id}',true)">🖨 Imprimir contrato</button>
-          <button class="btn btn-success btn-xs" onclick="renovarContrato('${c.id}')">🔄 Renovar</button>
+          ${(c.status==='Encerrado'||c.status==='Cancelado')?'':`<button class="btn btn-success btn-xs" onclick="renovarContrato('${c.id}')">🔄 Renovar</button>
+          <button class="btn btn-ghost btn-xs" onclick="encerrarContrato('${c.id}')">Encerrar</button>`}
           <button class="btn btn-danger btn-xs" onclick="delContrato('${c.id}')">×</button>
         </div>
       </div>
@@ -8481,7 +8482,10 @@ async function saveContrato() {
   };
   Object.assign(body,ctResumo());
   try {
-    if(eid) await api('PUT',`/api/contratos/${eid}`,body);
+    if(eid){
+      const rp=await api('PUT',`/api/contratos/${eid}`,body);
+      if(rp&&rp.liberacao){await loadAll();ctAvisoLiberacao(rp.liberacao)}
+    }
     else {
       const r=await api('POST','/api/contratos',body);
       // Gera receita automática no financeiro se fixo mensal
@@ -8526,11 +8530,44 @@ async function renovarContrato(id) {
   }catch(e){alert(e.message);}
 }
 
+// Equipamentos do contrato que estão hoje "No cliente" (para mostrar na confirmação)
+function ctEqsDoContrato(c){
+  const itens=(c.itens&&c.itens.length)?c.itens:(c.serie?[{serie:c.serie}]:[]),nz=s=>String(s||'').trim().toLowerCase();
+  return G.equipamentos.filter(e=>e.cliente_id===c.cliente_id&&(e.localizacao_status||e.status||'No cliente')==='No cliente'&&itens.some(i=>i.equipamento_id?i.equipamento_id===e.id:(nz(i.serie)&&nz(i.serie)===nz(e.nserie))));
+}
+function ctAvisoLiberacao(r){
+  let m=`${r.liberados.length} equipamento(s) voltaram como Disponíveis`;
+  if(r.mantidos.length)m+=`; ${r.mantidos.length} mantido(s) no cliente por constar em outro contrato ativo`;
+  showToast(m);
+  const av=[];
+  if(r.falhas.length)av.push('Não foi possível devolver:\n'+r.falhas.map(f=>'• '+[f.marca,f.modelo,f.serie].filter(Boolean).join(' · ')+' — '+f.erro).join('\n'));
+  if(r.sem_vinculo.length)av.push('Sem vínculo com o cadastro de equipamentos (confira manualmente):\n'+r.sem_vinculo.map(f=>'• '+[f.marca,f.modelo,f.serie].filter(Boolean).join(' · ')).join('\n'));
+  if(av.length)alert(av.join('\n\n'));
+}
+async function encerrarContrato(id){
+  const c=G_contratos.find(x=>x.id===id);if(!c)return;
+  const cli=G.clientes.find(x=>x.id===c.cliente_id),eqs=ctEqsDoContrato(c);
+  const lista=eqs.length?eqs.map(e=>'• '+[e.marca,e.modelo,e.nserie].filter(Boolean).join(' · ')).join('\n'):'• nenhum equipamento vinculado a este contrato';
+  if(!confirm(`Encerrar o contrato de "${cli?cli.nome:'cliente'}"?\n\nEquipamentos que voltam como Disponíveis (aguardando revisão):\n${lista}\n\nO cliente e os equipamentos de outros contratos ativos não são alterados.`))return;
+  const motivo=prompt('Motivo do encerramento (opcional):','')||'';
+  try{
+    const r=await api('POST',`/api/contratos/${id}/encerrar`,{motivo});
+    await loadAll();await loadContratos();renderContratos();
+    if(typeof renderEquipamentos==='function')renderEquipamentos();
+    ctAvisoLiberacao(r);
+  }catch(e){alert(e.message)}
+}
 async function delContrato(id){
-  if(confirm('Excluir este contrato?')){
+  const c=G_contratos.find(x=>x.id===id);if(!c)return;
+  const aberto=c.status!=='Encerrado'&&c.status!=='Cancelado',eqs=aberto?ctEqsDoContrato(c):[];
+  const aviso=eqs.length?`Excluir este contrato?\n\nEle ainda está ${c.status}. Os ${eqs.length} equipamento(s) dele voltam como Disponíveis antes da exclusão.`:'Excluir este contrato?';
+  if(!confirm(aviso))return;
+  try{
+    if(aberto)await api('POST',`/api/contratos/${id}/encerrar`,{motivo:'Contrato excluído'});
     await api('DELETE',`/api/contratos/${id}`);
-    await loadContratos();renderContratos();
-  }
+    await loadAll();await loadContratos();renderContratos();
+    if(typeof renderEquipamentos==='function')renderEquipamentos();
+  }catch(e){alert(e.message)}
 }
 
 function exportContratosExcel(){

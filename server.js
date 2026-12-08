@@ -387,6 +387,55 @@ app.post('/api/clientes/:id/baixar', requireAuth, async (req,res) => {
     res.json({ ok:true, equipamentos:eqs.length, contratos:r.modifiedCount||0 });
   } catch(e){ res.status(500).json({ error:e.message }); }
 });
+// ─── ENCERRAR CONTRATO: devolve SÓ os equipamentos desse contrato ───────────────────
+// Libera como "Disponível" (aguardando revisão) os equipamentos do contrato que estão "No cliente".
+// Vínculo: itens[].equipamento_id; para contratos antigos (sem id), cai para o nº de série dentro do mesmo cliente.
+// Equipamento que também consta em OUTRO contrato ainda ativo do mesmo cliente é mantido no cliente.
+async function ctLiberarEquipamentos(ec, ct, usuario, motivo) {
+  const cid = String(ct.cliente_id || '');
+  const norm = s => String(s || '').trim().toLowerCase();
+  const chaves = c => {
+    const itens = (Array.isArray(c.itens) && c.itens.length) ? c.itens : (c.serie ? [{ serie:c.serie }] : []);
+    const ids = new Set(), series = new Set();
+    itens.forEach(i => { if (i.equipamento_id) ids.add(String(i.equipamento_id)); else if (norm(i.serie)) series.add(norm(i.serie)); });
+    return { ids, series, itens };
+  };
+  const meu = chaves(ct);
+  const out = { liberados:[], mantidos:[], falhas:[], sem_vinculo:[] };
+  if (!cid) return out;
+  const doCliente = await ec.find({ cliente_id:cid }).toArray();
+  const pertence = (k, e) => k.ids.has(String(e._id)) || (norm(e.nserie) && k.series.has(norm(e.nserie)));
+  const outrosAtivos = (await col('contratos').find({ cliente_id:cid }).toArray())
+    .filter(c => String(c._id) !== String(ct._id) && !['Encerrado','Cancelado'].includes(c.status)).map(chaves);
+  const achadas = new Set();
+  for (const e of doCliente) {
+    if (!pertence(meu, e)) continue;
+    achadas.add(String(e._id)); if (norm(e.nserie)) achadas.add('s:' + norm(e.nserie));
+    const desc = { id:String(e._id), nome:e.nome || '', marca:e.marca || '', modelo:e.modelo || '', serie:e.nserie || '' };
+    const st = e.localizacao_status || e.status || 'No cliente';
+    if (st !== 'No cliente') continue; // já foi movido (manutenção, estoque, baixado…): não mexe
+    if (outrosAtivos.some(k => pertence(k, e))) { out.mantidos.push(desc); continue; }
+    try { await eqMoverImpl(ec, col('eq_baixados'), usuario, String(e._id), { destino:'Disponível', motivo:motivo || 'Encerramento de contrato' }); out.liberados.push(desc); }
+    catch (err) { out.falhas.push({ ...desc, erro:err.message }); }
+  }
+  meu.itens.forEach(i => {
+    if (i.equipamento_id || !norm(i.serie) || achadas.has('s:' + norm(i.serie))) return; // só itens antigos (sem id) que não achamos no cadastro
+    out.sem_vinculo.push({ marca:i.marca || '', modelo:i.modelo || '', serie:i.serie || '' });
+  });
+  return out;
+}
+app.post('/api/contratos/:id/encerrar', requireAuth, async (req,res) => {
+  try {
+    const b = req.body || {}, u = req.session.user || {};
+    const ct = await col('contratos').findOne({ _id:new ObjectId(req.params.id) });
+    if (!ct) return res.status(404).json({ error:'Contrato não encontrado.' });
+    if (['Encerrado','Cancelado'].includes(ct.status)) return res.status(400).json({ error:'Este contrato já está ' + ct.status.toLowerCase() + '.' });
+    const motivo = String(b.motivo || 'Encerramento de contrato').slice(0,200);
+    const r = await ctLiberarEquipamentos(tenantCol('equipamentos', req), ct, u.nome || u.login, motivo);
+    await col('contratos').updateOne({ _id:ct._id }, { $set:{ status:'Encerrado', encerrado_em:now(), motivo_encerramento:motivo } });
+    res.json({ ok:true, ...r });
+  } catch (e) { res.status(500).json({ error:e.message }); }
+});
 app.post('/api/equipamentos', requireAuth, async (req,res) => { const b=req.body; const r=await tenantCol('equipamentos', req).insertOne({cliente_id:b.clienteId,nome:b.nome,marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||0,data_inst:b.dataInst||'',contrato_ate:b.contrato||'',localizacao:b.local||b.localizacao||'',localizacao_status:b.localizacao_status||b.status||'No cliente',status:b.localizacao_status||b.status||'No cliente',obs:b.obs||'',created_at:now()}); res.json({ok:true,id:r.insertedId.toString()}); });
 app.put('/api/equipamentos/:id', requireAuth, async (req,res) => { try{const b=req.body; await tenantCol('equipamentos', req).updateOne({_id:new ObjectId(req.params.id)},{$set:{cliente_id:b.clienteId,nome:b.nome,marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||0,data_inst:b.dataInst||'',contrato_ate:b.contrato||'',localizacao:b.local||b.localizacao||'',localizacao_status:b.localizacao_status||b.status||'No cliente',status:b.localizacao_status||b.status||'No cliente',obs:b.obs||''}}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 app.delete('/api/equipamentos/:id', requireAuth, async (req,res) => { try{await tenantCol('equipamentos', req).deleteOne({_id:new ObjectId(req.params.id)}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
@@ -942,8 +991,15 @@ app.post('/api/contratos', requireAuth, async (req,res) => {
 });
 app.put('/api/contratos/:id', requireAuth, async (req,res) => {
   try{const b=req.body;
+    const ant=await col('contratos').findOne({_id:new ObjectId(req.params.id)});
     await col('contratos').updateOne({_id:new ObjectId(req.params.id)},{$set:{...contratoExtra(b),cliente_id:b.cliente_id,tipo:b.tipo,equipamentos:b.equipamentos||'',valor_mensal:+(b.valor_mensal||0),franq_pb:+(b.franq_pb||0),exc_pb:+(b.exc_pb||0),franq_cor:+(b.franq_cor||0),exc_cor:+(b.exc_cor||0),inicio:b.inicio||'',vencimento:b.vencimento||'',periodicidade:b.periodicidade,status:b.status,obs:b.obs||''}});
-    res.json({ok:true});
+    // Mudou para Encerrado/Cancelado pela edição: devolve os equipamentos do contrato, igual ao botão Encerrar
+    let liberacao=null;
+    if(ant && !['Encerrado','Cancelado'].includes(ant.status) && ['Encerrado','Cancelado'].includes(b.status)){
+      const u=req.session.user||{}, ct=await col('contratos').findOne({_id:ant._id});
+      liberacao=await ctLiberarEquipamentos(tenantCol('equipamentos',req), ct, u.nome||u.login, 'Contrato '+String(b.status).toLowerCase());
+    }
+    res.json({ok:true, liberacao});
   }catch(e){res.status(500).json({error:e.message});}
 });
 app.delete('/api/contratos/:id', requireAuth, async (req,res) => { try{await col('contratos').deleteOne({_id:new ObjectId(req.params.id)});res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
