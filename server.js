@@ -747,7 +747,8 @@ app.get('/api/dashboard', requireAuth, async (req,res) => {
     suprMovs.filter(m=>m.tipo==='saida' && normData(m.data)===mesAtual).forEach(m=>{
       const c=clientes.find(x=>x._id.toString()===m.cliente_id);
       const nome=c?.nome||'Desconhecido';
-      if(!tonerMap[nome])tonerMap[nome]={preto:0,magenta:0,ciano:0,amarelo:0,grampos:0};
+      if(!tonerMap[nome])tonerMap[nome]={preto:0,magenta:0,ciano:0,amarelo:0,grampos:0,auto:0};
+      if(m.origem==='agente_auto')tonerMap[nome].auto+=m.quantidade||1;
       if(m.item==='toner_preto')tonerMap[nome].preto+=m.quantidade||1;
       if(m.item==='toner_magenta')tonerMap[nome].magenta+=m.quantidade||1;
       if(m.item==='toner_ciano')tonerMap[nome].ciano+=m.quantidade||1;

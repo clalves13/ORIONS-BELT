@@ -1,65 +1,69 @@
 /* ═══════════════════════════════════════════════════════════════════
-   ORION PRO — camada visual profissional (v2.19)
-   Carregada DEPOIS do index.html e do orion-ui.css. Para desfazer tudo:
-   remover as duas linhas <link>/<script> "orion-pro" do index.html.
+   ORION PRO v2.20 — camada visual profissional
+   Carregada DEPOIS do index.html e do orion-ui.css.
+   Para desfazer tudo: remover as duas linhas "orion-pro" do index.html.
    ═══════════════════════════════════════════════════════════════════ */
 
-/* ── 1) PAINEL (Dashboard) — tema escuro futurista ─────────────────── */
-#page-dashboard{--bg:#050912;--sf:#0b1224;--sf2:#0f182e;--sf3:#16223c;--bd:rgba(56,189,248,.16);--bd2:rgba(56,189,248,.34);--tx:#e6edf9;--tx2:#b4c2dd;--tx3:#8296bb;--nv:#e6edf9;--nv2:#cfe0ff;background:
-    radial-gradient(1100px 520px at 10% -12%,rgba(37,99,235,.24),transparent 60%),
-    radial-gradient(900px 460px at 100% 0%,rgba(168,85,247,.18),transparent 55%),
-    linear-gradient(180deg,#060b16,#04070f)!important;color:var(--tx)!important}
-#page-dashboard .content{background:transparent!important}
-#page-dashboard .topbar{background:rgba(7,12,24,.82)!important;backdrop-filter:blur(10px)!important;border-bottom:1px solid rgba(56,189,248,.18)!important;box-shadow:0 8px 30px -18px rgba(0,0,0,.9)!important}
-#page-dashboard .tb-title{color:#fff!important;text-transform:uppercase!important;letter-spacing:1.6px!important;font-weight:800!important;background:linear-gradient(90deg,#fff,#7dd3fc 70%)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important}
-#page-dashboard .tb-sub{color:var(--tx3)!important;letter-spacing:.3px!important}
-#page-dashboard .swrap{background:rgba(255,255,255,.04)!important;border:1px solid rgba(148,163,184,.22)!important;color:var(--tx)!important}
-#page-dashboard .swrap input{color-scheme:dark!important;background:transparent!important;color:#e6edf9!important;border:0!important}
-#page-dashboard .btn-ghost{background:rgba(255,255,255,.04)!important;border:1px solid rgba(148,163,184,.26)!important;color:#cfe0ff!important}
-#page-dashboard .btn-ghost:hover{background:rgba(56,189,248,.12)!important;border-color:rgba(56,189,248,.5)!important}
-#page-dashboard .btn-primary{background:linear-gradient(135deg,#2563eb,#06b6d4)!important;border:0!important;box-shadow:0 0 22px -6px rgba(6,182,212,.8)!important;color:#fff!important}
+/* ── Sem ícones decorativos (padrão único: só texto) ─────────────── */
+.pro-empty,.empty-ico{display:none!important}
+#page-dashboard .dkpi-icon,#page-dashboard .dkpi-mini-ico{display:none!important}
 
+/* ── PAINEL: acabamento comum aos dois temas ─────────────────────── */
+#page-dashboard .dkpi-card{
+  border-radius:10px!important;padding:16px 18px 14px!important;min-height:0!important;
+  box-shadow:none!important;animation:none!important;cursor:default}
+#page-dashboard .dkpi-card[onclick]{cursor:pointer}
+#page-dashboard .dkpi-card:hover{transform:none!important}
+#page-dashboard .dkpi-card::before{width:3px!important;border-radius:10px 0 0 10px!important}
+#page-dashboard .dkpi-card::after{display:none!important}
+#page-dashboard .dkpi-top{margin-bottom:10px!important}
+#page-dashboard .dkpi-label{font-size:10.5px!important;letter-spacing:1px!important;font-weight:600!important}
+#page-dashboard .dkpi-val{font-size:30px!important;font-weight:700!important;letter-spacing:-.5px!important;margin-bottom:8px!important;font-variant-numeric:tabular-nums;text-shadow:none!important}
+#page-dashboard .dkpi-pill{background:transparent!important;border:0!important;padding:0!important;font-size:11px!important;font-weight:500!important}
+#page-dashboard .dkpi-mini{border-radius:10px!important;padding:12px 16px!important;box-shadow:none!important;animation:none!important;transform:none!important}
+#page-dashboard .dkpi-mini-val{font-size:20px!important;font-weight:700!important;font-variant-numeric:tabular-nums}
+#page-dashboard .dkpi-mini-lbl{font-size:9.5px!important;letter-spacing:.8px!important;text-transform:uppercase;font-weight:600!important}
+#page-dashboard .dash-card{border-radius:10px!important;box-shadow:none!important}
+#page-dashboard .dash-card:hover{box-shadow:none!important}
+#page-dashboard .dash-card-title{font-size:11px!important;font-weight:600!important;letter-spacing:.9px!important;text-transform:uppercase}
+#page-dashboard .dash-card-badge{border-radius:4px!important;font-weight:600!important;letter-spacing:.4px}
+#page-dashboard .tb-title{letter-spacing:1.2px;text-transform:uppercase;font-weight:700}
 
-#page-dashboard .dkpi-card{--k:56,189,248;background:linear-gradient(160deg,rgba(16,26,50,.94),rgba(7,12,25,.94))!important;border:1px solid rgba(var(--k),.38)!important;border-radius:14px!important;box-shadow:inset 0 0 0 1px rgba(var(--k),.07),0 14px 44px -16px rgba(var(--k),.6)!important;min-height:132px!important;padding:18px 20px 16px!important}
-#page-dashboard .dkpi-card:nth-child(2){--k:52,211,153}
-#page-dashboard .dkpi-card:nth-child(3){--k:168,85,247}
-#page-dashboard .dkpi-card:nth-child(4){--k:244,63,94}
-#page-dashboard .dkpi-card:hover{transform:translateY(-3px)!important;border-color:rgba(var(--k),.7)!important}
-#page-dashboard .dkpi-card::before{content:''!important;position:absolute!important;top:0!important;left:0!important;right:0!important;bottom:auto!important;width:auto!important;height:2px!important;border-radius:0!important;transform:none!important;animation:none!important;background:linear-gradient(90deg,transparent,rgb(var(--k)),transparent)!important;opacity:.9!important}
-#page-dashboard .dkpi-card::after{display:block!important;content:''!important;position:absolute!important;right:0!important;bottom:0!important;width:62%!important;height:100%!important;border-radius:0!important;background-image:linear-gradient(rgba(var(--k),.09) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--k),.09) 1px,transparent 1px)!important;background-size:20px 20px!important;-webkit-mask-image:radial-gradient(circle at 100% 100%,#000,transparent 70%)!important;mask-image:radial-gradient(circle at 100% 100%,#000,transparent 70%)!important}
-#page-dashboard .dkpi-card>*{position:relative!important;z-index:1!important}
-#page-dashboard .dkpi-label{color:var(--tx2)!important;opacity:1!important;letter-spacing:1.4px!important;font-size:10.5px!important}
-#page-dashboard .dkpi-card .dkpi-top>div>div[style]{color:var(--tx3)!important;opacity:1!important}
-#page-dashboard .dkpi-icon{width:42px!important;height:42px!important;border-radius:11px!important;color:rgb(var(--k))!important;background:rgba(var(--k),.12)!important;border:1px solid rgba(var(--k),.45)!important;box-shadow:0 0 20px -6px rgb(var(--k))!important;backdrop-filter:none!important}
-#page-dashboard .dkpi-icon svg{width:21px!important;height:21px!important}
-#page-dashboard .dkpi-val{color:#fff!important;font-variant-numeric:tabular-nums!important;font-weight:800!important;letter-spacing:-1px!important;text-shadow:0 0 22px rgba(var(--k),.65)!important}
-#page-dashboard .dkpi-pill{background:rgba(var(--k),.1)!important;border:1px solid rgba(var(--k),.28)!important;color:#dbe7fb!important;font-weight:600!important;backdrop-filter:none!important}
-#page-dashboard .dkpi-card.crit-pulse{animation:dkpi-enter .55s both,crit-neon 2.6s ease-in-out .8s infinite!important}
-@keyframes crit-neon{0%,100%{filter:drop-shadow(0 0 6px rgba(244,63,94,.25))}50%{filter:drop-shadow(0 0 16px rgba(244,63,94,.65))}}
+/* ── TEMA ESCURO ─────────────────────────────────────────────────── */
+#page-dashboard.tema-escuro{
+  --bg:#0a0f1a;--sf:#0f1626;--sf2:#131c30;--sf3:#1a253d;
+  --bd:rgba(148,163,184,.14);--bd2:rgba(148,163,184,.28);
+  --tx:#e5ebf6;--tx2:#aab8d2;--tx3:#7d8ead;--nv:#e5ebf6;--nv2:#cbd5e1;
+  background:#0a0f1a;color:var(--tx)}
+#page-dashboard.tema-escuro .content{background:transparent!important}
+#page-dashboard.tema-escuro .topbar{background:#0d1424!important;border-bottom:1px solid rgba(148,163,184,.14)!important;box-shadow:none!important}
+#page-dashboard.tema-escuro .tb-title{color:#fff!important}
+#page-dashboard.tema-escuro .tb-sub{color:var(--tx3)!important}
+#page-dashboard.tema-escuro .swrap{background:rgba(255,255,255,.04)!important;border:1px solid rgba(148,163,184,.22)!important;color:var(--tx)}
+#page-dashboard.tema-escuro .swrap input{color-scheme:dark;background:transparent!important;color:#e5ebf6!important;border:0!important}
+#page-dashboard.tema-escuro .btn-ghost{background:transparent!important;border:1px solid rgba(148,163,184,.28)!important;color:#cbd5e1!important}
+#page-dashboard.tema-escuro .btn-ghost:hover{background:rgba(148,163,184,.1)!important}
+#page-dashboard.tema-escuro .btn-primary{background:#2563eb!important;border:1px solid #2563eb!important;color:#fff!important;box-shadow:none!important}
+#page-dashboard.tema-escuro .dkpi-card,
+#page-dashboard.tema-escuro .dkpi-mini,
+#page-dashboard.tema-escuro .dash-card{background:#0f1626!important;border:1px solid rgba(148,163,184,.14)!important}
+#page-dashboard.tema-escuro .dkpi-label{color:var(--tx2)!important}
+#page-dashboard.tema-escuro .dkpi-card .dkpi-top>div>div[style]{color:var(--tx3)!important;opacity:1!important}
+#page-dashboard.tema-escuro .dkpi-val,#page-dashboard.tema-escuro .dkpi-mini-val{color:#fff!important}
+#page-dashboard.tema-escuro .dkpi-pill{color:var(--tx3)!important}
+#page-dashboard.tema-escuro .dkpi-mini-lbl{color:var(--tx3)!important}
+#page-dashboard.tema-escuro .dash-card-title{color:var(--tx2)!important}
+#page-dashboard.tema-escuro .dash-card-sub{color:var(--tx3)!important}
+#page-dashboard.tema-escuro .dash-card-badge{background:rgba(148,163,184,.1)!important;border:1px solid rgba(148,163,184,.25)!important;color:var(--tx2)!important}
 
+/* ── TEMA CLARO (mesmo acabamento, sobre branco) ─────────────────── */
+#page-dashboard.tema-claro{background:#f4f6fa}
+#page-dashboard.tema-claro .dkpi-card,
+#page-dashboard.tema-claro .dkpi-mini,
+#page-dashboard.tema-claro .dash-card{border:1px solid #e3e8f1!important}
+#page-dashboard.tema-claro .dkpi-label,#page-dashboard.tema-claro .dash-card-title{color:#64748b!important}
 
-#page-dashboard .dkpi-mini{--k:56,189,248;background:linear-gradient(160deg,rgba(15,24,46,.92),rgba(8,13,27,.92))!important;border:1px solid rgba(var(--k),.22)!important;border-radius:12px!important;padding:12px 14px!important}
-#page-dashboard .dkpi-mini:nth-child(2){--k:52,211,153}
-#page-dashboard .dkpi-mini:nth-child(3){--k:245,158,11}
-#page-dashboard .dkpi-mini:nth-child(4){--k:168,85,247}
-#page-dashboard .dkpi-mini:nth-child(5){--k:244,63,94}
-#page-dashboard .dkpi-mini:nth-child(6){--k:34,211,238}
-#page-dashboard .dkpi-mini:hover{border-color:rgba(var(--k),.6)!important;box-shadow:0 10px 30px -14px rgba(var(--k),.7)!important}
-#page-dashboard .dkpi-mini-ico{width:38px!important;height:38px!important;border-radius:10px!important;background:rgba(var(--k),.12)!important;border:1px solid rgba(var(--k),.4)!important;box-shadow:0 0 16px -6px rgb(var(--k))!important}
-#page-dashboard .dkpi-mini-ico svg{stroke:rgb(var(--k))!important;width:18px!important;height:18px!important}
-#page-dashboard .dkpi-mini-val{color:#fff!important;font-variant-numeric:tabular-nums!important;text-shadow:0 0 14px rgba(var(--k),.5)!important}
-#page-dashboard .dkpi-mini-lbl{color:var(--tx3)!important;text-transform:uppercase!important;letter-spacing:.8px!important;font-size:9.5px!important}
-
-
-#page-dashboard .dash-card{background:linear-gradient(165deg,rgba(15,24,46,.92),rgba(8,13,27,.92))!important;border:1px solid rgba(56,189,248,.16)!important;border-radius:14px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 16px 44px -20px rgba(0,0,0,.9)!important}
-#page-dashboard .dash-card:hover{border-color:rgba(56,189,248,.45)!important;box-shadow:0 0 0 1px rgba(56,189,248,.12),0 18px 50px -18px rgba(56,189,248,.35)!important}
-#page-dashboard .dash-card-title{color:#e6edf9!important;text-transform:uppercase!important;letter-spacing:1px!important;font-size:11px!important}
-#page-dashboard .dash-card-sub{color:var(--tx3)!important}
-#page-dashboard .dash-card-badge{background:rgba(56,189,248,.1)!important;border:1px solid rgba(56,189,248,.3)!important;color:#7dd3fc!important}
-#page-dashboard .barchart>div{color:var(--tx2)!important}
-#page-dashboard .empty-t,#page-dashboard .empty{color:var(--tx3)!important}
-
-/* ── 2) Aviso de sessão expirada ───────────────────────────────────── */
+/* ── Aviso de sessão expirada ────────────────────────────────────── */
 .relogin-ov{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(5,9,18,.62);backdrop-filter:blur(3px)}
 .relogin-box{width:min(380px,92vw);background:#fff;border-radius:12px;padding:22px 22px 18px;box-shadow:0 30px 80px -20px rgba(0,0,0,.6);font-family:inherit}
 .relogin-t{font-size:16px;font-weight:800;color:#0f172a}
@@ -68,7 +72,3 @@
 .relogin-box input{width:100%;height:36px;border:1px solid #cbd5e1;border-radius:6px;padding:0 10px;font-size:13px;font-family:inherit}
 .relogin-err{min-height:16px;font-size:12px;color:#b91c1c;margin-top:8px}
 .relogin-act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
-
-/* ── 3) Ícones de linha (substituem emojis soltos) ─────────────────── */
-.o-ico{width:1.15em;height:1.15em;vertical-align:-.2em;display:inline-block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.empty-ico .o-ico{width:34px;height:34px;opacity:.55;stroke-width:1.4}
