@@ -670,10 +670,24 @@ app.get('/api/estoque-supr', requireAuth, async (req,res) => {
     return{...s,...sal,id:s._id.toString(),cliente_nome:clientes.find(c=>c._id.toString()===s.cliente_id)?.nome||''};
   }));
 });
+// Trocas automáticas antigas não guardaram série/IP. Quando o modelo do texto bate com UMA única impressora do cliente
+// no monitor, completa série e IP (dados que existem hoje; não inventa o que não existe, como contador na época).
+async function suprCompletarTrocasAntigas(cid, movs) {
+  const antigas = movs.filter(m => m.origem === 'agente_auto' && m.serie === undefined);
+  if (!antigas.length) return;
+  const imps = await col('monitor_impressoras').find({ cliente_id: cid, _sim: { $ne: true } }).toArray();
+  for (const m of antigas) {
+    const modelo = ((/\(([^;)]+)/.exec(m.obs || '') || [])[1] || '').trim();
+    if (!modelo) continue;
+    const achadas = imps.filter(i => String(i.descricao || '').split(';')[0].trim() === modelo);
+    if (achadas.length === 1) { m.serie = String(achadas[0].serial || ''); m.ip = achadas[0].ip || ''; m.impressora = modelo; }
+  }
+}
 app.get('/api/estoque-supr/:clienteId', requireAuth, async (req,res) => {
   let row=await col('supr_cli').findOne({cliente_id:req.params.clienteId});
   if(!row){await col('supr_cli').insertOne({cliente_id:req.params.clienteId,toner_preto:0,toner_magenta:0,toner_ciano:0,toner_amarelo:0,grampos:0}); row=await col('supr_cli').findOne({cliente_id:req.params.clienteId});}
   const mov=await col('supr_movs').find({cliente_id:req.params.clienteId}).sort({created_at:-1}).limit(50).toArray();
+  await suprCompletarTrocasAntigas(req.params.clienteId, mov);
   res.json({estoque:{...row,id:row._id.toString()},movimentos:mov.map(x=>({...x,id:x._id.toString()}))});
 });
 app.post('/api/estoque-supr/:clienteId/movimento', requireAuth, async (req,res) => {
