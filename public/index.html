@@ -1643,7 +1643,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
           </div>
           <span class="dash-card-badge">Logística</span>
         </div>
-        <canvas id="chart-gastos-linha" height="170" style="width:100%;display:block"></canvas>
+        <div class="pro-chart"><canvas id="chart-gastos-linha" style="width:100%;height:100%;display:block"></canvas></div>
       </div>
 
       <div class="dash-card">
@@ -1680,7 +1680,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
             <div class="dash-card-sub">Distribuição por situação</div>
           </div>
         </div>
-        <canvas id="chart-os-pizza" height="170" style="width:100%;display:block"></canvas>
+        <div class="pro-chart"><canvas id="chart-os-pizza" style="width:100%;height:100%;display:block"></canvas></div>
       </div>
 
       <div class="dash-card">
@@ -1690,7 +1690,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
             <div class="dash-card-sub">Top 4 clientes — consumo do mês (inclui trocas detectadas pelo monitor)</div>
           </div>
         </div>
-        <canvas id="chart-toner-pizza" height="170" style="width:100%;display:block"></canvas>
+        <div class="pro-chart"><canvas id="chart-toner-pizza" style="width:100%;height:100%;display:block"></canvas></div>
       </div>
 
       <div class="dash-card">
@@ -1715,7 +1715,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
           </div>
           <span class="dash-card-badge">Financeiro</span>
         </div>
-        <canvas id="chart-fin-linha" height="160" style="width:100%;display:block"></canvas>
+        <div class="pro-chart"><canvas id="chart-fin-linha" style="width:100%;height:100%;display:block"></canvas></div>
       </div>
       <div class="dash-card" style="max-height:none;overflow:visible">
         <div class="dash-card-hd">
@@ -7432,7 +7432,7 @@ function renderSuprCli(){
         <div class="cli-av">${ini}</div>
         <div style="flex:1">
           <div class="cli-name">${c.nome}</div>
-          <div class="cli-sub">${c.cidade||''} · ${ITEMS.map(it=>`${it.icon} ${sd[it.key]||0}`).join(' · ')}</div>
+          <div class="cli-sub">${c.cidade||''} · ${ITEMS.map(it=>`${it.label}: ${sd[it.key]||0}`).join(' · ')}</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
           <span class="badge ${total>0?'bg':'br'}" style="font-size:10px">${total} unid. total</span>
@@ -7445,11 +7445,10 @@ function renderSuprCli(){
             const qtd=sd[it.key]||0;
             const baixo=qtd<=2;
             return`<div style="background:var(--sf2);border:1.5px solid ${baixo?'var(--or)':'var(--bd)'};border-radius:10px;padding:12px;text-align:center">
-              <div style="font-size:22px;margin-bottom:4px">${it.icon}</div>
-              <div style="font-size:11px;color:var(--tx3);margin-bottom:4px">${it.label}</div>
-              <div style="font-size:24px;font-weight:800;color:${baixo?'var(--or)':'var(--tx)'};margin-bottom:8px">${qtd}</div>
-              ${baixo?`<div style="font-size:9px;color:var(--or);margin-bottom:6px">⚠ Estoque baixo</div>`:''}
-              <div style="display:flex;gap:4px;justify-content:center">
+              <div style="font-size:11px;font-weight:600;letter-spacing:.4px;color:var(--tx3);margin-bottom:4px;text-transform:uppercase">${it.label}</div>
+              <div style="font-size:26px;font-weight:800;line-height:1.1;color:${baixo?'var(--or)':'var(--tx)'};margin-bottom:6px">${qtd}</div>
+              <div style="font-size:10px;color:var(--or);min-height:14px;margin-bottom:8px">${baixo?'Estoque baixo':''}</div>
+              <div class="sc-btns">
                 <button class="btn btn-success btn-xs" onclick="openMov('${c.id}','entrada','${it.key}')">+ Entrada</button>
                 <button class="btn btn-danger btn-xs" onclick="openMov('${c.id}','saida','${it.key}')">− Saída</button>
               </div>
@@ -7495,19 +7494,41 @@ function renderSuprHistGlobal() {
   if(!rows.length){tb.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="empty-ico">🔄</div><div class="empty-t">Nenhum movimento encontrado</div></div></td></tr>`;return;}
   tb.innerHTML=rows.map(m=>{
     const tec=G.tecnicos.find(x=>x.id===m.tecnico_id);
+    const auto=m.origem==='agente_auto', ds=auto?_suprAutoInfo(m,labels):null;
     return`<tr>
       <td style="white-space:nowrap;font-size:12px">${fd(m.data)}</td>
-      <td><span class="badge ${m.tipo==='entrada'?'bg':'br'}" style="font-size:9px">${m.tipo==='entrada'?'▲ Entrada':'▼ Saída'}</span></td>
+      <td><span class="badge ${auto?'bb':(m.tipo==='entrada'?'bg':'br')}" style="font-size:9px;white-space:nowrap">${auto?'Troca automática':(m.tipo==='entrada'?'Entrada':'Saída')}</span></td>
       <td style="font-weight:600">${m.cliente_nome||'—'}</td>
       <td>${labels[m.item]||m.item}</td>
       <td style="font-weight:700;color:${m.tipo==='entrada'?'var(--gn)':'var(--rd)'}">${m.tipo==='entrada'?'+':'-'}${m.quantidade}</td>
-      <td style="font-size:12px">${tec?.nome||'—'}</td>
-      <td style="font-size:11px;color:var(--tx3)">${m.obs||'—'}</td>
+      <td style="font-size:12px">${auto?'Monitor (automático)':(tec?.nome||'—')}</td>
+      <td style="font-size:11px;color:var(--tx3);max-width:480px;line-height:1.45">${auto?ds.texto:(m.obs||'—')}</td>
       <td><button onclick="delSuprMov('${m.id}')" style="background:#fee2e2;border:1px solid #fca5a5;color:#dc2626;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:11px;font-weight:700" title="Excluir">×</button></td>
     </tr>`;
   }).join('');
 }
 
+// Detalhe preciso das trocas registradas pelo monitor (registros antigos só têm o texto cru: lemos os níveis dele)
+function _suprAutoInfo(m,labels){
+  const esc=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const num=n=>n==null?'—':Number(n).toLocaleString('pt-BR');
+  const raw=m.obs||'', mm=/de (\d+)% para (\d+)%/.exec(raw);
+  const antes=m.nivel_antes!=null?+m.nivel_antes:(mm?+mm[1]:null), depois=m.nivel_depois!=null?+m.nivel_depois:(mm?+mm[2]:null);
+  const mod=m.impressora||((/\(([^;)]+)/.exec(raw)||[])[1]||'').trim()||'impressora';
+  const cor=(labels[m.item]||m.item||'toner');
+  const quando=m.detectado_em?new Date(m.detectado_em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):fd(m.data);
+  const L=[['Impressora',esc(mod)+(m.fabricante&&!mod.toLowerCase().includes(String(m.fabricante).toLowerCase())?' ('+esc(m.fabricante)+')':'')]];
+  if(m.serie||m.ip)L.push(['Identificação',[m.serie&&'Série '+esc(m.serie),m.ip&&'IP '+esc(m.ip)].filter(Boolean).join(' · ')]);
+  L.push(['Toner '+esc(cor),(antes!=null&&depois!=null)?`${antes}% → ${depois}%`:'subiu de nível']);
+  L.push(['Detectado em',esc(quando)]);
+  if(m.contador_total)L.push(['Contador na troca',num(m.contador_total)+' páginas'+((m.contador_pb!=null&&m.contador_cor!=null)?` (P&B ${num(m.contador_pb)} · cor ${num(m.contador_cor)})`:'')]);
+  if(m.rendimento_anterior)L.push(['Cartucho anterior',`rendeu ${num(m.rendimento_anterior.paginas)} páginas, desde ${fd(String(m.rendimento_anterior.desde).slice(0,10))}`]);
+  else if(m.contador_total)L.push(['Cartucho anterior','sem troca anterior registrada para comparar']);
+  if(m.estoque_antes!=null)L.push(['Estoque do cliente',m.estoque_antes>0?`tinha ${m.estoque_antes}, ficou ${m.estoque_depois}`:'não havia unidade registrada (continua 0)']);
+  (m.relacionados||[]).forEach(r=>L.push(['Registro próximo',r.tipo==='os'?`${esc(r.num||'OS')} (técnico ${esc(r.tecnico||'não informado')}) em ${fd(r.data)}`:`saída lançada por ${esc(r.tecnico||'não informado')} em ${fd(r.data)}`]));
+  if(m.serie===undefined&&!m.contador_total)L.push(['Observação','registro antigo: sem série, contador e estoque']);
+  return {texto:`<div class="tr-det">${L.map(([k,v])=>`<div><span>${k}</span>${v}</div>`).join('')}</div>`};
+}
 async function delSuprMov(id) {
   if (!confirm('Excluir este movimento de suprimento?')) return;
   try {
@@ -9203,10 +9224,10 @@ function exportFinTitulosCSV(){
 const _fvMeses=(mes,n)=>{const [y,m]=mes.split('-').map(Number);return Array.from({length:n},(_,i)=>{const d=new Date(y,m-1-(n-1-i),1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;});};
 const _fvSoma=(mes,tipo)=>_ftR2(G_financeiro.filter(l=>l.tipo===tipo&&(l.data||'').slice(0,7)===mes).reduce((s,l)=>s+(l.valor||0),0));
 function _fvBarras(ms,rec,desp){const W=560,H=190,pb=26,pt=10,mx=Math.max(1,...rec,...desp),bh=H-pb-pt,gw=W/ms.length,bw=gw*0.3;
-  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Receitas e despesas por mês"><line x1="0" x2="${W}" y1="${pt+bh}" y2="${pt+bh}" stroke="var(--bd)"/>`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Receitas e despesas por mês"><defs><linearGradient id="fvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#10b981" stop-opacity=".45"/></linearGradient><linearGradient id="fvr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#ef4444" stop-opacity=".45"/></linearGradient></defs><line x1="0" x2="${W}" y1="${pt+bh}" y2="${pt+bh}" stroke="var(--bd)"/>`;
   ms.forEach((m,i)=>{const x=i*gw+gw/2,hr=rec[i]/mx*bh,hd=desp[i]/mx*bh;
-    s+=`<rect x="${x-bw-1}" y="${pt+bh-hr}" width="${bw}" height="${hr}" rx="2" fill="var(--gn)"><title>Receitas ${fm(rec[i])}</title></rect><rect x="${x+1}" y="${pt+bh-hd}" width="${bw}" height="${hd}" rx="2" fill="var(--rd)"><title>Despesas ${fm(desp[i])}</title></rect><text x="${x}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--tx3)">${m.slice(5)}/${m.slice(2,4)}</text>`;});
-  return s+'</svg><div class="fv-leg"><i style="background:var(--gn)"></i>Receitas<i style="background:var(--rd)"></i>Despesas</div>';}
+    s+=`<rect x="${x-bw-1}" y="${pt+bh-hr}" width="${bw}" height="${hr}" rx="4" fill="url(#fvg)"><title>Receitas ${fm(rec[i])}</title></rect><rect x="${x+1}" y="${pt+bh-hd}" width="${bw}" height="${hd}" rx="4" fill="url(#fvr)"><title>Despesas ${fm(desp[i])}</title></rect><text x="${x}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--tx3)">${m.slice(5)}/${m.slice(2,4)}</text>`;});
+  return s+'</svg><div class="fv-leg"><i style="background:#10b981"></i>Receitas<i style="background:#ef4444"></i>Despesas</div>';}
 function _fvHB(items,vazio){ if(!items.length||!items.some(i=>i.v>0))return `<div class="fv-vazio">${vazio}</div>`; const mx=Math.max(...items.map(i=>i.v));
   return items.map(i=>`<div class="hb"><span class="hb-l" title="${_ftEsc(i.l)}">${_ftEsc(i.l)}</span><div class="hb-t"><div class="hb-b" style="width:${Math.max(2,i.v/mx*100)}%;background:${i.cor}"></div></div><span class="hb-v">${fm(i.v)}</span></div>`).join('');}
 function _fvAging(tipo){ const b=[['A vencer',0],['1 a 30 dias',0],['31 a 60 dias',0],['Mais de 60 dias',0]], hoje=_ftHoje();
@@ -11252,7 +11273,7 @@ function renderGraficoPizzaToner(d) {
   const top4 = d.consumo_toner||[];
   const labels = top4.map(c=>c.cliente);
   const values = top4.map(c=>c.total);
-  const COLORS = ['#60a5fa','#c084fc','#2dd4bf','#fbbf24'];
+  const COLORS = ['#3b82f6','#8b5cf6','#06b6d4','#f59e0b'];
   const total = values.reduce((a,b)=>a+b,0);
   if (!total) { const c=getCanvasCtx('chart-toner-pizza');if(c){c.ctx.fillStyle='#8899bb';c.ctx.font='12px Sora,sans-serif';c.ctx.textAlign='center';c.ctx.fillText('Sem consumo registrado este mês',c.W/2,c.H/2);} return; }
   _charts['chart-toner-pizza'] = new Chart(el, {

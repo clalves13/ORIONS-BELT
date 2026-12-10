@@ -138,6 +138,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--bl);box-
   .mov.open{position:static;background:none;display:block}
   .modal{box-shadow:none;max-height:none;border:none}
 }
+.empty-ico{display:none!important}
+.pnav-btn,.btn{white-space:nowrap}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -173,9 +175,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--bl);box-
 <!-- MODAL RECUPERAÇÃO -->
 <div class="rec-modal" id="rec-modal">
   <div class="rec-box">
-    <div class="rec-title">🔑 Recuperar Senha</div>
+    <div class="rec-title"> Recuperar Senha</div>
     <div class="rec-sub">Informe seu usuário ou e-mail. O suporte receberá a solicitação e entrará em contato.</div>
-    <div class="rec-ok" id="rec-ok">✅ Solicitação enviada! Aguarde contato do suporte.</div>
+    <div class="rec-ok" id="rec-ok"> Solicitação enviada! Aguarde contato do suporte.</div>
     <div class="lfg"><label>Usuário ou E-mail</label>
       <input type="text" id="rec-user" placeholder="Seu login ou e-mail" onkeydown="if(event.key==='Enter')enviarRecuperacao()">
     </div>
@@ -203,9 +205,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--bl);box-
 
   <div class="portal-content">
     <nav class="portal-nav">
-      <button class="pnav-btn active" onclick="pNav('dashboard',this)">📊 Resumo</button>
-      <button class="pnav-btn" onclick="pNav('chamados',this)">🔧 Atendimentos</button>
-      <button class="pnav-btn" onclick="pNav('abrir',this)">➕ Abrir Chamado</button>
+      <button class="pnav-btn active" onclick="pNav('dashboard',this)"> Resumo</button>
+      <button class="pnav-btn" onclick="pNav('chamados',this)"> Atendimentos</button>
+      <button class="pnav-btn" onclick="pNav('abrir',this)"> Abrir Chamado</button>
     </nav>
 
     <!-- DASHBOARD -->
@@ -229,7 +231,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--bl);box-
         </div>
         <div style="padding:14px 18px">
           <div class="os-cards" id="p-os-list">
-            <div class="empty-state"><div class="empty-ico">🔧</div><div class="empty-title">Carregando...</div></div>
+            <div class="empty-state"><div class="empty-ico"></div><div class="empty-title">Carregando...</div></div>
           </div>
         </div>
       </div>
@@ -254,7 +256,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--bl);box-
     <div class="ppage" id="pp-abrir">
       <div class="card" style="max-width:700px">
         <div id="p-ok-msg" style="background:#dcfce7;border:1px solid #86efac;color:#15803d;border-radius:var(--r);padding:12px 16px;font-size:13px;font-weight:600;display:none;margin-bottom:14px">
-          ✅ Chamado <strong id="p-ok-num"></strong> aberto com sucesso! Em breve entraremos em contato.
+           Chamado <strong id="p-ok-num"></strong> aberto com sucesso! Em breve entraremos em contato.
         </div>
         <div class="fsec">Equipamento</div>
         <div class="fg">
@@ -295,7 +297,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--bl);box-
           <div class="fg"><label class="label">Nome do Solicitante</label><input type="text" id="p-contato" placeholder="Seu nome"></div>
           <div class="fg"><label class="label">Telefone</label><input type="tel" id="p-tel" placeholder="(11) 9 9999-9999"></div>
         </div>
-        <button class="btn btn-primary btn-lg" onclick="abrirChamado()">➕ Abrir Chamado</button>
+        <button class="btn btn-primary btn-lg" onclick="abrirChamado()"> Abrir Chamado</button>
       </div>
     </div>
   </div>
@@ -311,7 +313,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--bl);box-
     <div class="mbody" id="m-os-portal-body"></div>
     <div class="mfoot">
       <button class="btn btn-ghost" onclick="fecharModal()">Fechar</button>
-      <button class="btn btn-primary" onclick="imprimirOS()">🖨 Imprimir</button>
+      <button class="btn btn-primary" onclick="imprimirOS()"> Imprimir</button>
     </div>
   </div>
 </div>
@@ -442,7 +444,7 @@ function renderPortalOS() {
   let lista = filtro ? PG.ordens.filter(o=>o.status===filtro) : PG.ordens;
   const el = document.getElementById('p-os-list');
   if (lista.length === 0) {
-    el.innerHTML = `<div class="empty-state"><div class="empty-ico">📋</div><div class="empty-title">Nenhum chamado encontrado</div><div class="empty-sub">Clique em "Abrir Chamado" para registrar uma ocorrência.</div></div>`;
+    el.innerHTML = `<div class="empty-state"><div class="empty-ico"></div><div class="empty-title">Nenhum chamado encontrado</div><div class="empty-sub">Clique em "Abrir Chamado" para registrar uma ocorrência.</div></div>`;
     return;
   }
   el.innerHTML = lista.map(o => {
@@ -468,7 +470,7 @@ function renderPortalOS() {
       </div>
       <div class="os-card-foot">
         <span style="font-size:11px;color:var(--tx3)">${o.data_atend?'Atendido em: '+fmtData(o.data_atend):''}</span>
-        <button class="btn btn-ghost btn-sm" onclick="verDetalheOS('${o.id}')">📄 Ver Detalhes / PDF</button>
+        <button class="btn btn-ghost btn-sm" onclick="verDetalheOS('${o.id}')"> Ver Detalhes / PDF</button>
       </div>
     </div>`;
   }).join('');
@@ -500,7 +502,7 @@ async function abrirChamado() {
       ['Aberta', 'Em andamento'].includes(o.status)
     );
     if (osAberta) {
-      alert(`⚠️ Já existe a OS #${osAberta.num} (${osAberta.status}) aberta para este equipamento (Nº Série: ${nserieVal}).\n\nAguarde a conclusão do atendimento antes de abrir um novo chamado.`);
+      alert(` Já existe a OS #${osAberta.num} (${osAberta.status}) aberta para este equipamento (Nº Série: ${nserieVal}).\n\nAguarde a conclusão do atendimento antes de abrir um novo chamado.`);
       return;
     }
   }
@@ -708,7 +710,7 @@ function mostrarNotifPortal(msg) {
     ].join(';');
     document.body.appendChild(n);
   }
-  n.innerHTML = `<span style="font-size:16px">🔔</span><span>${msg}</span>`;
+  n.innerHTML = `<span>${msg}</span>`;
   n.style.opacity = '1';
   clearTimeout(n._t);
   n._t = setTimeout(() => { n.style.opacity = '0'; }, 4000);

@@ -126,6 +126,9 @@ thead th{background:#f8fafc;padding:9px 11px;text-align:left;font-size:9px;font-
 tbody td{padding:9px 11px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
 tbody tr:hover td{background:#f8fafc}
 tbody tr{cursor:pointer;transition:background .12s}
+.imp-del{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;line-height:1.2;height:24px;padding:0 10px}
+.dt{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}.dt.on{background:var(--gn)}.dt.off{background:var(--rd)}
+.empty-mon-ico,.empty-ico{display:none!important}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -147,7 +150,7 @@ tbody tr{cursor:pointer;transition:background .12s}
       <span class="mon-last" id="hdr-last">Aguardando...</span>
     </div>
     <button class="btn btn-ghost btn-sm" onclick="atualizar()" style="color:var(--bl);border-color:#bfdbfe">⟳ Atualizar</button>
-    <button class="btn btn-accent btn-sm" id="btn-sim" onclick="toggleSimulador()">🧪 Simulador</button>
+    <button class="btn btn-accent btn-sm" id="btn-sim" onclick="toggleSimulador()"> Simulador</button>
     <a href="/" style="color:var(--tx3);font-size:11px;text-decoration:none;transition:color .15s" onmouseover="this.style.color='#2563eb'" onmouseout="this.style.color='var(--tx3)'">← Sistema</a>
   </div>
 </header>
@@ -374,7 +377,7 @@ function renderCards(lista) {
   const grid = document.getElementById('imp-grid');
   if (!lista.length) {
     grid.innerHTML = `<div class="empty-mon">
-      <div class="empty-mon-ico">🖨</div>
+      <div class="empty-mon-ico"></div>
       <div class="empty-mon-t">Nenhuma impressora encontrada</div>
       <div class="empty-mon-s">Instale o agente no PC do cliente para começar a monitorar</div>
     </div>`;
@@ -395,8 +398,8 @@ function renderCards(lista) {
     ).join('');
     const rotulo = imp.oculta ? '<span class="imp-pill ex">EXCLUÍDO</span>'
       : `<span class="imp-pill ${imp.online?'on':'off'}"><span class="imp-status-dot ${dotC}"></span>${imp.online?'ONLINE':'OFFLINE'}</span>`;
-    const btnEx = imp.oculta ? `<button class="imp-del" onclick="event.stopPropagation();restaurarImp('${imp.id}')">↩ Restaurar</button>`
-      : `<button class="imp-del" title="Excluir card" onclick="event.stopPropagation();excluirImp('${imp.id}')">🗑 Excluir</button>`;
+    const btnEx = imp.oculta ? `<button class="imp-del" onclick="event.stopPropagation();restaurarImp('${imp.id}')">Restaurar</button>`
+      : `<button class="imp-del" title="Excluir card" onclick="event.stopPropagation();excluirImp('${imp.id}')"> Excluir</button>`;
     return `<div class="imp-card ${cls}${imp.oculta?' oculta':''}" onclick="verDetalhes('${imp.id||imp.ip}')">
       <div class="imp-card-hd">
         <div>
@@ -418,7 +421,7 @@ function renderCards(lista) {
       ${erroTags ? `<div class="imp-erros">${erroTags}</div>` : ''}
       <div class="imp-footer">
         <span class="imp-contato">Nº Série: ${imp.serial||'—'}</span>
-        <span class="imp-contato">${imp.online ? '🟢 Atualizado ' + tempoRelativo(imp.ultimo_contato) : '🔴 Sem contato — último ' + tempoRelativo(imp.ultimo_contato)}</span>
+        <span class="imp-contato">${imp.online ? '<i class="dt on"></i>Atualizado ' + tempoRelativo(imp.ultimo_contato) : '<i class="dt off"></i>Sem contato — último ' + tempoRelativo(imp.ultimo_contato)}</span>
       </div>
     </div>`;
   }).join('');
@@ -429,8 +432,8 @@ function renderLista(lista) {
   tbody.innerHTML = lista.map(imp => {
     const st = imp.oculta ? `<span style="color:var(--tx3);font-size:10px;font-weight:700">EXCLUÍDO</span>`
       : imp.online
-      ? `<span style="color:var(--gn);font-size:10px;font-weight:700">🟢 ONLINE</span>`
-      : `<span style="color:var(--rd);font-size:10px;font-weight:700">🔴 OFFLINE</span>`;
+      ? `<span style="color:var(--gn);font-size:10px;font-weight:700"><i class="dt on"></i>ONLINE</span>`
+      : `<span style="color:var(--rd);font-size:10px;font-weight:700"><i class="dt off"></i>OFFLINE</span>`;
     const tp = imp.toner?.preto;
     return `<tr onclick="verDetalhes('${imp.id||imp.ip}')">
       <td>${st}</td>
@@ -442,7 +445,7 @@ function renderLista(lista) {
       <td style="${tp < 10 ? 'color:var(--rd);font-weight:800' : 'color:var(--tx)'};font-family:'JetBrains Mono',monospace">${tp !== null && tp !== undefined ? tp+'%' : '—'}</td>
       <td>${(imp.erros||[]).length > 0 ? `<span style="color:var(--rd);font-size:10px">${imp.erros.join(', ')}</span>` : '<span style="color:var(--gn)">—</span>'}</td>
       <td style="font-size:10px;color:var(--tx3);font-family:'JetBrains Mono',monospace">${tempoRelativo(imp.ultimo_contato)}</td>
-      <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();verDetalhes('${imp.id||imp.ip}')">Ver</button> ${imp.oculta ? `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();restaurarImp('${imp.id}')">↩</button>` : `<button class="btn btn-ghost btn-sm" title="Excluir card" onclick="event.stopPropagation();excluirImp('${imp.id}')">🗑</button>`}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();verDetalhes('${imp.id||imp.ip}')">Ver</button> ${imp.oculta ? `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();restaurarImp('${imp.id}')">↩</button>` : `<button class="btn btn-ghost btn-sm" title="Excluir card" onclick="event.stopPropagation();excluirImp('${imp.id}')"></button>`}</td>
     </tr>`;
   }).join('');
 }
@@ -454,13 +457,13 @@ async function verDetalhes(id) {
   document.getElementById('m-imp-sub').textContent   = `${imp.ip||'USB'} · ${imp.cliente_nome||''} · ${imp.fabricante||''}`;
 
   document.getElementById('m-imp-acoes').innerHTML =
-    (imp.oculta ? `<button class="btn btn-ghost btn-sm" onclick="restaurarImp('${imp.id}')">↩ Restaurar card</button>`
-                : `<button class="btn btn-ghost btn-sm" style="color:var(--rd)" onclick="excluirImp('${imp.id}')">🗑 Excluir card</button>`) +
-    (imp.tem_diagnostico ? ` <a class="btn btn-ghost btn-sm" href="/api/monitor/impressoras/${imp.id}/mib" target="_blank" rel="noopener">🔧 Amostra SNMP</a>` : '');
+    (imp.oculta ? `<button class="btn btn-ghost btn-sm" onclick="restaurarImp('${imp.id}')">Restaurar card</button>`
+                : `<button class="btn btn-ghost btn-sm" style="color:var(--rd)" onclick="excluirImp('${imp.id}')"> Excluir card</button>`) +
+    (imp.tem_diagnostico ? ` <a class="btn btn-ghost btn-sm" href="/api/monitor/impressoras/${imp.id}/mib" target="_blank" rel="noopener"> Amostra SNMP</a>` : '');
   document.getElementById('m-imp-info').innerHTML = [
     { l:'IP / Porta',    v: imp.ip||'USB' },
     { l:'Número de Série', v: imp.serial||'—' },
-    { l:'Status',        v: imp.oculta ? 'Card excluído' : (imp.online ? '🟢 Online' : '🔴 Offline — sem contato do agente') },
+    { l:'Status',        v: imp.oculta ? 'Card excluído' : (imp.online ? '<i class="dt on"></i>Online' : '<i class="dt off"></i>Offline — sem contato do agente') },
     { l:'Páginas Total', v: fmtC(imp.paginas_total) },
     { l:'Páginas P&B',   v: fmtC(imp.paginas_pb) },
     { l:'Páginas Color', v: fmtC(imp.paginas_color) },
@@ -483,7 +486,7 @@ async function verDetalhes(id) {
   const erros = imp.erros || [];
   document.getElementById('m-imp-erros').innerHTML = erros.length
     ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${erros.map(e=>`<span class="err-tag" style="font-size:11px;padding:4px 10px">${e.replace(/-/g,' ')}</span>`).join('')}</div>`
-    : `<div style="font-size:11px;color:var(--gn)">✅ Nenhum erro registrado</div>`;
+    : `<div style="font-size:11px;color:var(--gn)"> Nenhum erro registrado</div>`;
 
   await carregarGrafico(imp);
   document.getElementById('m-imp').classList.add('open');
@@ -616,30 +619,30 @@ let _simAtivo = false;
 async function toggleSimulador() {
   const btn = document.getElementById('btn-sim');
   if (!_simAtivo) {
-    btn.textContent = '⏳ Inserindo...'; btn.disabled = true;
+    btn.textContent = ' Inserindo...'; btn.disabled = true;
     try {
       const r = await fetch('/api/monitor/simular', { method:'POST', headers:{'Content-Type':'application/json'} });
       const d = await r.json();
       if (d.ok) {
         _simAtivo = true;
-        btn.textContent = '🗑 Limpar Simulador';
+        btn.textContent = ' Limpar Simulador';
         btn.style.background = 'linear-gradient(135deg,#f87171,#dc2626)';
         btn.disabled = false;
         await atualizar();
-        alert('✅ ' + d.msg);
+        alert(' ' + d.msg);
       }
-    } catch(e) { alert('Erro: ' + e.message); btn.textContent = '🧪 Simulador'; btn.disabled = false; }
+    } catch(e) { alert('Erro: ' + e.message); btn.textContent = ' Simulador'; btn.disabled = false; }
   } else {
     if (!confirm('Remover todos os dados simulados?')) return;
-    btn.textContent = '⏳ Removendo...'; btn.disabled = true;
+    btn.textContent = ' Removendo...'; btn.disabled = true;
     try {
       await fetch('/api/monitor/simular', { method:'DELETE' });
       _simAtivo = false;
-      btn.textContent = '🧪 Simulador';
+      btn.textContent = ' Simulador';
       btn.style.background = '';
       btn.disabled = false;
       await atualizar();
-    } catch(e) { btn.textContent = '🧪 Simulador'; btn.disabled = false; }
+    } catch(e) { btn.textContent = ' Simulador'; btn.disabled = false; }
   }
 }
 

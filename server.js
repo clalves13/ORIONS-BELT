@@ -2406,21 +2406,47 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
           if (antes===null || antes===undefined || agoraN===null || agoraN===undefined) continue;
           const trocou = antes <= 15 && (agoraN - antes) >= 40;
           if (!trocou) continue;
-          // Registra a saída (consumo real) — mesma lógica da rota manual de movimento
+          const modelo = String(imp.descricao || imp.nome || imp.ip || 'Impressora').split(';')[0].trim();
+          const horario = timestamp || now();
+          const contTotal = Number(imp.paginas_total) || null;
+          const serie = String(imp.serial || '');
+          // Estoque do cliente: baixa 1 unidade (mesma lógica da saída manual)
           let row = await col('supr_cli').findOne({ cliente_id: cid });
           if (!row) { await col('supr_cli').insertOne({ cliente_id:cid, toner_preto:0, toner_magenta:0, toner_ciano:0, toner_amarelo:0, grampos:0 }); row = await col('supr_cli').findOne({ cliente_id:cid }); }
-          const upd = {}; upd[item] = Math.max(0, (row[item]||0) - 1);
+          const estAntes = row[item] || 0;
+          const upd = {}; upd[item] = Math.max(0, estAntes - 1);
           await col('supr_cli').updateOne({ cliente_id: cid }, { $set: upd });
+          // Rendimento do cartucho anterior: páginas impressas desde a troca anterior desta cor nesta impressora
+          const fPrev = { cliente_id:cid, item, origem:'agente_auto' };
+          if (serie) fPrev.serie = serie; else fPrev.ip = imp.ip || '';
+          const prev = (await col('supr_movs').find(fPrev).sort({ created_at:-1 }).limit(1).toArray())[0];
+          const rendimento = (prev && prev.contador_total && contTotal && contTotal > prev.contador_total)
+            ? { paginas: contTotal - prev.contador_total, desde: prev.detectado_em || prev.created_at } : null;
+          // Registros próximos (só fatos encontrados nos dados; não provam quem trocou o cartucho)
+          const d3 = new Date(Date.now() - 3*864e5).toISOString().slice(0,10);
+          const relacionados = [];
+          (await col('supr_movs').find({ cliente_id:cid, item, tipo:'saida', origem:{ $ne:'agente_auto' }, data:{ $gte:d3 } }).toArray())
+            .forEach(m => relacionados.push({ tipo:'saida_manual', data:m.data, tecnico:m.tecnico_nome || '' }));
+          if (serie) {
+            for (const o of await col('ordens').find({ cliente_id:cid, nserie:serie, data_ab:{ $gte:d3 } }).toArray()) {
+              let tn = ''; try { if (o.tecnico_id) tn = (await col('tecnicos').findOne({ _id:new ObjectId(o.tecnico_id) }))?.nome || ''; } catch (e) {}
+              relacionados.push({ tipo:'os', num:o.num || '', data:o.data_ab, tecnico:tn });
+            }
+          }
           await col('supr_movs').insertOne({
             cliente_id: cid, tipo:'saida', item, quantidade:1,
-            data: (timestamp||now()).slice(0,10),
+            data: String(horario).slice(0,10),
             tecnico_id:'', tecnico_nome:'Detecção automática (Agente SNMP)',
-            obs:`Troca detectada automaticamente — nível subiu de ${antes}% para ${agoraN}% (${imp.descricao||imp.ip})`,
-            origem:'agente_auto', created_at: now()
+            obs:`Troca automática do toner ${chave} — ${modelo}${serie?` (série ${serie})`:''}${imp.ip?` · IP ${imp.ip}`:''}. Nível ${antes}% → ${agoraN}%.`,
+            origem:'agente_auto', cor:chave, nivel_antes:antes, nivel_depois:agoraN,
+            impressora:modelo, fabricante:imp.fabricante||'', ip:imp.ip||'', serie,
+            contador_total:contTotal, contador_pb:Number(imp.paginas_pb)||null, contador_cor:Number(imp.paginas_color)||null,
+            detectado_em:horario, estoque_antes:estAntes, estoque_depois:upd[item], rendimento_anterior:rendimento, relacionados,
+            created_at: now()
           });
           await col('notificacoes').insertOne({
             tipo:'info', modulo:'monitor', titulo:`Troca de toner detectada — ${cliente.nome}`,
-            msg:`${imp.descricao||imp.ip}: ${chave} subiu de ${antes}% para ${agoraN}% — consumo registrado automaticamente.`,
+            msg:`${modelo}: toner ${chave} de ${antes}% para ${agoraN}%. Saída automática lançada (estoque do cliente: ${estAntes} → ${upd[item]}).`,
             cliente_id: cid, lida:false, created_at: now()
           });
         }
