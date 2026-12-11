@@ -2011,23 +2011,18 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
     <!-- KPIs rápidos -->
     <div class="sgrid" style="grid-template-columns:repeat(5,1fr);margin-bottom:16px">
       <div class="scard" style="cursor:pointer;border-left:3px solid rgba(96,165,250,.5)" onclick="filtrarOSStatus('')">
-        <div class="sico" style="background:rgba(59,130,246,.15);color:#60a5fa">📋</div>
         <div class="slabel">Total</div><div class="sval" id="os-kpi-total">0</div><div class="ssub">Todas as OS</div>
       </div>
       <div class="scard" style="cursor:pointer;border-left:3px solid rgba(251,191,36,.5)" onclick="filtrarOSStatus('Aberta')">
-        <div class="sico" style="background:rgba(245,158,11,.15);color:#fbbf24">🔓</div>
         <div class="slabel">Abertas</div><div class="sval" id="os-kpi-ab">0</div><div class="ssub">Aguardando</div>
       </div>
       <div class="scard" style="cursor:pointer;border-left:3px solid rgba(96,165,250,.5)" onclick="filtrarOSStatus('Em andamento')">
-        <div class="sico" style="background:rgba(59,130,246,.15);color:#60a5fa">⚙</div>
         <div class="slabel">Em Andamento</div><div class="sval" id="os-kpi-and">0</div><div class="ssub">Em execução</div>
       </div>
       <div class="scard" style="cursor:pointer;border-left:3px solid rgba(16,185,129,.5)" onclick="filtrarOSStatus('Concluída')">
-        <div class="sico" style="background:rgba(16,185,129,.15);color:#34d399">✅</div>
         <div class="slabel">Concluídas</div><div class="sval" id="os-kpi-ok">0</div><div class="ssub">Finalizadas</div>
       </div>
       <div class="scard" style="cursor:pointer;border-left:3px solid rgba(239,68,68,.4)" onclick="filtrarOSStatus('Cancelada')">
-        <div class="sico" style="background:rgba(239,68,68,.15);color:#f87171">✖</div>
         <div class="slabel">Canceladas</div><div class="sval" id="os-kpi-can">0</div><div class="ssub">Canceladas</div>
       </div>
     </div>
