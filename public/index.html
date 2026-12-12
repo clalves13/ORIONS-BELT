@@ -2369,6 +2369,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
         </div>
       </div>
       <div class="fgrid fg2" style="margin-bottom:10px">
+      <div class="fg" style="grid-column:1/-1"><label>Equipamento do cadastro</label><select id="l-eq" onmousedown="eqSelFill('l-eq')" onchange="eqSelPick('l')"><option value="">— Digitar manualmente (fora do cadastro) —</option></select></div>
         <div class="fg"><label>Equipamento / Tipo *</label><input type="text" id="l-nome" placeholder="Ex: Impressora, Placa, Fusor..."></div>
         <div class="fg"><label>Marca</label><input type="text" id="l-marca"></div>
         <div class="fg"><label>Modelo</label><input type="text" id="l-modelo"></div>
@@ -2481,6 +2482,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
     </div>
     <div class="fgrid fg2">
       <div class="fg"><label>Data da Baixa *</label><input type="date" id="bx-data"></div>
+      <div class="fg" style="grid-column:1/-1"><label>Equipamento do cadastro</label><select id="bx-eq" onmousedown="eqSelFill('bx-eq')" onchange="eqSelPick('bx')"><option value="">— Digitar manualmente (fora do cadastro) —</option></select></div>
       <div class="fg"><label>Equipamento / Tipo *</label><input type="text" id="bx-nome"></div>
       <div class="fg"><label>Marca</label><input type="text" id="bx-marca"></div>
       <div class="fg"><label>Modelo</label><input type="text" id="bx-modelo"></div>
@@ -2973,6 +2975,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
         <option value="Em manutenção">Em manutenção</option>
         <option value="Baixado">Baixado</option>
       </select>
+      <button class="btn btn-ghost" onclick="openConc()">Conciliar com monitor<span id="conc-badge"></span></button>
       <button class="btn btn-primary" onclick="openEquipPage(null)">+ Equipamento</button>
     </div>
   </div>
@@ -2989,6 +2992,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
             <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--tx3)">Cliente</th>
             <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--tx3)">Localização</th>
             <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--tx3)">Status</th>
+            <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--tx3)">Monitor</th>
             <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--tx3)">OS</th>
             <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--tx3)">Ações</th>
           </tr>
@@ -4272,10 +4276,16 @@ Outros</textarea>
 </div></div>
 
 <!-- Equipamento -->
+<div class="mov" id="m-conc"><div class="modal" style="max-width:1040px">
+  <div class="mhd"><div><div class="mhd-title">Conciliação: monitor × cadastro × contrato</div><div style="font-size:10px;color:var(--tx3);margin-top:2px">O monitor mostra o que está instalado de verdade; o cadastro liga o monitor aos contratos.</div></div><button class="btnx" onclick="closeM('m-conc')">×</button></div>
+  <div class="mbody" id="conc-body"></div>
+  <div class="mfoot"><button class="btn btn-ghost" onclick="concLoad()">Atualizar</button><button class="btn btn-primary" onclick="closeM('m-conc')">Fechar</button></div>
+</div></div>
 <div class="mov" id="m-eq">
 <div class="modal" style="max-width:580px">
   <div class="mhd"><div class="mhd-title" id="m-eq-title">Novo Equipamento</div><button class="btnx" onclick="closeM('m-eq')">×</button></div>
   <div class="mbody">
+    <div id="eq-live"></div>
     <input type="hidden" id="e-id">
     <div class="fgrid fg2">
       <div class="fg"><label>Cliente *</label><select id="e-cli"></select></div>
@@ -4761,6 +4771,7 @@ Outros</textarea>
       <div class="fg"><label>Técnico</label>
         <select id="lanc-tec"><option value="">— Selecione —</option></select>
       </div>
+      <div class="fg" style="grid-column:1/-1"><label>Equipamento do cadastro</label><select id="lanc-eq" onmousedown="eqSelFill('lanc-eq')" onchange="fillLancEq()"><option value="">— Digitar manualmente —</option></select></div>
       <div class="fg"><label>Equipamento / Modelo</label><input type="text" id="lanc-equip" placeholder="Ex: Bizhub C368"></div>
       <div class="fg"><label>Nº Série</label><input type="text" id="lanc-ns" placeholder="Ex: A0X7012345"></div>
       <div class="fg" style="grid-column:1/-1"><label>Descrição / Problema *</label><textarea id="lanc-desc" rows="3" placeholder="Descreva o atendimento ou observação..."></textarea></div>
@@ -5022,6 +5033,7 @@ function updateBadges() {
 // PÁGINA DE EQUIPAMENTOS
 // ═══════════════════════════════════════════════════════════
 function renderEquipamentos() {
+  if(!window._concT||Date.now()-window._concT>60000){ window._concT=Date.now(); api('GET','/api/monitor/conciliacao').then(c=>{_conc=c;concBadge(c)}).catch(()=>{}); }
   const busca = (document.getElementById('eq-busca')?.value||'').toLowerCase();
   const filtStatus = document.getElementById('eq-f-status')?.value||'';
   const eqs = G.equipamentos.filter(e => {
@@ -5059,6 +5071,7 @@ function renderEquipamentos() {
       <td style="padding:10px 14px;font-size:12px">${cli?.nome||'—'}</td>
       <td style="padding:10px 14px;font-size:12px">${e.localizacao||'—'}</td>
       <td style="padding:10px 14px"><span style="background:${cor}18;color:${cor};border:1px solid ${cor}40;border-radius:20px;padding:2px 10px;font-size:10px;font-weight:700">${st}</span></td>
+      <td style="padding:10px 14px">${eqMonCell(e)}</td>
       <td style="padding:10px 14px;font-size:12px;font-weight:700;color:var(--bl2)">${osN>0?osN:'—'}</td>
       <td style="padding:10px 14px"><div style="display:flex;gap:4px">${st!=='Baixado'?`<button class="btn btn-ghost btn-xs" onclick="openEqMover('${e.id}')">Mover</button>`:''}<button class="btn btn-ghost btn-xs" onclick="openEqHist('${e.id}')">Histórico</button><button class="btn btn-ghost btn-xs" onclick="openEquipPage('${e.id}')">Editar</button><button class="btn btn-danger btn-xs" onclick="delEquipPage('${e.id}')">×</button></div></td>
     </tr>`;
@@ -5539,7 +5552,7 @@ function fillEq(pfx) {
   const m=document.getElementById(pfx+'-modelo'); const ns=document.getElementById(pfx+'-nserie');
   const ct=document.getElementById(pfx+'-cont');
   if(m) m.value=e.modelo||''; if(ns) ns.value=e.nserie||'';
-  if(ct) ct.value=e.contador||0;
+  if(ct) ct.value=(e.monitor&&e.monitor.contador!=null)?e.monitor.contador:(e.contador||0);
   // Ao selecionar equipamento em OS, auto-buscar histórico por NS
   if(pfx==='o' && e.nserie) {
     const existOS = (G.ordens||[]).filter(o => o.nserie===e.nserie && o.status!=='Concluída' && o.status!=='Cancelada' && o.id!==document.getElementById('o-id').value);
@@ -6530,7 +6543,7 @@ function openLab(id) {
     document.getElementById('l-status-final').value=lab.status_final||'Aprovado — Funcionando Normalmente';
     let chk=[]; try{chk=Array.isArray(lab.checklist)?lab.checklist:JSON.parse(lab.checklist||'[]');}catch(e){chk=[];}
     buildChk(chk); calcL();
-    G.currentLabData=lab;
+    G.currentLabData=lab; eqSelInit('l',lab);
     document.getElementById('btn-print-lab').style.display='inline-flex';
     if(lab.status!=='Concluído'&&lab.status!=='Baixado') document.getElementById('btn-baixar-eq').style.display='inline-flex';
     document.getElementById('m-lab-sub').textContent=`Nº Série: ${lab.nserie||'—'} · ${lab.modelo||'—'}`;
@@ -6541,7 +6554,7 @@ function openLab(id) {
     document.getElementById('l-tempo').value=0; ['l-gpec','l-gsup','l-gout'].forEach(f=>document.getElementById(f).value=0);
     document.getElementById('l-status').value='Em análise'; document.getElementById('l-tot').textContent='R$ 0,00';
     document.getElementById('l-status-final').value='Aprovado — Funcionando Normalmente';
-    buildChk([]); document.getElementById('l-pedidos-vinc').innerHTML='';
+    buildChk([]); document.getElementById('l-pedidos-vinc').innerHTML=''; eqSelInit('l',null);
   }
   openM('m-lab');
 }
@@ -6549,7 +6562,7 @@ function openLab(id) {
 async function saveLab() {
   const nome=document.getElementById('l-nome').value.trim(); if(!nome){alert('Informe o equipamento.');return}
   const eid=document.getElementById('l-id').value;
-  const body={dataEntrada:document.getElementById('l-dent').value,dataSaida:document.getElementById('l-dsai').value,tecnicoId:document.getElementById('l-tec').value,osId:document.getElementById('l-os').value,origem:document.getElementById('l-origem').value,tipoManutencao:document.getElementById('l-tipo').value,nome,marca:document.getElementById('l-marca').value,modelo:document.getElementById('l-modelo').value,nserie:document.getElementById('l-nserie').value,contadorEntrada:document.getElementById('l-cont').value,contadorSaida:document.getElementById('l-conts').value,tempoHoras:+document.getElementById('l-tempo').value||0,status:document.getElementById('l-status').value,problemas:document.getElementById('l-prob').value,procedimento:document.getElementById('l-proc').value,obs:document.getElementById('l-obs').value,pecasRetiradas:document.getElementById('l-pecas-ret').value,obsRetiradas:document.getElementById('l-obs-ret').value,gPecas:+document.getElementById('l-gpec').value||0,gSupr:+document.getElementById('l-gsup').value||0,gOutros:+document.getElementById('l-gout').value||0,checklist:getChkd(),statusFinal:document.getElementById('l-status-final').value};
+  const body={dataEntrada:document.getElementById('l-dent').value,dataSaida:document.getElementById('l-dsai').value,tecnicoId:document.getElementById('l-tec').value,osId:document.getElementById('l-os').value,origem:document.getElementById('l-origem').value,tipoManutencao:document.getElementById('l-tipo').value,nome,equipamentoId:(document.getElementById('l-eq')||{}).value||'',marca:document.getElementById('l-marca').value,modelo:document.getElementById('l-modelo').value,nserie:document.getElementById('l-nserie').value,contadorEntrada:document.getElementById('l-cont').value,contadorSaida:document.getElementById('l-conts').value,tempoHoras:+document.getElementById('l-tempo').value||0,status:document.getElementById('l-status').value,problemas:document.getElementById('l-prob').value,procedimento:document.getElementById('l-proc').value,obs:document.getElementById('l-obs').value,pecasRetiradas:document.getElementById('l-pecas-ret').value,obsRetiradas:document.getElementById('l-obs-ret').value,gPecas:+document.getElementById('l-gpec').value||0,gSupr:+document.getElementById('l-gsup').value||0,gOutros:+document.getElementById('l-gout').value||0,checklist:getChkd(),statusFinal:document.getElementById('l-status-final').value};
   try{
     if(eid) await api('PUT',`/api/laboratorio/${eid}`,body); else await api('POST','/api/laboratorio',body);
     await loadAll(); closeM('m-lab'); renderLab(); loadDash();
@@ -6717,7 +6730,7 @@ function openBaixado(id, prefill) {
     document.getElementById('bx-cont').value=bx.contador_final||''; document.getElementById('bx-motivo').value=bx.motivo||'Sucateamento';
     document.getElementById('bx-destino').value=bx.destino||'Descarte'; document.getElementById('bx-os').value=bx.os_id||'';
     document.getElementById('bx-lab').value=bx.lab_id||''; document.getElementById('bx-pecas').value=bx.pecas_aproveitadas||'';
-    document.getElementById('bx-obs').value=bx.obs||'';
+    document.getElementById('bx-obs').value=bx.obs||''; eqSelInit('bx',bx);
   } else {
     document.getElementById('bx-id').value=''; document.getElementById('bx-data').value=today();
     ['bx-nome','bx-marca','bx-modelo','bx-obs','bx-pecas'].forEach(f=>document.getElementById(f).value='');
@@ -6725,6 +6738,7 @@ function openBaixado(id, prefill) {
     document.getElementById('bx-lab').value=prefill?.labId||''; document.getElementById('bx-os').value=prefill?.osId||'';
     document.getElementById('bx-nome').value=prefill?.nome||''; document.getElementById('bx-modelo').value=prefill?.modelo||'';
     document.getElementById('bx-motivo').value='Sucateamento'; document.getElementById('bx-destino').value='Descarte';
+    eqSelInit('bx',{nserie:prefill?.nserie||''});
   }
   openM('m-baixado');
 }
@@ -6733,7 +6747,7 @@ async function saveBaixado() {
   const data=document.getElementById('bx-data').value,nome=document.getElementById('bx-nome').value.trim();
   if(!data||!nome){alert('Informe data e equipamento.');return;}
   const eid=document.getElementById('bx-id').value;
-  const body={data,nome,marca:document.getElementById('bx-marca').value,modelo:document.getElementById('bx-modelo').value,nserie:document.getElementById('bx-nserie').value,contadorFinal:document.getElementById('bx-cont').value,motivo:document.getElementById('bx-motivo').value,destino:document.getElementById('bx-destino').value,osId:document.getElementById('bx-os').value,labId:document.getElementById('bx-lab').value,pecasAproveitadas:document.getElementById('bx-pecas').value,obs:document.getElementById('bx-obs').value};
+  const body={data,nome,equipamentoId:(document.getElementById('bx-eq')||{}).value||'',marca:document.getElementById('bx-marca').value,modelo:document.getElementById('bx-modelo').value,nserie:document.getElementById('bx-nserie').value,contadorFinal:document.getElementById('bx-cont').value,motivo:document.getElementById('bx-motivo').value,destino:document.getElementById('bx-destino').value,osId:document.getElementById('bx-os').value,labId:document.getElementById('bx-lab').value,pecasAproveitadas:document.getElementById('bx-pecas').value,obs:document.getElementById('bx-obs').value};
   try{
     if(eid) await api('PUT',`/api/eq-baixados/${eid}`,body); else await api('POST','/api/eq-baixados',body);
     await loadAll(); closeM('m-baixado'); renderBaixados(); renderLab();
@@ -14130,5 +14144,92 @@ window.openM = function(id) {
 <script defer src="/js/orion-ui.js?v=34"></script>
 <link rel="stylesheet" href="/css/orion-pro.css?v=35">
 <script defer src="/js/orion-pro.js?v=35"></script>
+<script>
+/* ═════ Dados vivos do monitor no cadastro, conciliação e escolha do equipamento nos formulários ═════ */
+let _conc=null;
+function _h(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function _ns(s){return String(s||'').toUpperCase().replace(/[\s\-_.]/g,'')}
+function _qd(iso){return iso?new Date(iso).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'—'}
+function eqMonCell(e){
+  const m=e.monitor;
+  if(!m) return '<span style="color:var(--tx3);font-size:11px" title="Sem monitor ligado a este equipamento">—</span>';
+  const cor=m.online?'#16a34a':'#dc2626', cont=m.contador!=null?Number(m.contador).toLocaleString('pt-BR')+' pág. · ':'';
+  return `<div style="font-size:11px;font-weight:700;color:${cor}"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${cor};margin-right:6px"></span>${m.online?'Online':'Offline'}</div><div style="font-size:10px;color:var(--tx3)" title="Leitura automática do monitor">${cont}lido em ${_qd(m.ultimo_contato)}</div>`;
+}
+function eqLive(id){
+  const el=document.getElementById('eq-live'); if(!el) return;
+  const e=id&&G.equipamentos.find(x=>x.id===id);
+  if(!e){el.innerHTML='';return;}
+  const m=e.monitor;
+  if(!m){el.innerHTML='<div style="font-size:11px;color:var(--tx3);border:1px dashed var(--bd2);border-radius:8px;padding:9px 12px;margin-bottom:12px">Sem monitor ligado a este equipamento. Use <b>Conciliar com monitor</b> na lista de equipamentos.</div>';return;}
+  const t=m.toner||{}, tn=['preto','ciano','magenta','amarelo'].filter(k=>t[k]!=null).map(k=>k[0].toUpperCase()+' '+t[k]+'%').join(' · ');
+  el.innerHTML=`<div style="border:1px solid var(--bd);border-left:3px solid ${m.online?'#16a34a':'#dc2626'};border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12px;line-height:1.6">
+    <div style="font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--tx3);margin-bottom:4px">Lido do monitor (automático, não editável)</div>
+    <div><b>${m.online?'Online':'Offline'}</b> · último contato ${_qd(m.ultimo_contato)} · IP ${_h(m.ip||'—')}</div>
+    <div>Contador: ${m.contador!=null?Number(m.contador).toLocaleString('pt-BR'):'—'} páginas${m.contador_pb!=null&&m.contador_cor!=null?` (P&B ${Number(m.contador_pb).toLocaleString('pt-BR')} · cor ${Number(m.contador_cor).toLocaleString('pt-BR')})`:''}</div>
+    ${tn?`<div>Toner: ${tn}</div>`:''}<div style="color:var(--tx3);font-size:10px">Ligação por ${m.via==='manual'?'vínculo manual':'número de série'}</div></div>`;
+}
+['openEquip','openEquipPage'].forEach(n=>{const o=window[n]; if(typeof o!=='function')return; window[n]=function(id){const r=o.apply(this,arguments); try{eqLive(id)}catch(e){} return r;};});
+/* Conciliação */
+async function openConc(){ openM('m-conc'); document.getElementById('conc-body').innerHTML='<div style="padding:20px;color:var(--tx3)">Carregando…</div>'; await concLoad(); }
+async function concLoad(){ try{ _conc=await api('GET','/api/monitor/conciliacao'); concRender(); concBadge(_conc); }catch(e){ document.getElementById('conc-body').innerHTML='<div style="padding:20px;color:var(--rd)">'+_h(e.message)+'</div>'; } }
+function concBadge(c){ const n=(c.monitor_sem_cadastro||[]).length+(c.conflitos||[]).length+(c.ligados||[]).filter(x=>x.divergencias.length).length; const el=document.getElementById('conc-badge'); if(el) el.textContent=n?' ('+n+')':''; }
+async function concAcao(url,body){ try{ await api('POST',url,body); await loadAll(); await concLoad(); if(typeof renderEquipamentos==='function') renderEquipamentos(); }catch(e){ alert(e.message); } }
+function concLigarImp(impId,selId){ const v=document.getElementById(selId).value; if(!v){alert('Escolha o equipamento do cadastro.');return;} concAcao('/api/monitor/vincular',{imp_id:impId,equipamento_id:v,preencher_serie:true}); }
+function concLigarEq(eqId,selId){ const v=document.getElementById(selId).value; if(!v){alert('Escolha a impressora do monitor.');return;} concAcao('/api/monitor/vincular',{imp_id:v,equipamento_id:eqId,preencher_serie:true}); }
+function concCadastrar(impId){ if(confirm('Criar um equipamento novo no cadastro com os dados desta impressora do monitor?')) concAcao('/api/monitor/cadastrar',{imp_id:impId}); }
+function concRender(){
+  const c=_conc; if(!c) return; const R=c.resumo||{};
+  const chip=(t,n,cor)=>`<div style="flex:1;min-width:130px;border:1px solid var(--bd);border-left:3px solid ${cor};border-radius:10px;padding:10px 12px"><div style="font-size:20px;font-weight:800">${n}</div><div style="font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--tx3);font-weight:600">${t}</div></div>`;
+  const sec=(t,n,html,vazio)=>`<div style="margin-top:18px"><div style="font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--tx2);margin-bottom:8px">${t} <span style="color:var(--tx3)">(${n})</span></div>${n?html:`<div style="font-size:12px;color:var(--tx3);padding:4px 0">${vazio}</div>`}</div>`;
+  const row=(a,b,acao)=>`<div style="display:grid;grid-template-columns:1.5fr 1fr auto;gap:12px;align-items:center;padding:9px 12px;border:1px solid var(--bd);border-radius:8px;margin-bottom:6px"><div style="font-size:12px">${a}</div><div style="font-size:11px;color:var(--tx3)">${b}</div><div style="display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap">${acao||''}</div></div>`;
+  const impTxt=i=>`<b>${_h(i.modelo||i.ip)}</b><div style="font-size:10px;color:var(--tx3)">IP ${_h(i.ip||'—')} · série ${_h(i.serial||'sem série')}</div>`;
+  const eqTxt=e=>`<b>${_h(e.nome||e.modelo||'—')}</b><div style="font-size:10px;color:var(--tx3)">${_h([e.marca,e.modelo].filter(Boolean).join(' '))} · série ${_h(e.nserie||'sem série')}</div>`;
+  const opt=(arr,f)=>'<option value="">Escolher…</option>'+arr.map(x=>`<option value="${x.id}">${_h(f(x))}</option>`).join('');
+  const selSt='style="font-size:11px;max-width:230px"';
+  let h=`<div style="display:flex;gap:10px;flex-wrap:wrap">${chip('Ligados',R.ligados||0,'#16a34a')}${chip('Monitor sem cadastro',R.monitor_sem_cadastro||0,'#f59e0b')}${chip('Cadastro sem monitor',R.cadastro_sem_monitor||0,'#3b82f6')}${chip('Conflitos',R.conflitos||0,'#ef4444')}${chip('Alertas de contrato',R.contrato||0,'#8b5cf6')}</div>`;
+  h+=sec('Impressoras no monitor sem cadastro',c.monitor_sem_cadastro.length,c.monitor_sem_cadastro.map((x,i)=>row(impTxt(x.imp),_h(x.cliente_name||x.cliente_nome),
+    (x.sugestoes.length?`<select id="cs-${i}" ${selSt}>${opt(x.sugestoes,e=>(e.nome||e.modelo)+' · '+(e.nserie||'sem série'))}</select><button class="btn btn-ghost btn-xs" onclick="concLigarImp('${x.imp.id}','cs-${i}')">Ligar</button>`:'')+`<button class="btn btn-primary btn-xs" onclick="concCadastrar('${x.imp.id}')">Cadastrar novo</button>`)).join(''),'Todas as impressoras do monitor estão ligadas a um equipamento do cadastro.');
+  h+=sec('Equipamentos no cliente sem monitor',c.cadastro_sem_monitor.length,c.cadastro_sem_monitor.map((x,i)=>row(eqTxt(x.eq),_h(x.cliente_nome),
+    x.candidatos.length?`<select id="ce-${i}" ${selSt}>${opt(x.candidatos,m=>(m.modelo||m.ip)+' · '+(m.serial||m.ip))}</select><button class="btn btn-ghost btn-xs" onclick="concLigarEq('${x.eq.id}','ce-${i}')">Ligar</button>`:'<span style="font-size:11px;color:var(--tx3)">Sem impressora livre no monitor deste cliente</span>')).join(''),'Todo equipamento instalado no cliente tem monitor ligado.');
+  h+=sec('Conflitos',c.conflitos.length,c.conflitos.map(x=>row(impTxt(x.imp),_h(x.cliente_nome),`<span style="font-size:11px;color:var(--rd)">${_h(x.motivo)}</span>`)).join(''),'Nenhum conflito de série entre clientes.');
+  const dv=c.ligados.filter(l=>l.divergencias.length);
+  h+=sec('Divergências entre cadastro e monitor',dv.length,dv.map(l=>row(eqTxt(l.eq),_h(l.cliente_nome),`<span style="font-size:11px;color:#b45309">${l.divergencias.map(_h).join('<br>')}</span>`)).join(''),'Cadastro e monitor concordam nos equipamentos ligados.');
+  const NOME={sem_cadastro:'Fora do cadastro',situacao:'Situação diferente',sem_monitor:'Sem monitor',offline:'Sem contato',fora_contrato:'Fora do contrato'};
+  h+=sec('Contrato × monitor',c.contrato.length,c.contrato.map(x=>row('<b>'+_h(x.item)+'</b>',_h(x.cliente_nome),`<span style="font-size:11px"><b>${NOME[x.tipo]||''}:</b> ${_h(x.texto)}</span>`)).join(''),'Sem alertas: contratos ativos e monitor estão de acordo.');
+  h+=sec('Ligados',c.ligados.length,c.ligados.slice(0,60).map(l=>row(eqTxt(l.eq),_h(l.cliente_nome),`<span style="font-size:11px;color:${l.imp.online?'#16a34a':'#dc2626'}">${l.imp.online?'Online':'Offline'}</span><span style="font-size:10px;color:var(--tx3)">por ${l.via==='manual'?'vínculo manual':'série'}</span>`)).join(''),'Nenhum equipamento ligado ainda.');
+  document.getElementById('conc-body').innerHTML=h;
+}
+/* Escolher o equipamento do cadastro em laboratório, baixa e lançamento */
+function eqSelFill(selId){
+  const s=document.getElementById(selId); if(!s) return; const atual=s.value;
+  const vis=G.equipamentos.filter(e=>(e.localizacao_status||e.status||'No cliente')!=='Baixado');
+  s.innerHTML='<option value="">— Digitar manualmente (fora do cadastro) —</option>'+vis.map(e=>{const c=G.clientes.find(x=>x.id===e.cliente_id);return `<option value="${e.id}">${_h([e.nome||e.modelo,e.nserie||'sem série',c?c.nome:'sem cliente'].join(' · '))}</option>`}).join('');
+  s.value=atual;
+}
+function eqLock(pfx,on){ ['nome','marca','modelo','nserie'].forEach(k=>{const el=document.getElementById(pfx+'-'+k); if(el){el.readOnly=on; el.style.background=on?'var(--sf2)':'';}}); }
+function eqSelInit(pfx,rec){
+  const sel=document.getElementById(pfx+'-eq'); if(!sel) return;
+  eqSelFill(pfx+'-eq'); sel.value='';
+  let id=(rec&&rec.equipamento_id)||'';
+  if(!id&&rec&&rec.nserie){ const n=_ns(rec.nserie), m=G.equipamentos.filter(e=>_ns(e.nserie)===n); if(m.length===1) id=m[0].id; }
+  if(id&&!G.equipamentos.some(e=>e.id===id)) id='';
+  sel.value=id; eqLock(pfx,!!id);
+}
+function eqSelPick(pfx){
+  const sel=document.getElementById(pfx+'-eq'), e=G.equipamentos.find(x=>x.id===sel.value);
+  if(!e){eqLock(pfx,false);return;}
+  const set=(k,v)=>{const el=document.getElementById(pfx+'-'+k); if(el) el.value=v;};
+  set('nome',e.nome||e.modelo||''); set('marca',e.marca||''); set('modelo',e.modelo||''); set('nserie',e.nserie||'');
+  set('cont',(e.monitor&&e.monitor.contador!=null)?e.monitor.contador:(e.contador||''));
+  eqLock(pfx,true);
+}
+function fillLancEq(){
+  const e=G.equipamentos.find(x=>x.id===document.getElementById('lanc-eq').value); if(!e) return;
+  document.getElementById('lanc-equip').value=[e.marca,e.modelo||e.nome].filter(Boolean).join(' ');
+  document.getElementById('lanc-ns').value=e.nserie||'';
+  const cli=document.getElementById('lanc-cli'); if(cli&&!cli.value&&e.cliente_id) cli.value=e.cliente_id;
+}
+</script>
 </body>
 </html>

@@ -342,7 +342,7 @@ app.post('/api/admin/migrar-os-num', requireAuth, requireAdmin, async (req,res) 
   } catch(e) { res.status(500).json({error:e.message}); }
 });
 
-app.get('/api/equipamentos', requireAuth, async (req,res) => { const d=await tenantCol('equipamentos', req).find().toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
+app.get('/api/equipamentos', requireAuth, async (req,res) => { const d=await tenantCol('equipamentos', req).find().toArray(); const _mm=await eqMonitorMap(d); res.json(d.map(x=>({...x,id:x._id.toString(),monitor:_mm(x)}))); });
 app.get('/api/equipamentos/cliente/:cid', requireAuth, async (req,res) => { const d=await tenantCol('equipamentos', req).find({cliente_id:req.params.cid}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
 // ─── SITUAÇÃO DO EQUIPAMENTO: fluxo de movimentação e histórico ────────────────────
 // No cliente → (baixa) → Disponível → (revisão) → Em estoque → (instalação) → No cliente
@@ -508,14 +508,14 @@ app.get('/api/laboratorio', requireAuth, async (req,res) => { const d=await col(
 app.post('/api/laboratorio', requireAuth, async (req,res) => {
   try {
     const b=req.body; const total=(b.gPecas||0)+(b.gSupr||0)+(b.gOutros||0);
-    const r=await col('laboratorio').insertOne({data_entrada:b.dataEntrada,data_saida:b.dataSaida||'',tecnico_id:b.tecnicoId||'',os_id:b.osId||'',origem:b.origem||'campo',nome:b.nome,marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_entrada:b.contadorEntrada||'',contador_saida:b.contadorSaida||'',tipo_manutencao:b.tipoManutencao||'Corretiva',tempo_horas:b.tempoHoras||0,problemas:b.problemas||'',procedimento:b.procedimento||'',pecas_retiradas:b.pecasRetiradas||'',obs_retiradas:b.obsRetiradas||'',escopo:b.escopo||[],g_pecas:b.gPecas||0,g_supr:b.gSupr||0,g_outros:b.gOutros||0,total,checklist:b.checklist||[],status:b.status||'Em análise',status_final:b.statusFinal||'',obs:b.obs||'',created_at:now()});
+    const r=await col('laboratorio').insertOne({data_entrada:b.dataEntrada,data_saida:b.dataSaida||'',tecnico_id:b.tecnicoId||'',os_id:b.osId||'',origem:b.origem||'campo',nome:b.nome,equipamento_id:b.equipamentoId||'',marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_entrada:b.contadorEntrada||'',contador_saida:b.contadorSaida||'',tipo_manutencao:b.tipoManutencao||'Corretiva',tempo_horas:b.tempoHoras||0,problemas:b.problemas||'',procedimento:b.procedimento||'',pecas_retiradas:b.pecasRetiradas||'',obs_retiradas:b.obsRetiradas||'',escopo:b.escopo||[],g_pecas:b.gPecas||0,g_supr:b.gSupr||0,g_outros:b.gOutros||0,total,checklist:b.checklist||[],status:b.status||'Em análise',status_final:b.statusFinal||'',obs:b.obs||'',created_at:now()});
     res.json({ok:true,id:r.insertedId.toString()});
   }catch(e){res.status(500).json({error:e.message});}
 });
 app.put('/api/laboratorio/:id', requireAuth, async (req,res) => {
   try {
     const b=req.body; const total=(b.gPecas||0)+(b.gSupr||0)+(b.gOutros||0);
-    await col('laboratorio').updateOne({_id:new ObjectId(req.params.id)},{$set:{data_entrada:b.dataEntrada,data_saida:b.dataSaida||'',tecnico_id:b.tecnicoId||'',os_id:b.osId||'',origem:b.origem||'campo',nome:b.nome,marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_entrada:b.contadorEntrada||'',contador_saida:b.contadorSaida||'',tipo_manutencao:b.tipoManutencao||'Corretiva',tempo_horas:b.tempoHoras||0,problemas:b.problemas||'',procedimento:b.procedimento||'',pecas_retiradas:b.pecasRetiradas||'',obs_retiradas:b.obsRetiradas||'',escopo:b.escopo||[],g_pecas:b.gPecas||0,g_supr:b.gSupr||0,g_outros:b.gOutros||0,total,checklist:b.checklist||[],status:b.status||'Em análise',status_final:b.statusFinal||'',obs:b.obs||''}});
+    await col('laboratorio').updateOne({_id:new ObjectId(req.params.id)},{$set:{data_entrada:b.dataEntrada,data_saida:b.dataSaida||'',tecnico_id:b.tecnicoId||'',os_id:b.osId||'',origem:b.origem||'campo',nome:b.nome,equipamento_id:b.equipamentoId||'',marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_entrada:b.contadorEntrada||'',contador_saida:b.contadorSaida||'',tipo_manutencao:b.tipoManutencao||'Corretiva',tempo_horas:b.tempoHoras||0,problemas:b.problemas||'',procedimento:b.procedimento||'',pecas_retiradas:b.pecasRetiradas||'',obs_retiradas:b.obsRetiradas||'',escopo:b.escopo||[],g_pecas:b.gPecas||0,g_supr:b.gSupr||0,g_outros:b.gOutros||0,total,checklist:b.checklist||[],status:b.status||'Em análise',status_final:b.statusFinal||'',obs:b.obs||''}});
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message});}
 });
@@ -553,14 +553,14 @@ app.get('/api/eq-baixados', requireAuth, async (req,res) => { const d=await col(
 app.post('/api/eq-baixados', requireAuth, async (req,res) => {
   try {
     const b=req.body;
-    const r=await col('eq_baixados').insertOne({data:b.data||'',nome:b.nome||'',marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_final:b.contadorFinal||'',motivo:b.motivo||'',destino:b.destino||'Descarte',os_id:b.osId||'',lab_id:b.labId||'',pecas_aproveitadas:b.pecasAproveitadas||'',obs:b.obs||'',created_at:now()});
+    const r=await col('eq_baixados').insertOne({data:b.data||'',nome:b.nome||'',equipamento_id:b.equipamentoId||'',marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_final:b.contadorFinal||'',motivo:b.motivo||'',destino:b.destino||'Descarte',os_id:b.osId||'',lab_id:b.labId||'',pecas_aproveitadas:b.pecasAproveitadas||'',obs:b.obs||'',created_at:now()});
     res.json({ok:true,id:r.insertedId.toString()});
   }catch(e){res.status(500).json({error:e.message});}
 });
 app.put('/api/eq-baixados/:id', requireAuth, async (req,res) => {
   try {
     const b=req.body;
-    await col('eq_baixados').updateOne({_id:new ObjectId(req.params.id)},{$set:{data:b.data||'',nome:b.nome||'',marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_final:b.contadorFinal||'',motivo:b.motivo||'',destino:b.destino||'Descarte',os_id:b.osId||'',lab_id:b.labId||'',pecas_aproveitadas:b.pecasAproveitadas||'',obs:b.obs||''}});
+    await col('eq_baixados').updateOne({_id:new ObjectId(req.params.id)},{$set:{data:b.data||'',nome:b.nome||'',equipamento_id:b.equipamentoId||'',marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_final:b.contadorFinal||'',motivo:b.motivo||'',destino:b.destino||'Descarte',os_id:b.osId||'',lab_id:b.labId||'',pecas_aproveitadas:b.pecasAproveitadas||'',obs:b.obs||''}});
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message});}
 });
@@ -2474,6 +2474,14 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
         );
       }
 
+      // Equipamento ligado manualmente (série ausente ou diferente): também recebe o contador
+      if (imp.paginas_total) {
+        try {
+          const regLig = await col('monitor_impressoras').findOne(imp.serial ? { cliente_id:cid, serial:imp.serial } : { cliente_id:cid, ip:imp.ip });
+          if (regLig?.equipamento_id) await col('equipamentos').updateOne({ _id:new ObjectId(regLig.equipamento_id), cliente_id:cid }, { $set:{ contador:imp.paginas_total, ultimo_contador_em:now() } });
+        } catch (e) {}
+      }
+
       // Notificação interna
       if (imp.toner?.preto !== null && imp.toner?.preto < 10) {
         await col('notificacoes').insertOne({ tipo:'critico', modulo:'monitor', titulo:`Toner crítico — ${cliente.nome}`, msg:`Impressora ${imp.ip||imp.nome} com toner preto em ${imp.toner.preto}%`, cliente_id:cid, lida:false, created_at:now() });
@@ -2543,6 +2551,140 @@ async function enrichImps(imps) {
   });
 }
 // ─────────────────────────────────────────────────────────────────────────────
+
+// ═════════ CONCILIAÇÃO: monitor × cadastro de equipamentos × contratos ═════════
+const _nSerie = s => String(s||'').toUpperCase().replace(/[\s\-_.]/g,'');
+const _nTxt = s => String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const _modeloMon = i => String(i.descricao||i.nome||'').split(';')[0].trim();
+function _impResumo(i){
+  return { id:String(i._id), cliente_id:i.cliente_id||'', ip:i.ip||'', serial:i.serial||'', modelo:_modeloMon(i), fabricante:i.fabricante||'',
+    online:monOnline(i), ultimo_contato:i.ultimo_contato||null, contador:i.paginas_total??null, contador_pb:i.paginas_pb??null, contador_cor:i.paginas_color??null,
+    toner:i.toner||null, erros:i.erros||[] };
+}
+function _eqResumo(e,nomes){
+  return { id:String(e._id), nome:e.nome||'', marca:e.marca||'', modelo:e.modelo||'', nserie:e.nserie||'', cliente_id:e.cliente_id||'',
+    cliente_nome:(nomes&&nomes[e.cliente_id])||'', status:e.localizacao_status||e.status||'No cliente' };
+}
+// Liga cada impressora do monitor a um equipamento do cadastro: 1º vínculo manual (equipamento_id), 2º mesmo cliente + mesma série.
+function concLigar(eqs, imps){
+  const porId = new Map(eqs.map(e=>[String(e._id),e]));
+  const porSerie = new Map();
+  eqs.forEach(e=>{ const s=_nSerie(e.nserie); if(s && e.cliente_id) porSerie.set(e.cliente_id+'|'+s, e); });
+  const usados = new Set(), pares = [], semPar = [];
+  imps.forEach(i=>{
+    let e=null, via='';
+    if(i.equipamento_id && porId.has(String(i.equipamento_id))){ e=porId.get(String(i.equipamento_id)); via='manual'; }
+    else { const s=_nSerie(i.serial); if(s){ e=porSerie.get(i.cliente_id+'|'+s)||null; if(e) via='serie'; } }
+    if(e && !usados.has(String(e._id))){ usados.add(String(e._id)); pares.push({imp:i,eq:e,via}); } else semPar.push(i);
+  });
+  return { pares, semPar, usados };
+}
+function concCalcular({eqs, imps, clientes, contratos}){
+  const nomes = {}; clientes.forEach(c=>{ nomes[String(c._id)] = c.nome||''; });
+  const st = e => e.localizacao_status||e.status||'No cliente';
+  const { pares, semPar, usados } = concLigar(eqs, imps);
+  const out = { ligados:[], monitor_sem_cadastro:[], cadastro_sem_monitor:[], conflitos:[], contrato:[] };
+  const eqPorSerie = new Map(); eqs.forEach(e=>{ const s=_nSerie(e.nserie); if(s) eqPorSerie.set(s,e); });
+  const parecidos = (a,b)=>{ const x=_nTxt(a), y=_nTxt(b); return !!x && !!y && (x.includes(y)||y.includes(x)); };
+  pares.forEach(({imp,eq,via})=>{
+    const dv=[]; const mm=_modeloMon(imp);
+    if(mm && (eq.modelo||eq.nome) && !parecidos(mm, eq.modelo||eq.nome)) dv.push('Modelo diferente: cadastro "'+(eq.modelo||eq.nome)+'" × monitor "'+mm+'"');
+    if(String(eq.cliente_id||'')!==String(imp.cliente_id||'')) dv.push('Cliente diferente entre o cadastro e o monitor');
+    if(st(eq)!=='No cliente') dv.push('Cadastrado como "'+st(eq)+'", mas está respondendo no monitor do cliente');
+    if(!_nSerie(eq.nserie) && imp.serial) dv.push('Cadastro sem nº de série (o monitor informa '+imp.serial+')');
+    out.ligados.push({ imp:_impResumo(imp), eq:_eqResumo(eq,nomes), via, divergencias:dv, cliente_nome:nomes[imp.cliente_id]||'' });
+  });
+  semPar.forEach(i=>{
+    const s=_nSerie(i.serial); const outro = s ? eqPorSerie.get(s) : null;
+    if(outro && !usados.has(String(outro._id)) && String(outro.cliente_id)!==String(i.cliente_id)){
+      out.conflitos.push({ imp:_impResumo(i), eq:_eqResumo(outro,nomes), cliente_nome:nomes[i.cliente_id]||'', motivo:'Série cadastrada em outro cliente ('+(nomes[outro.cliente_id]||'sem cliente')+')' });
+      return;
+    }
+    const mm=_modeloMon(i);
+    const cands = eqs.filter(e=>String(e.cliente_id)===String(i.cliente_id) && !usados.has(String(e._id)) && st(e)!=='Baixado')
+      .sort((a,b)=>(parecidos(mm,a.modelo||a.nome)?0:1)-(parecidos(mm,b.modelo||b.nome)?0:1));
+    out.monitor_sem_cadastro.push({ imp:_impResumo(i), cliente_nome:nomes[i.cliente_id]||'', sugestoes:cands.slice(0,8).map(e=>_eqResumo(e,nomes)) });
+  });
+  eqs.filter(e=>e.cliente_id && st(e)==='No cliente' && !usados.has(String(e._id)) && nomes[e.cliente_id]!==undefined).forEach(e=>{
+    out.cadastro_sem_monitor.push({ eq:_eqResumo(e,nomes), cliente_nome:nomes[e.cliente_id]||'',
+      candidatos: semPar.filter(i=>String(i.cliente_id)===String(e.cliente_id)).map(_impResumo) });
+  });
+  // contratos ativos × cadastro × monitor
+  const porId = new Map(eqs.map(e=>[String(e._id),e]));
+  const parPorEq = new Map(pares.map(p=>[String(p.eq._id),p]));
+  const ativos = contratos.filter(c=>nomes[c.cliente_id]!==undefined && ['Ativo','Suspenso'].includes(c.status));
+  const noContrato = new Set();
+  ativos.forEach(c=>{
+    (Array.isArray(c.itens)?c.itens:[]).forEach(it=>{
+      let e = it.equipamento_id ? porId.get(String(it.equipamento_id)) : null;
+      if(!e && it.serie){ const s=_nSerie(it.serie); e = eqs.find(x=>String(x.cliente_id)===String(c.cliente_id) && _nSerie(x.nserie)===s) || null; }
+      const base = { contrato_id:String(c._id), cliente_nome:nomes[c.cliente_id]||'', item:[it.marca,it.modelo,it.serie].filter(Boolean).join(' · ')||'item sem descrição' };
+      if(!e){ out.contrato.push({...base, tipo:'sem_cadastro', texto:'Item do contrato não encontrado no cadastro de equipamentos'}); return; }
+      noContrato.add(String(e._id));
+      if(st(e)!=='No cliente') out.contrato.push({...base, tipo:'situacao', texto:'O contrato ativo prevê o equipamento no cliente, mas o cadastro mostra "'+st(e)+'"'});
+      const p = parPorEq.get(String(e._id));
+      if(!p) out.contrato.push({...base, tipo:'sem_monitor', texto:'Equipamento do contrato sem monitor ligado'});
+      else if(!monOnline(p.imp)) out.contrato.push({...base, tipo:'offline', texto:'Equipamento do contrato sem contato com o monitor'});
+    });
+  });
+  pares.forEach(p=>{
+    if(noContrato.has(String(p.eq._id))) return;
+    if(!ativos.some(c=>String(c.cliente_id)===String(p.imp.cliente_id))) return;
+    out.contrato.push({ contrato_id:'', cliente_nome:nomes[p.imp.cliente_id]||'', item:[p.eq.marca,p.eq.modelo,p.eq.nserie].filter(Boolean).join(' · '), tipo:'fora_contrato', texto:'Monitorado e ligado ao cliente, mas fora dos contratos ativos' });
+  });
+  out.resumo = { ligados:out.ligados.length, divergencias:out.ligados.filter(l=>l.divergencias.length).length, monitor_sem_cadastro:out.monitor_sem_cadastro.length,
+                 cadastro_sem_monitor:out.cadastro_sem_monitor.length, conflitos:out.conflitos.length, contrato:out.contrato.length };
+  return out;
+}
+// Dados vivos do monitor para cada equipamento do cadastro (ligação por vínculo manual ou por série)
+async function eqMonitorMap(eqs){
+  try{
+    const cids=[...new Set(eqs.map(e=>e.cliente_id).filter(Boolean))];
+    if(!cids.length) return ()=>null;
+    const imps=await col('monitor_impressoras').find({cliente_id:{$in:cids},_sim:{$ne:true},oculta:{$ne:true}}).toArray();
+    const { pares } = concLigar(eqs, imps);
+    const mapa=new Map(pares.map(p=>[String(p.eq._id),p]));
+    return e=>{ const p=mapa.get(String(e._id)); if(!p) return null; const r=_impResumo(p.imp); r.via=p.via; return r; };
+  }catch(err){ return ()=>null; }
+}
+app.get('/api/monitor/conciliacao', requireAuth, async (req,res) => {
+  try{
+    const clientes=await tenantCol('clientes',req).find().toArray();
+    const cids=clientes.map(c=>String(c._id));
+    const eqs=await tenantCol('equipamentos',req).find().toArray();
+    const imps=cids.length?await col('monitor_impressoras').find({cliente_id:{$in:cids},_sim:{$ne:true},oculta:{$ne:true}}).toArray():[];
+    const contratos=cids.length?await col('contratos').find({cliente_id:{$in:cids}}).toArray():[];
+    res.json(concCalcular({eqs,imps,clientes,contratos}));
+  }catch(e){ res.status(500).json({error:e.message}); }
+});
+app.post('/api/monitor/vincular', requireAuth, async (req,res) => {
+  try{
+    const { imp_id, equipamento_id, preencher_serie } = req.body||{};
+    const imp=await col('monitor_impressoras').findOne({_id:new ObjectId(imp_id)});
+    const eq=await tenantCol('equipamentos',req).findOne({_id:new ObjectId(equipamento_id)});
+    if(!imp||!eq) return res.status(404).json({error:'Impressora ou equipamento não encontrado.'});
+    const cli=await tenantCol('clientes',req).findOne({_id:new ObjectId(imp.cliente_id)});
+    if(!cli) return res.status(403).json({error:'O cliente desta impressora não pertence a esta empresa.'});
+    if(String(eq.cliente_id)!==String(imp.cliente_id)) return res.status(400).json({error:'O equipamento pertence a outro cliente. Ajuste o cliente no cadastro antes de ligar.'});
+    await col('monitor_impressoras').updateMany({equipamento_id:String(eq._id),_id:{$ne:imp._id}},{$unset:{equipamento_id:''}});
+    await col('monitor_impressoras').updateOne({_id:imp._id},{$set:{equipamento_id:String(eq._id)}});
+    if(preencher_serie && !_nSerie(eq.nserie) && imp.serial) await tenantCol('equipamentos',req).updateOne({_id:eq._id},{$set:{nserie:String(imp.serial)}});
+    if(imp.paginas_total) await tenantCol('equipamentos',req).updateOne({_id:eq._id},{$set:{contador:imp.paginas_total,ultimo_contador_em:now()}});
+    res.json({ok:true});
+  }catch(e){ res.status(500).json({error:e.message}); }
+});
+app.post('/api/monitor/cadastrar', requireAuth, async (req,res) => {
+  try{
+    const imp=await col('monitor_impressoras').findOne({_id:new ObjectId((req.body||{}).imp_id)});
+    if(!imp) return res.status(404).json({error:'Impressora não encontrada.'});
+    const cli=await tenantCol('clientes',req).findOne({_id:new ObjectId(imp.cliente_id)});
+    if(!cli) return res.status(403).json({error:'O cliente desta impressora não pertence a esta empresa.'});
+    const modelo=_modeloMon(imp)||imp.ip||'Impressora';
+    const r=await tenantCol('equipamentos',req).insertOne({cliente_id:imp.cliente_id,nome:modelo,marca:imp.fabricante||'',modelo,nserie:imp.serial||'',contador:imp.paginas_total||0,data_inst:'',contrato_ate:'',localizacao:'',localizacao_status:'No cliente',status:'No cliente',obs:'Cadastrado a partir do monitor',created_at:now()});
+    await col('monitor_impressoras').updateOne({_id:imp._id},{$set:{equipamento_id:r.insertedId.toString()}});
+    res.json({ok:true,id:r.insertedId.toString()});
+  }catch(e){ res.status(500).json({error:e.message}); }
+});
 
 app.get('/api/monitor/impressoras', requireAuth, async (req,res) => {
   try {
