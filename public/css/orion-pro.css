@@ -6,7 +6,6 @@
 
 /* ── Sem ícones decorativos (padrão único: só texto) ─────────────── */
 .pro-empty,.empty-ico{display:none!important}
-#page-dashboard .dkpi-icon,#page-dashboard .dkpi-mini-ico{display:none!important}
 
 /* ── PAINEL: acabamento comum aos dois temas ─────────────────────── */
 #page-dashboard .dkpi-card{
@@ -79,6 +78,32 @@
 .tr-det{display:grid;gap:3px;font-size:11.5px;line-height:1.4}
 .tr-det>div{display:grid;grid-template-columns:128px 1fr;gap:8px}
 .tr-det span{color:var(--tx3);font-weight:600}
+
+/* ── Ícones discretos nos cartões de indicador (linha fina, cor do cartão) ── */
+#page-dashboard .dkpi-icon,#page-dashboard .dkpi-mini-ico{display:flex!important;align-items:center;justify-content:center;border-radius:10px!important;background:rgba(var(--k),.12)!important;border:1px solid rgba(var(--k),.26)!important;color:rgb(var(--k))!important;box-shadow:none!important;backdrop-filter:none!important}
+#page-dashboard .dkpi-icon{width:36px!important;height:36px!important}
+#page-dashboard .dkpi-icon svg{width:19px!important;height:19px!important;stroke:currentColor!important;stroke-width:1.7!important}
+#page-dashboard .dkpi-mini-ico{width:30px!important;height:30px!important}
+#page-dashboard .dkpi-mini-ico svg{width:16px!important;height:16px!important;stroke:currentColor!important;stroke-width:1.7!important}
+
+/* ── Barra de filtros do painel ── */
+.dash-fbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px;font-size:12px;color:var(--tx3)}
+.df-lbl{font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--tx3);margin-right:2px}
+.df-chip{font:inherit;font-size:12px;padding:4px 11px;border-radius:8px;border:1px solid var(--bd2);background:transparent;color:var(--tx2);cursor:pointer}
+.df-chip:hover{background:rgba(var(--p1),.1)}
+.df-chip.on{background:rgba(var(--p1),.16);border-color:rgba(var(--p1),.5);color:var(--tx)}
+.df-sep{width:1px;height:18px;background:var(--bd2);margin:0 6px}
+.df-dica{margin-left:8px;font-size:11px;color:var(--tx3)}
+.dkpi-delta{position:relative;z-index:1;margin-top:6px;font-size:11px;max-width:58%;line-height:1.4}
+.dl-g{color:#10b981;font-weight:600}.dl-r{color:#ef4444;font-weight:600}.dl-n{color:var(--tx3)}
+
+/* ── Painel do cliente ── */
+.c360-kr{display:flex;gap:8px;flex-wrap:wrap}
+.c360-k{flex:1;min-width:110px;border:1px solid var(--bd);border-radius:10px;padding:9px 12px;background:var(--sf2)}
+.c360-k b{display:block;font-size:19px;font-weight:700}.c360-k span{font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:var(--tx3);font-weight:600}
+.c360-s{margin-top:16px}.c360-h{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--tx2);margin-bottom:6px}
+.c360-t{width:100%;border-collapse:collapse;font-size:12px}.c360-t th{text-align:left;font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:var(--tx3);padding:5px 8px;border-bottom:1px solid var(--bd)}
+.c360-t td{padding:6px 8px;border-bottom:1px solid var(--bd);vertical-align:top}.c360-v{font-size:12px;color:var(--tx3);padding:4px 0}
 
 /* ── PALETA ÚNICA (Dashboard, Financeiro e portais) ───────────────── */
 :root{--p1:59,130,246;--p2:16,185,129;--p3:139,92,246;--p4:245,158,11;--p5:239,68,68;--p6:6,182,212}

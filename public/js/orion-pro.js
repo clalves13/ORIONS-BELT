@@ -112,6 +112,20 @@
     if (!window.Chart || !Chart.register || window.__orionProCharts) return; window.__orionProCharts = true;
     Chart.register({
       id: 'orionPro',
+      afterInit: function (chart) { // rosquinhas clicáveis: OS abre a lista filtrada; suprimentos filtra o cliente
+        var cv = chart.canvas, id = cv && cv.id;
+        if (id !== 'chart-os-pizza' && id !== 'chart-toner-pizza') return;
+        cv.__proChart = chart;                // o gráfico é recriado a cada atualização: um único ouvinte usa sempre o atual
+        if (cv.__proClick) return;
+        cv.__proClick = true; cv.style.cursor = 'pointer';
+        cv.addEventListener('click', function (ev) {
+          var ch = cv.__proChart; if (!ch || !ch.canvas) return;
+          var els = ch.getElementsAtEventForMode(ev, 'nearest', { intersect: true }, true); if (!els.length) return;
+          var lab = ch.data.labels[els[0].index];
+          if (id === 'chart-os-pizza' && typeof dashGoOS === 'function') dashGoOS(lab);
+          else if (typeof dfClienteNome === 'function') dfClienteNome(lab);
+        });
+      },
       beforeInit: function (chart) {
         var c = chart.canvas, pg = c && c.closest && c.closest('#page-dashboard'); if (!pg) return;
         var cfg = chart.config && chart.config._config; if (!cfg) return;
@@ -175,11 +189,12 @@
     if (typeof G === 'undefined') return;
     var cards = document.querySelectorAll('#page-dashboard .dkpi-card'); if (cards.length < 3) return;
     var sem = semanas(8), ab = sem.map(function () { return 0; }), ok = ab.slice(), gs = ab.slice();
-    (G.ordens || []).forEach(function (o) {
+    var ids = (typeof dfIds === 'function') ? dfIds() : null;
+    (G.ordens || []).filter(function (o) { return !ids || ids.has(o.cliente_id); }).forEach(function (o) {
       var k = idx(o.data_ab, sem); if (k >= 0) { ab[k]++; gs[k] += (+o.viag || 0) + (+o.alim || 0) + (+o.hosp || 0) + (+o.comb || 0) + (+o.ped || 0) + (+o.outros || 0); }
       if (o.status === 'Concluída') { var j = idx(o.data_atend || o.data_ab, sem); if (j >= 0) ok[j]++; }
     });
-    (G.logistica || []).forEach(function (l) { var k = idx(l.data_saida, sem); if (k >= 0) gs[k] += +l.valor_total || 0; });
+    (G.logistica || []).filter(function (l) { return !ids || ids.has(l.cliente_id); }).forEach(function (l) { var k = idx(l.data_saida, sem); if (k >= 0) gs[k] += +l.valor_total || 0; });
     spark(cards[0], ab, 'OS registradas por semana (últimas 8 semanas)');
     spark(cards[1], ok, 'OS concluídas por semana (últimas 8 semanas)');
     spark(cards[2], gs, 'Gasto por semana: OS + rotas (últimas 8 semanas)');

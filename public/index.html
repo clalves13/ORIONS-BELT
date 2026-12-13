@@ -1477,6 +1477,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
     </div>
   </div>
   <div class="content"><div id="dash-inner" style="max-width:1400px;margin:0 auto">
+    <div id="dash-fbar" class="dash-fbar"></div>
 
     <!-- ══ KPIs PRINCIPAIS — 4 cards gradiente ══ -->
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;min-width:0;overflow:hidden">
@@ -4276,6 +4277,11 @@ Outros</textarea>
 </div></div>
 
 <!-- Equipamento -->
+<div class="mov" id="m-cli360"><div class="modal" style="max-width:940px">
+  <div class="mhd"><div><div class="mhd-title" id="c360-t">Cliente</div><div style="font-size:10px;color:var(--tx3);margin-top:2px" id="c360-s"></div></div><button class="btnx" onclick="closeM('m-cli360')">×</button></div>
+  <div class="mbody" id="c360-b"></div>
+  <div class="mfoot"><button class="btn btn-ghost" id="c360-ed">Editar cadastro</button><button class="btn btn-primary" onclick="closeM('m-cli360')">Fechar</button></div>
+</div></div>
 <div class="mov" id="m-conc"><div class="modal" style="max-width:1040px">
   <div class="mhd"><div><div class="mhd-title">Conciliação: monitor × cadastro × contrato</div><div style="font-size:10px;color:var(--tx3);margin-top:2px">O monitor mostra o que está instalado de verdade; o cadastro liga o monitor aos contratos.</div></div><button class="btnx" onclick="closeM('m-conc')">×</button></div>
   <div class="mbody" id="conc-body"></div>
@@ -10053,7 +10059,9 @@ function atualizarTimerDash() {
 async function loadDash(){
   try {
     if (!G_financeiro || !G_financeiro.length) { try { G_financeiro = await api('GET','/api/financeiro'); } catch(e){} }
-    const d = await api('GET','/api/dashboard');
+    let d = await api('GET','/api/dashboard');
+    const _ids = dfIds();
+    if (_ids) { const _nomes = new Set(G.clientes.filter(c=>_ids.has(c.id)).map(c=>c.nome)); d = {...d, retrabalho:(d.retrabalho||[]).filter(r=>_ids.has(r.cliente_id)), consumo_toner:(d.consumo_toner||[]).filter(c=>_nomes.has(c.cliente))}; }
     const now = new Date();
     document.getElementById('d-lastupdate').textContent = 'Atualizado às ' + now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 
@@ -10068,13 +10076,14 @@ async function loadDash(){
     };
 
     // ── OS filtradas ──
-    const osF   = G.ordens.filter(o => inPeriod(o.data_ab));
+    if (!DF.base && !_ids) DF.base = {de, ate};
+    const osF   = G.ordens.filter(o => inPeriod(o.data_ab) && (!_ids || _ids.has(o.cliente_id)));
     const osAb  = osF.filter(o => o.status === 'Aberta').length;
     const osAnd = osF.filter(o => o.status === 'Em andamento').length;
     const osOk  = osF.filter(o => o.status === 'Concluída').length;
 
     // ── Logística filtrada ──
-    const logF   = (G.logistica||[]).filter(l => inPeriod(l.data_saida));
+    const logF   = (G.logistica||[]).filter(l => inPeriod(l.data_saida) && (!_ids || _ids.has(l.cliente_id)));
     const litros = logF.reduce((s,l) => s+(l.litros||0), 0);
     const gastoLog = logF.reduce((s,l) => s+(l.valor_total||0), 0);
     const gastoOS  = osF.reduce((s,o) => s+((o.viag||0)+(o.alim||0)+(o.hosp||0)+(o.comb||0)+(o.ped||0)+(o.outros||0)), 0);
@@ -10156,7 +10165,7 @@ async function loadDash(){
       : `<div class="empty-s">Nenhum dado.</div>`;
 
     // ── Barra gastos ──
-    const g = d.gastos||{};
+    const g = _ids ? gastosDe(osF) : (d.gastos||{});
     const gmap=[['Viagem',g.viag],['Alimentação',g.alim],['Hospedagem',g.hosp],['Combustível',g.comb],['Pedágios',g.ped],['Outros',g.outros]].filter(([,v])=>v>0);
     const maxG = Math.max(1,...gmap.map(([,v])=>v));
     document.getElementById('d-bargasto').innerHTML = gmap.length
@@ -10169,16 +10178,17 @@ async function loadDash(){
       : `<div class="empty" style="padding:20px"><div class="empty-ico">✓</div><div class="empty-t">Nenhum retrabalho</div></div>`;
 
     // ── Top clientes — usa nome snapshot se ID não resolver ──
-    const porCli = {};
+    const porCli = {}, idPorNome = {};
     osF.forEach(o => {
       const c = G.clientes.find(x=>x.id===o.cliente_id);
       const n = c?.nome || o.cliente_nome || o.cliente || 'Desconhecido';
+      idPorNome[n] = o.cliente_id;
       porCli[n] = (porCli[n]||0)+1;
     });
     const cliArr = Object.entries(porCli).sort((a,b)=>b[1]-a[1]).slice(0,6);
     const maxC = Math.max(1,...cliArr.map(x=>x[1]));
     document.getElementById('d-topcli').innerHTML = cliArr.length
-      ? cliArr.map(([n,v])=>`<div class="barrow"><div class="barlabel" style="width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${n}">${n}</div><div class="bartrack"><div class="barfill" style="width:${Math.round(v/maxC*100)}%;background:var(--bl2)"><span class="barval" style="color:#fff">${v}</span></div></div></div>`).join('')
+      ? cliArr.map(([n,v])=>`<div class="barrow" style="cursor:pointer;${_ids&&_ids.has(idPorNome[n])?'outline:1px solid var(--ac);border-radius:6px':''}" onclick="dfCliente('${idPorNome[n]||''}')" title="Clique para filtrar este cliente; clique de novo para abrir o painel dele"><div class="barlabel" style="width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${n}">${n}</div><div class="bartrack"><div class="barfill" style="width:${Math.round(v/maxC*100)}%;background:var(--bl2)"><span class="barval" style="color:#fff">${v}</span></div></div></div>`).join('')
       : `<div class="empty-s">Sem dados.</div>`;
 
     // ── Alertas de estoque baixo ──
@@ -10191,6 +10201,7 @@ async function loadDash(){
     } else { wrapE.style.display = 'none'; }
 
     // ── Gráficos ──
+    try { dashDeltas(de, ate, _ids, osF, gastoOS+gastoLog); dfBar(); } catch(e) { console.error(e); }
     renderGraficos(d, osF, logF);
     // ── Atualiza painel de notificações SLA ──
     updateNotifPanel();
@@ -11323,7 +11334,9 @@ function renderGraficoFinanceiro(d) {
   if (!window.Chart) return;
   _destroyChart('chart-fin-linha');
   const el = document.getElementById('chart-fin-linha'); if (!el) return;
-  const lancs = G_financeiro || G.financeiro || [];
+  let lancs = G_financeiro || G.financeiro || [];
+  const _fi = (typeof dfIds==='function') ? dfIds() : null;
+  if (_fi) lancs = lancs.filter(l => _fi.has(l.cliente_id));
   const mesesSet = new Set();
   lancs.forEach(l => { if(l.data) mesesSet.add(l.data.slice(0,7)); });
   // também puxar de contratos ativos para MRR
@@ -11378,7 +11391,7 @@ function renderMapaMG() {
   const clis = G.clientes     || [];
   const norm = s => (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 
-  const cidadeCount = {};
+  const cidadeCount = {}, cidadeCli = {};
   eqs.forEach(e => {
     // Só conta equipamentos que estão fisicamente no cliente
     const st = e.localizacao_status || e.status || 'No cliente';
@@ -11388,7 +11401,7 @@ function renderMapaMG() {
       const cli = clis.find(c => c.id === e.cliente_id || c._id === e.cliente_id);
       cidade = norm(cli?.cidade || '');
     }
-    if (cidade) cidadeCount[cidade] = (cidadeCount[cidade]||0) + 1;
+    if (cidade) { cidadeCount[cidade] = (cidadeCount[cidade]||0) + 1; (cidadeCli[cidade] = cidadeCli[cidade] || new Set()).add(e.cliente_id); }
   });
 
   // Fallback: se nenhum equipamento tem cidade, mostra mensagem e o mapa vazio
@@ -11456,6 +11469,7 @@ function renderMapaMG() {
       });
     });
     c.count = [...matched].reduce((s, k) => s + cidadeCount[k], 0);
+    c.clis = [...new Set([...matched].flatMap(k => [...(cidadeCli[k] || [])]))];
   });
   REGIOES.forEach(r => {
     r.count = CIDADES.filter(c=>c.id===r.id).reduce((s,c)=>s+c.count,0);
@@ -11463,7 +11477,7 @@ function renderMapaMG() {
 
   const BH_TOTAL = CIDADES.filter(c=>c.id==='metrop').reduce((s,c)=>s+c.count,0);
   const DISPLAY  = [
-    { nome:'BH/Metrop.', id:'metrop', x:213.8, y:193.8, count:BH_TOTAL, pri:true },
+    { nome:'BH/Metrop.', id:'metrop', x:213.8, y:193.8, count:BH_TOTAL, pri:true, clis:[...new Set(CIDADES.filter(c=>c.id==='metrop').flatMap(c=>c.clis||[]))] },
     ...CIDADES.filter(c=>c.id!=='metrop' && c.count>0)
   ];
   const maxCount = Math.max(...DISPLAY.map(c=>c.count), 1);
@@ -11480,7 +11494,7 @@ function renderMapaMG() {
     const fill   = c.pri ? '#dc2626' : '#2563eb';
     const stroke  = c.pri ? '#991b1b' : '#1d4ed8';
     circles += `<circle cx="${c.x}" cy="${c.y}" r="${rnd+5}" fill="${fill}" opacity="0.15"/>`;
-    circles += `<circle cx="${c.x}" cy="${c.y}" r="${rnd}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" opacity="0.93" data-nome="${c.nome}" data-count="${c.count}" style="cursor:pointer"/>`;
+    circles += `<circle cx="${c.x}" cy="${c.y}" r="${rnd}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" opacity="${(typeof dfIds==='function'&&dfIds()&&!(c.clis||[]).some(x=>dfIds().has(x)))?0.25:0.93}" data-nome="${c.nome}" data-count="${c.count}" style="cursor:pointer"/>`;
     if (rnd >= 7) circles += `<text x="${c.x}" y="${c.y}" text-anchor="middle" dominant-baseline="central" font-size="${rnd>=12?9:7}" font-weight="700" fill="#fff" font-family="Sora,sans-serif" pointer-events="none">${c.count}</text>`;
     const lbl = c.nome.length>12 ? c.nome.split('/')[0].split(' ')[0] : c.nome;
     circles += `<text x="${c.x+rnd+3}" y="${c.y+1}" font-size="7" font-weight="${c.pri?700:600}" fill="${c.pri?'#7f1d1d':'#1e3a8a'}" font-family="Sora,sans-serif" stroke="rgba(236,243,255,.95)" stroke-width="2.5" paint-order="stroke" pointer-events="none">${lbl}</text>`;
@@ -11541,6 +11555,13 @@ function renderMapaMG() {
       if (!found) hideTooltipMG();
     });
     svgEl.addEventListener('mouseleave', hideTooltipMG);
+    svgEl.style.cursor = 'pointer';
+    svgEl.addEventListener('click', e => {
+      const rect = svgEl.getBoundingClientRect(), mx = (e.clientX-rect.left)/(rect.width/W), my = (e.clientY-rect.top)/(rect.height/H);
+      let best = null, bd = 1e9;
+      DISPLAY.filter(c=>c.count>0).forEach(c => { const r = MIN_R + Math.sqrt(c.count/maxCount)*(MAX_R-MIN_R), dd = Math.hypot(mx-c.x, my-c.y); if (dd <= r+6 && dd < bd) { bd = dd; best = c; } });
+      if (best && best.clis && best.clis.length) dfMapa(best.clis, best.nome);
+    });
   }
 }
 
@@ -14229,6 +14250,79 @@ function fillLancEq(){
   document.getElementById('lanc-equip').value=[e.marca,e.modelo||e.nome].filter(Boolean).join(' ');
   document.getElementById('lanc-ns').value=e.nserie||'';
   const cli=document.getElementById('lanc-cli'); if(cli&&!cli.value&&e.cliente_id) cli.value=e.cliente_id;
+}
+</script>
+<script>
+/* ═════ Filtro único do painel (mês + cliente), comparação com o período anterior e painel do cliente ═════ */
+const DF = { ids:null, rotulo:'', base:null };
+function dfIds(){ return DF.ids && DF.ids.length ? new Set(DF.ids) : null; }
+function dfCliente(id){
+  if (!id) return;
+  if (DF.ids && DF.ids.length===1 && DF.ids[0]===id) { openCli360(id); return; }
+  const c = G.clientes.find(x=>x.id===id); DF.ids=[id]; DF.rotulo=c?c.nome:'Cliente'; loadDash();
+}
+function dfClienteNome(nome){ const c=G.clientes.find(x=>x.nome===nome); if(c) dfCliente(c.id); }
+function dfMapa(ids,rotulo){ if(!ids||!ids.length) return; if(ids.length===1){ dfCliente(ids[0]); return; } DF.ids=ids.slice(); DF.rotulo=rotulo+' ('+ids.length+' clientes)'; loadDash(); }
+function dfLimpar(){ DF.ids=null; DF.rotulo=''; if(DF.base){ document.getElementById('d-de').value=DF.base.de||''; document.getElementById('d-ate').value=DF.base.ate||''; } loadDash(); }
+function dfMes(de,ate){
+  const a=document.getElementById('d-de'), b=document.getElementById('d-ate');
+  if (a.value===de && b.value===ate && DF.base) { a.value=DF.base.de||''; b.value=DF.base.ate||''; } else { a.value=de; b.value=ate; }
+  loadDash();
+}
+function dfBar(){
+  const el=document.getElementById('dash-fbar'); if(!el) return;
+  const de=document.getElementById('d-de').value, ate=document.getElementById('d-ate').value, hoje=new Date();
+  const NM=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'], pad=n=>String(n).padStart(2,'0');
+  let h='<span class="df-lbl">Mês</span>';
+  for (let i=5;i>=0;i--) {
+    const d=new Date(hoje.getFullYear(),hoje.getMonth()-i,1), y=d.getFullYear(), m=d.getMonth()+1, ult=new Date(y,m,0).getDate();
+    const ini=y+'-'+pad(m)+'-01', fim=y+'-'+pad(m)+'-'+pad(ult);
+    h+=`<button type="button" class="df-chip${de===ini&&ate===fim?' on':''}" onclick="dfMes('${ini}','${fim}')">${NM[m-1]}${y!==hoje.getFullYear()?'/'+String(y).slice(2):''}</button>`;
+  }
+  if (DF.ids) h+=`<span class="df-sep"></span><span class="df-chip on">Cliente: ${_h(DF.rotulo)}</span><button type="button" class="df-chip" onclick="dfLimpar()">Limpar filtros</button>`;
+  else h+='<span class="df-dica">Clique em um cliente, no mapa ou em uma rosquinha para filtrar o painel.</span>';
+  el.innerHTML=h;
+}
+function gastosDe(os){ const g={viag:0,alim:0,hosp:0,comb:0,ped:0,outros:0}; os.forEach(o=>{ for(const k in g) g[k]+=o[k]||0; }); return g; }
+function dashDeltas(de,ate,ids,osF,gastoAtual){
+  const cards=document.querySelectorAll('#page-dashboard .dkpi-card');
+  const set=(c,html)=>{ if(!c) return; let el=c.querySelector('.dkpi-delta'); if(!el){ el=document.createElement('div'); el.className='dkpi-delta'; c.appendChild(el); } el.innerHTML=html; };
+  if (!de||!ate) { set(cards[1],''); set(cards[2],''); return; }
+  const ms=864e5, a=new Date(de+'T00:00:00'), b=new Date(ate+'T00:00:00'), n=Math.round((b-a)/ms)+1;
+  const pb=new Date(a-ms), pa=new Date(pb-(n-1)*ms), iso=x=>x.toISOString().slice(0,10), pde=iso(pa), pate=iso(pb);
+  const inP=s=>s&&s>=pde&&s<=pate, ok=o=>!ids||ids.has(o.cliente_id);
+  const osP=G.ordens.filter(o=>inP(o.data_ab)&&ok(o)), logP=(G.logistica||[]).filter(l=>inP(l.data_saida)&&ok(l));
+  const okP=osP.filter(o=>o.status==='Concluída').length, okA=osF.filter(o=>o.status==='Concluída').length;
+  const gP=osP.reduce((s,o)=>s+(o.viag||0)+(o.alim||0)+(o.hosp||0)+(o.comb||0)+(o.ped||0)+(o.outros||0),0)+logP.reduce((s,l)=>s+(l.valor_total||0),0);
+  const br=x=>x.split('-').reverse().slice(0,2).join('/');
+  const fmt=(cur,prev,inv)=>{ if(!prev) return '<span class="dl-n">sem período anterior para comparar</span>'; const p=(cur-prev)/prev*100, up=p>=0, bom=inv?!up:up; return `<span class="${bom?'dl-g':'dl-r'}">${up?'▲':'▼'} ${Math.abs(p).toFixed(1).replace('.',',')}%</span> <span class="dl-n">vs ${br(pde)} a ${br(pate)}</span>`; };
+  set(cards[1],fmt(okA,okP,false)); set(cards[2],fmt(gastoAtual,gP,true));
+}
+function dashGoOS(status){
+  nav('os',document.querySelector('[data-modulo=os]'));
+  const s=document.getElementById('f-os-status'); if(s){ const o=[...s.options].find(x=>x.value===status||x.text===status); if(o){ s.value=o.value; if(typeof renderOS==='function') renderOS(); } }
+}
+function openCli360(id){
+  const c=G.clientes.find(x=>x.id===id); if(!c) return;
+  const eqs=G.equipamentos.filter(e=>e.cliente_id===id&&(e.localizacao_status||e.status||'No cliente')!=='Baixado');
+  const os=G.ordens.filter(o=>o.cliente_id===id).sort((a,b)=>String(b.data_ab).localeCompare(String(a.data_ab)));
+  const cts=(typeof G_contratos!=='undefined'?G_contratos:[]).filter(x=>x.cliente_id===id);
+  const su=(G.suprCli||[]).find(x=>x.cliente_id===id)||{};
+  const fd2=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'—';
+  const chip=(t,n)=>`<div class="c360-k"><b>${n}</b><span>${t}</span></div>`;
+  const online=eqs.filter(e=>e.monitor&&e.monitor.online).length, ab=os.filter(o=>o.status==='Aberta'||o.status==='Em andamento').length;
+  const tbl=(cab,linhas,vazio)=>linhas.length?`<table class="c360-t"><tr>${cab.map(x=>'<th>'+x+'</th>').join('')}</tr>${linhas.join('')}</table>`:`<div class="c360-v">${vazio}</div>`;
+  const sec=(t,h)=>`<div class="c360-s"><div class="c360-h">${t}</div>${h}</div>`;
+  document.getElementById('c360-t').textContent=c.nome;
+  document.getElementById('c360-s').textContent=[c.cidade,c.contato,c.tel].filter(Boolean).join(' · ');
+  document.getElementById('c360-ed').onclick=()=>{ closeM('m-cli360'); openCliente(id); };
+  document.getElementById('c360-b').innerHTML=
+    `<div class="c360-kr">${chip('Equipamentos',eqs.length)}${chip('Online agora',online+' de '+eqs.length)}${chip('OS em aberto',ab)}${chip('OS no total',os.length)}${chip('Contratos',cts.length)}</div>`+
+    sec('Equipamentos',tbl(['Equipamento','Série','Monitor'],eqs.map(e=>`<tr><td>${_h(e.nome||e.modelo)}</td><td>${_h(e.nserie||'—')}</td><td>${eqMonCell(e)}</td></tr>`),'Nenhum equipamento no cliente.'))+
+    sec('Últimas OS',tbl(['OS','Abertura','Situação','Defeito'],os.slice(0,6).map(o=>`<tr><td>${_h(o.num||'')}</td><td>${fd2(o.data_ab)}</td><td>${_h(o.status||'')}</td><td>${_h(o.defeito||'')}</td></tr>`),'Nenhuma OS registrada.'))+
+    sec('Contratos',tbl(['Situação','Vencimento','Itens'],cts.map(x=>`<tr><td>${_h(x.status||'')}</td><td>${fd2(x.vencimento)}</td><td>${(x.itens||[]).length}</td></tr>`),'Nenhum contrato.'))+
+    sec('Suprimentos em estoque no cliente',`<div class="c360-kr">${chip('Toner preto',su.toner_preto||0)}${chip('Magenta',su.toner_magenta||0)}${chip('Ciano',su.toner_ciano||0)}${chip('Amarelo',su.toner_amarelo||0)}${chip('Grampos',su.grampos||0)}</div>`);
+  openM('m-cli360');
 }
 </script>
 </body>
