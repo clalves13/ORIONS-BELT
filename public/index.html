@@ -9680,8 +9680,12 @@ async function renderFinPaineis(){
    const pv=_prevContratos(),mp=_fvMeses(_ftAddMes(hoje.slice(0,8)+'01',5).slice(0,7),6),pvv=mp.map(m=>_ftR2(pv.itens.filter(i=>i.venc.slice(0,7)===m).reduce((s,i)=>s+i.valor,0)));
    H+=_pnSec('📑 Contratos e fechamentos',_pnCard('Contratos ativos',String(A.length),'cadastrados como Ativo','var(--tx)')+_pnCard('Receita mensal contratada',fm(mrr),'soma do valor mensal dos ativos','var(--gn)')+_pnCard('Concentração no maior cliente',mrr>0?(top/mrr*100).toFixed(1).replace('.',',')+'%':'—','da receita mensal contratada',mrr>0&&top/mrr>0.4?'var(--or)':'var(--tx)')+_pnCard('Vencem em 90 dias',String(venc),'contratos ativos',venc?'var(--or)':'var(--tx)'),
     [['Receita mensal contratada por cliente',_fvHB(_pnTop(porC,8,'var(--gn)'),'Nenhum contrato ativo.')],
-     ['Fechamentos faturados: mensalidade e excedente',_pnBarras(ms,[{n:'Mensalidade',v:porMes(F,x=>x.mensalidade||0),cor:'var(--bl2)'},{n:'Excedente de páginas',v:porMes(F,x=>x.excedente||0),cor:'var(--or)'}])],
+     ['Fechamentos faturados: mensalidade e excedente',F.length?_pnBarras(ms,[{n:'Mensalidade',v:porMes(F,x=>x.mensalidade||0),cor:'var(--bl2)'},{n:'Excedente de páginas',v:porMes(F,x=>x.excedente||0),cor:'var(--or)'}]):_pnVazio('Nenhum fechamento faturado no período. O consumo de cópias do mês está no painel logo abaixo; para faturar, use Vendas e serviços › Fechamento de contratos.')],
      ['Cobrança prevista dos contratos — próximos 6 meses <span class="badge bo" style="font-size:9px">PREVISÃO</span>',pv.semDia&&!pv.itens.length?_pnVazio('Defina o dia padrão de vencimento em Vendas e serviços › Fechamento de contratos.'):_pnBarras(mp,[{n:'Previsto (ainda não faturado)',v:pvv,cor:'var(--bl2)'}])]]);}
+
+  // 4b) CÓPIAS POR CLIENTE NO MÊS (monitor)
+  H+=_pnSec('Cópias por cliente no mês <select id="pn-cop-m" onchange="copCarregar()" style="font-size:11px;margin-left:8px"></select> <button class="btn btn-ghost btn-xs" onclick="copCarregar(true)">Atualizar</button> <span id="pn-cop-p" style="font-size:10px;color:var(--tx3);margin-left:6px"></span>','<div id="pn-cop-k" style="display:contents"></div>',
+    [['Consumo por cliente, P&B e cor','<div id="pn-cop-t">Carregando…</div>']]);
 
   // 5) BANCOS
   {const C=G_finContas||[],E=(D.extr||[]).map(e=>({...e,_m:(e.data||'').slice(0,7)})),st={pendente:0,conciliado:0,lancado:0,ignorado:0};E.forEach(e=>{st[e.status]=(st[e.status]||0)+1;});
@@ -9709,7 +9713,7 @@ async function renderFinPaineis(){
    H+=_pnSec('🔍 Auditoria — últimos 30 dias',_pnCard('Ações registradas',String(D.aud.length),'no Financeiro','var(--tx)')+_pnCard('Exclusões e estornos',String(D.aud.filter(a=>/exclu|estorno|cancel/.test(a.acao||'')).length),'ações sensíveis',D.aud.some(a=>/exclu|estorno|cancel/.test(a.acao||''))?'var(--or)':'var(--gn)'),
     [['Ações por usuário',hb(u)],['Ações por processo',hb(en)],['Tipos de ação',_pnDonut(_pnDonutIt(ac),v=>v+'',String(D.aud.length),'Sem registros.')]]);}
 
-  el.innerHTML=H;
+  el.innerHTML=H; copInit();
 }
 
 // ─── AUDITORIA (somente administradores) ─────────────────
@@ -14323,6 +14327,41 @@ function openCli360(id){
     sec('Contratos',tbl(['Situação','Vencimento','Itens'],cts.map(x=>`<tr><td>${_h(x.status||'')}</td><td>${fd2(x.vencimento)}</td><td>${(x.itens||[]).length}</td></tr>`),'Nenhum contrato.'))+
     sec('Suprimentos em estoque no cliente',`<div class="c360-kr">${chip('Toner preto',su.toner_preto||0)}${chip('Magenta',su.toner_magenta||0)}${chip('Ciano',su.toner_ciano||0)}${chip('Amarelo',su.toner_amarelo||0)}${chip('Grampos',su.grampos||0)}</div>`);
   openM('m-cli360');
+}
+</script>
+<script>
+/* ═════ Painel: cópias por cliente no mês, a partir do monitor (mesma conta do fechamento) ═════ */
+function copInit(){
+  const sel=document.getElementById('pn-cop-m'); if(!sel) return;
+  const h=new Date(), NM=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez']; let o='';
+  for(let i=0;i<12;i++){ const d=new Date(h.getFullYear(),h.getMonth()-i,1), v=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); o+=`<option value="${v}">${NM[d.getMonth()]}/${d.getFullYear()}${i===0?' (em andamento)':''}</option>`; }
+  sel.innerHTML=o; if(window._copComp&&[...sel.options].some(x=>x.value===window._copComp)) sel.value=window._copComp;
+  copCarregar();
+}
+async function copCarregar(forcar){
+  const sel=document.getElementById('pn-cop-m'); if(!sel) return; const comp=sel.value; window._copComp=comp;
+  const t=document.getElementById('pn-cop-t'); if(t) t.innerHTML=_pnVazio('Calculando a partir das leituras do monitor…');
+  try{ const r=await api('GET','/api/financeiro/consumo-copias?competencia='+comp+(forcar?'&refresh=1':'')); window._copDados=r; copDesenhar(r); }
+  catch(e){ if(t) t.innerHTML=_pnVazio(_ftEsc(e.message||'Não foi possível calcular.')); }
+}
+function copDet(i){ const el=document.getElementById('cop-d-'+i); if(el) el.style.display=el.style.display==='none'?'table-row':'none'; }
+function copDesenhar(r){
+  const n=v=>Number(v||0).toLocaleString('pt-BR'), T=r.totais||{}, C=r.clientes||[];
+  const k=document.getElementById('pn-cop-k'), t=document.getElementById('pn-cop-t'), p=document.getElementById('pn-cop-p');
+  if(!k||!t) return;
+  if(p) p.textContent=(r.parcial?'Mês em andamento: valores parciais. ':'')+'Atualizado às '+new Date(r.atualizado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  k.innerHTML=_pnCard('Páginas P&B',n(T.pb),'soma das impressoras monitoradas','var(--bl2)')+_pnCard('Páginas coloridas',n(T.cor),'soma das impressoras monitoradas','var(--or)')+_pnCard('Total de páginas',n(T.total),C.length+' cliente(s) monitorado(s)','var(--tx)')+_pnCard('Excedente estimado',fm(T.excedente||0),'franquias dos contratos ativos',(T.excedente||0)>0?'var(--rd)':'var(--gn)',true)+_pnCard('Clientes com aviso',String(T.com_aviso||0),'leitura incompleta ou contador diferente','var(--tx)');
+  if(!C.length){ t.innerHTML=_pnVazio('Nenhum cliente com impressora monitorada.'); return; }
+  const pct=(u,f)=>f>0?Math.round(u/f*100):null, cor=x=>x>100?'var(--rd)':(x>=90?'var(--or)':'var(--gn)');
+  const fr=(u,f,rot)=>{ const x=pct(u,f); return x===null?'':`<div style="font-size:10px;color:${cor(x)}">${rot} ${x}% da franquia (${n(u)} de ${n(f)})</div>`; };
+  let h=`<div style="overflow-x:auto"><table class="c360-t" style="min-width:560px"><tr><th>Cliente</th><th style="text-align:right">P&B</th><th style="text-align:right">Cor</th><th style="text-align:right">Total</th><th>P&B × cor</th><th>Franquia</th><th style="text-align:right">Excedente</th><th>Fechamento</th></tr>`;
+  C.forEach((c,i)=>{
+    const fq=(c.franq_pb||c.franq_cor)?fr(c.pg_pb,c.franq_pb,'P&B')+fr(c.pg_cor,c.franq_cor,'Cor'):`<span style="font-size:10px;color:var(--tx3)">${c.tem_contrato?'sem franquia no contrato':'sem contrato ativo'}</span>`;
+    const st=c.fechamento?`<span class="badge ${c.fechamento.status==='faturado'?'bg':'bo'}" style="font-size:9px">${c.fechamento.status==='faturado'?'Faturado':'Rascunho'}</span>`:'<span style="font-size:10px;color:var(--tx3)">não preparado</span>';
+    h+=`<tr style="cursor:pointer" onclick="copDet(${i})" title="Clique para ver por impressora"><td><b>${_ftEsc(c.cliente)}</b>${c.avisos.length?` <span class="badge bo" style="font-size:9px">${c.avisos.length} aviso(s)</span>`:''}</td><td style="text-align:right">${n(c.pg_pb)}</td><td style="text-align:right">${n(c.pg_cor)}</td><td style="text-align:right;font-weight:700">${n(c.pg_total)}</td><td style="min-width:110px"><span style="display:flex;height:9px;border-radius:5px;overflow:hidden;background:var(--sf3)" title="P&B ${n(c.pg_pb)} · Cor ${n(c.pg_cor)}"><span style="width:${c.pg_total?c.pg_pb/c.pg_total*100:0}%;background:#3b82f6"></span><span style="width:${c.pg_total?c.pg_cor/c.pg_total*100:0}%;background:#f59e0b"></span></span></td><td>${fq}</td><td style="text-align:right;${c.excedente>0?'color:var(--rd);font-weight:700':''}">${c.excedente>0?fm(c.excedente):'—'}</td><td>${st}</td></tr>`;
+    h+=`<tr id="cop-d-${i}" style="display:none"><td colspan="8" style="background:var(--sf2)"><table class="c360-t"><tr><th>Impressora</th><th style="text-align:right">P&B</th><th style="text-align:right">Cor</th><th>Observação da leitura</th></tr>${c.impressoras.map(x=>`<tr><td>${_ftEsc(x.nome)}</td><td style="text-align:right">${n(x.pg_pb)}</td><td style="text-align:right">${n(x.pg_cor)}</td><td style="color:var(--tx3)">${_ftEsc(x.aviso||'—')}</td></tr>`).join('')}</table>${c.avisos.length?`<div style="font-size:11px;color:var(--tx3);margin-top:6px">${c.avisos.map(_ftEsc).join('<br>')}</div>`:''}<div style="margin-top:6px"><button class="btn btn-ghost btn-xs" onclick="openCli360('${c.cliente_id}')">Abrir painel do cliente</button></div></td></tr>`;
+  });
+  t.innerHTML=h+'</table></div><div style="font-size:10px;color:var(--tx3);margin-top:6px"><span style="color:#3b82f6">■</span> P&B <span style="color:#f59e0b">■</span> Cor · Mesma leitura e mesma conta do fechamento de contratos. Clique em um cliente para ver por impressora.</div>';
 }
 </script>
 </body>

@@ -218,8 +218,9 @@ tbody tr{cursor:pointer;transition:background .12s}
     <div class="info-grid" id="m-imp-info"></div>
     <div class="sec-title">Suprimentos</div>
     <div id="m-imp-toner" style="margin-bottom:14px"></div>
-    <div class="sec-title">Consumo Diário de Toner</div>
+    <div class="sec-title">Páginas impressas por dia</div>
     <div class="chart-wrap"><canvas id="chart-paginas"></canvas></div>
+    <div id="chart-resumo" style="font-size:11px;color:var(--tx3);margin:6px 0 16px;line-height:1.5"></div>
     <div id="m-imp-erros-wrap">
       <div class="sec-title">Alertas / Erros</div>
       <div id="m-imp-erros"></div>
@@ -496,60 +497,26 @@ async function carregarGrafico(imp) {
   const ctx = document.getElementById('chart-paginas').getContext('2d');
   if (MON.chart) { MON.chart.destroy(); MON.chart = null; }
   try {
-    const hist = await api('GET', `/api/monitor/historico?cliente_id=${imp.cliente_id}&limit=720`);
-    if (!hist || !hist.length) {
+    const rr = await api('GET', `/api/monitor/consumo-diario?cliente_id=${encodeURIComponent(imp.cliente_id)}&ip=${encodeURIComponent(imp.ip||'')}&serial=${encodeURIComponent(imp.serial||'')}&dias=30`);
+    const D = (rr && rr.dias) || [], rsm = document.getElementById('chart-resumo');
+    if (!D.length) {
       ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
       ctx.fillStyle = '#94a3b8'; ctx.font = '11px Sora,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('Sem historico disponivel', ctx.canvas.width/2, ctx.canvas.height/2);
+      ctx.fillText('Ainda não há leituras em dois dias diferentes', ctx.canvas.width/2, ctx.canvas.height/2);
+      if (rsm) rsm.textContent = '';
       return;
     }
-    const pontos = hist.slice().reverse().map(h => {
-      const impH = (h.impressoras||[]).find(i => i.ip === imp.ip);
-      if (!impH) return null;
-      return { ts: h.timestamp||'', impH };
-    }).filter(Boolean);
-    if (!pontos.length) {
-      ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
-      ctx.fillStyle = '#94a3b8'; ctx.font = '11px Sora,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('Sem dados para esta impressora', ctx.canvas.width/2, ctx.canvas.height/2);
-      return;
-    }
-    const diasDistintos = [...new Set(pontos.map(p => p.ts.slice(0,10)).filter(Boolean))];
-    const modoDiario = diasDistintos.length >= 2;
-    let labels = [], consumoPB = [], consumoCor = [];
-    if (modoDiario) {
-      const porDia = {};
-      for (const { ts, impH } of pontos) { const dia = ts.slice(0,10); if (dia) porDia[dia] = impH; }
-      const dias = Object.keys(porDia).sort();
-      for (let i = 1; i < dias.length; i++) {
-        const prev = porDia[dias[i-1]], cur = porDia[dias[i]];
-        const diffTotal = Math.max(0, (cur.paginas_total||0) - (prev.paginas_total||0));
-        let diffPB = 0, diffCor = 0;
-        if (cur.paginas_mono != null && prev.paginas_mono != null) {
-          diffPB  = Math.max(0, (cur.paginas_mono||0)  - (prev.paginas_mono||0));
-          diffCor = Math.max(0, (cur.paginas_color||0) - (prev.paginas_color||0));
-        } else {
-          const tcCur  = [cur.toner?.ciano,  cur.toner?.magenta,  cur.toner?.amarelo].filter(v=>v!=null);
-          const tcPrev = [prev.toner?.ciano, prev.toner?.magenta, prev.toner?.amarelo].filter(v=>v!=null);
-          if (tcCur.length && tcPrev.length) {
-            const mCur  = tcCur.reduce((a,b)=>a+b,0)/tcCur.length;
-            const mPrev = tcPrev.reduce((a,b)=>a+b,0)/tcPrev.length;
-            const ratio = mPrev > 0 ? Math.max(0, mPrev - mCur)/100 : 0;
-            diffCor = Math.round(diffTotal * ratio * 5);
-            diffPB  = Math.max(0, diffTotal - diffCor);
-          } else { diffPB = diffTotal; }
-        }
-        const [,mes,d] = dias[i].split('-');
-        labels.push(d+'/'+mes);
-        consumoPB.push(diffPB); consumoCor.push(diffCor);
-      }
-    } else {
-      for (const { ts, impH } of pontos) {
-        labels.push(ts.slice(11,16)||'');
-        consumoPB.push(impH.paginas_mono ?? impH.paginas_total ?? 0);
-        consumoCor.push(impH.paginas_color ?? 0);
-      }
-    }
+    const modoDiario = true, temDiv = !!rr.tem_divisao;
+    const labels = D.map(x => x.dia.slice(8,10)+'/'+x.dia.slice(5,7));
+    const consumoPB = D.map(x => temDiv ? x.pb : x.total), consumoCor = D.map(x => x.cor);
+    const rotuloPB = temDiv ? 'Páginas P&B por dia' : 'Total de páginas por dia';
+    const avisos = D.map(x => x.aviso || '');
+    const pontos = cor => D.map(x => x.suspeito ? '#ef4444' : x.base==='invalido' ? '#94a3b8' : x.base==='media' ? 'rgba(0,0,0,0)' : x.base==='parcial' ? '#f59e0b' : cor);
+    const ptsPB = pontos('#3b82f6'), ptsCor = pontos('#f59e0b');
+    const soma = f => D.reduce((s,x) => s + (x[f]||0), 0), qtd = f => D.filter(f).length;
+    if (rsm) rsm.innerHTML = `Últimos ${rr.periodo_dias} dias: <b>${fmt(soma('total'))}</b> páginas` + (temDiv ? ` (P&B ${fmt(soma('pb'))} · cor ${fmt(soma('cor'))})` : '') + '. '
+      + `${qtd(x=>x.base==='real'||x.base==='parcial')} dia(s) com leitura` + (qtd(x=>x.base==='media') ? `, ${qtd(x=>x.base==='media')} estimado(s) pela média dos dias sem leitura (ponto vazio)` : '')
+      + (qtd(x=>x.suspeito) ? `, ${qtd(x=>x.suspeito)} valor(es) suspeito(s) em vermelho` : '') + (qtd(x=>x.base==='invalido') ? `, ${qtd(x=>x.base==='invalido')} dia(s) com contador que diminuiu` : '') + '.';
     if (!labels.length) { return; }
     const temColor = consumoCor.some(v => v > 0);
     MON.chart = new Chart(ctx, {
@@ -557,19 +524,19 @@ async function carregarGrafico(imp) {
       data: {
         labels,
         datasets: [
-          { label: modoDiario ? 'Toner Preto (pag/dia)' : 'Paginas P&B',
-            data: consumoPB, borderColor:'#94a3b8', backgroundColor:'rgba(148,163,184,.12)',
-            tension:0.4, fill:true, pointRadius:3, pointBackgroundColor:'#94a3b8', borderWidth:2 },
-          ...(temColor ? [{ label: modoDiario ? 'Toner Colorido (pag/dia)' : 'Paginas Cor',
-            data: consumoCor, borderColor:'#f472b6', backgroundColor:'rgba(244,114,182,.10)',
-            tension:0.4, fill:false, pointRadius:3, pointBackgroundColor:'#f472b6', borderWidth:2 }] : [])
+          { label: rotuloPB,
+            data: consumoPB, borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,.12)',
+            tension:0.25, fill:true, pointRadius:4, pointBackgroundColor:ptsPB, pointBorderColor:'#3b82f6', pointBorderWidth:1.5, borderWidth:2 },
+          ...(temColor ? [{ label: 'Páginas coloridas por dia',
+            data: consumoCor, borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,.10)',
+            tension:0.25, fill:false, pointRadius:4, pointBackgroundColor:ptsCor, pointBorderColor:'#f59e0b', pointBorderWidth:1.5, borderWidth:2 }] : [])
         ]
       },
       options: {
         responsive:true, maintainAspectRatio:false,
         plugins: {
           legend: { display: temColor, labels:{ font:{size:9}, color:'#5a7ba8', boxWidth:12, padding:10 } },
-          tooltip: { callbacks:{ label: c => ' '+c.dataset.label+': '+c.parsed.y } }
+          tooltip: { callbacks:{ label: c => ' '+c.dataset.label+': '+(c.parsed.y==null?'sem valor':c.parsed.y), afterBody: it => (avisos[it[0].dataIndex] ? [avisos[it[0].dataIndex]] : []) } }
         },
         scales: {
           x: { ticks:{font:{size:9},color:'#5a7ba8',maxTicksLimit:14}, grid:{color:'rgba(100,140,220,.08)'} },

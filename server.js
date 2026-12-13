@@ -1375,6 +1375,45 @@ app.post('/api/financeiro/fechamentos/preparar-todos', requireAuth, requireFinan
     out.push({contrato_id:ctid,cliente:nome,situacao:'criado',id:r.insertedId.toString(),...resumoFechFin(c),avisos:prop.avisos});
   }
   res.json({competencia:comp,resultados:out}); }catch(e){res.status(500).json({error:e.message});} });
+// ═════════ CONSUMO DE CÓPIAS POR CLIENTE NO MÊS (P&B e cor, a partir do apontamento do monitor) ═════════
+// Usa EXATAMENTE a mesma leitura (leituraMonitorFin) e a mesma conta (calcFechFin) do fechamento de contratos,
+// para o painel nunca divergir do que será faturado. Nada é gravado: é só consulta.
+function copResumirCliente(prop, ct){
+  const L = linhasFin(prop.linhas);
+  const linhas = (prop.linhas||[]).map(l=>({ nome:l.nome, pg_pb:Math.max(0,numFin(l.fim_pb)-numFin(l.ini_pb)), pg_cor:Math.max(0,numFin(l.fim_cor)-numFin(l.ini_cor)), aviso:l.aviso||'' }));
+  const pb = linhas.reduce((s,l)=>s+l.pg_pb,0), cor = linhas.reduce((s,l)=>s+l.pg_cor,0);
+  const temFranquia = !!(ct && ct.tipo!=='Fixo Mensal');
+  let c = null; if (L && temFranquia) c = calcFechFin(ct,'somada',L,0);
+  return { pg_pb:pb, pg_cor:cor, pg_total:pb+cor, impressoras:linhas, avisos:prop.avisos||[],
+    contrato_id: ct ? String(ct._id) : '', tem_contrato:!!ct, franq_pb: temFranquia ? numFin(ct.franq_pb) : 0, franq_cor: temFranquia ? numFin(ct.franq_cor) : 0,
+    exc_pb_qtd: c ? c.exc_pb_qtd : 0, exc_cor_qtd: c ? c.exc_cor_qtd : 0, excedente: c ? c.excedente : 0 };
+}
+const _copCache = new Map();
+let _telIdx = false;
+app.get('/api/financeiro/consumo-copias', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{
+  const comp = req.query.competencia; if(!compFin(comp)) return res.status(400).json({error:'Competência inválida.'});
+  if(!_telIdx){ _telIdx=true; try{ await col('monitor_telemetria').createIndex({cliente_id:1,created_at:1}); }catch(e){} }
+  const u=(req.session&&req.session.user)||{}, chave=String(u.tenant_id||u.tenantId||'')+'|'+comp, ag=_copCache.get(chave);
+  if(!req.query.refresh && ag && Date.now()-ag.t<5*60*1000) return res.json(ag.v);
+  const clientes = await tenantCol('clientes',req).find().toArray();
+  const comMonitor = new Set((await col('monitor_impressoras').distinct('cliente_id',{_sim:{$ne:true}})).map(String));
+  const cts = await col('contratos').find({status:'Ativo'}).toArray();
+  const fech = await tenantCol('financeiro_fechamentos',req).find({competencia:comp}).toArray();
+  const hoje = new Date(), parcial = comp === hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0');
+  const out = [];
+  for(const cli of clientes){
+    const cid=String(cli._id); if(!comMonitor.has(cid)) continue;
+    const doCli=cts.filter(c=>c.cliente_id===cid), ct=doCli.find(c=>c.tipo!=='Fixo Mensal')||doCli[0]||null;
+    const prop = await leituraMonitorFin(req,cid,comp);
+    const r = copResumirCliente(prop,ct), f = ct ? fech.find(x=>x.contrato_id===String(ct._id)) : null;
+    out.push({ cliente_id:cid, cliente:cli.nome||'—', ...r, fechamento: f ? {status:f.status, total:f.total||0} : null });
+  }
+  out.sort((a,b)=>b.pg_total-a.pg_total);
+  const tot = { pb:out.reduce((s,x)=>s+x.pg_pb,0), cor:out.reduce((s,x)=>s+x.pg_cor,0), excedente:round2Fin(out.reduce((s,x)=>s+x.excedente,0)), com_aviso:out.filter(x=>x.avisos.length).length };
+  const v = { competencia:comp, parcial, atualizado_em:now(), clientes:out, totais:{...tot,total:tot.pb+tot.cor} };
+  _copCache.set(chave,{t:Date.now(),v}); res.json(v);
+}catch(e){ res.status(500).json({error:e.message}); } });
+
 app.post('/api/financeiro/fechamentos', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}; if(!compFin(b.competencia))return res.status(400).json({error:'Competência inválida.'});
   const ct=await col('contratos').findOne({_id:new ObjectId(b.contrato_id)}); if(!ct)return res.status(404).json({error:'Contrato não encontrado.'}); const L=linhasFin(b.linhas); if(!L)return res.status(400).json({error:'Inclua de 1 a 60 máquinas.'});
   const modo=b.modo==='maquina'?'maquina':'somada', c=calcFechFin(ct,modo,L,b.mensalidade), tc=tenantCol('financeiro_fechamentos',req), ex=await tc.findOne({contrato_id:b.contrato_id,competencia:b.competencia});
@@ -2727,6 +2766,53 @@ app.get('/api/monitor/impressoras/:id/mib', requireAuth, requireAdmin, async (re
     res.type('text/plain; charset=utf-8').send(i.mib_amostra || 'Sem amostra SNMP ainda. O agente 1.0.2 envia a amostra na primeira rodada após ser iniciado.');
   } catch(e) { res.status(500).type('text/plain').send(e.message); }
 });
+
+// ═════════ CONSUMO DIÁRIO DE PÁGINAS POR IMPRESSORA (a partir dos contadores gravados pelo monitor) ═════════
+// Usa só os contadores reais (nunca estima P&B × cor pelo toner). Dia sem leitura vira média, marcada como estimativa;
+// contador que diminui (troca/zeragem) é sinalizado; valor muito acima do normal é marcado como suspeito.
+function monConsumoDiario(leituras, tz, hojeIso){
+  tz = tz || 'America/Sao_Paulo';
+  const diaDe = t => new Date(t).toLocaleDateString('en-CA',{timeZone:tz});
+  const num = v => (v===null||v===undefined||v===''||!Number.isFinite(Number(v))) ? null : Number(v);
+  const porDia = new Map();
+  (leituras||[]).forEach(l=>{
+    let pb=num(l.pb), cor=num(l.cor); const tot=num(l.tot);
+    if(tot>0 && !pb && !cor){ pb=null; cor=null; }           // impressora sem divisão P&B/cor: só o total vale
+    if(tot===null && pb===null && cor===null) return;
+    porDia.set(diaDe(l.t),{pb,cor,tot});                        // a última leitura do dia (horário de Brasília) é a do dia
+  });
+  const dias=[...porDia.keys()].sort(), out=[];
+  const entre=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/864e5);
+  const mais=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+  for(let i=1;i<dias.length;i++){
+    const A=porDia.get(dias[i-1]), B=porDia.get(dias[i]), gap=entre(dias[i-1],dias[i]);
+    const temDiv = A.pb!==null && B.pb!==null && A.cor!==null && B.cor!==null;
+    const dpb = temDiv ? B.pb-A.pb : null, dcor = temDiv ? B.cor-A.cor : null;
+    const dtot = (A.tot!==null && B.tot!==null) ? B.tot-A.tot : (temDiv ? dpb+dcor : null);
+    if((dtot!==null&&dtot<0)||(dpb!==null&&dpb<0)||(dcor!==null&&dcor<0)){ out.push({dia:dias[i],pb:null,cor:null,total:null,base:'invalido',lacuna:0,aviso:'contador diminuiu (troca ou zeragem?)'}); continue; }
+    for(let k=1;k<=gap;k++){
+      const dia=mais(dias[i-1],k), parcial=(gap===1 && dia===hojeIso);
+      out.push({ dia, pb:temDiv?Math.round(dpb/gap):null, cor:temDiv?Math.round(dcor/gap):null, total:dtot===null?null:Math.round(dtot/gap),
+        base: gap>1?'media':(parcial?'parcial':'real'), lacuna: gap>1?gap:0,
+        aviso: gap>1?('média de '+gap+' dias sem leitura'):(parcial?'dia em andamento':'') });
+    }
+  }
+  const pos=out.map(x=>x.total).filter(v=>v>0).sort((a,b)=>a-b), med=pos.length?pos[Math.floor(pos.length/2)]:0, lim=Math.max(3000,med*8);
+  out.forEach(x=>{ if(x.total>lim){ x.suspeito=true; x.aviso=(x.aviso?x.aviso+'; ':'')+'valor muito acima do normal, confira a leitura'; } });
+  return { dias:out, tem_divisao:out.some(x=>x.pb!==null) };
+}
+app.get('/api/monitor/consumo-diario', requireAuth, async (req,res) => { try{
+  const { cliente_id, ip, serial } = req.query, dias=Math.min(90,Math.max(2,parseInt(req.query.dias)||30));
+  if(!cliente_id || (!ip && !serial)) return res.status(400).json({error:'Informe o cliente e a impressora.'});
+  const cli=await tenantCol('clientes',req).findOne({_id:new ObjectId(cliente_id)}); if(!cli) return res.status(404).json({error:'Cliente não encontrado.'});
+  if(!_telIdx){ _telIdx=true; try{ await col('monitor_telemetria').createIndex({cliente_id:1,created_at:1}); }catch(e){} }
+  const desde=new Date(Date.now()-(dias+2)*864e5).toISOString(), crit=serial?{serial:String(serial)}:{ip:String(ip)};
+  const docs=await col('monitor_telemetria').find({cliente_id:String(cliente_id),created_at:{$gte:desde},impressoras:{$elemMatch:crit}},{projection:{created_at:1,impressoras:{$elemMatch:crit}}}).sort({created_at:1}).toArray();
+  const lei=docs.map(d=>{ const i=(d.impressoras||[])[0]||{}; return {t:d.created_at,pb:i.paginas_pb,cor:i.paginas_color,tot:i.paginas_total}; });
+  const tz='America/Sao_Paulo', hoje=new Date().toLocaleDateString('en-CA',{timeZone:tz}), limite=new Date(Date.now()-dias*864e5).toLocaleDateString('en-CA',{timeZone:tz});
+  const r=monConsumoDiario(lei,tz,hoje); r.dias=r.dias.filter(x=>x.dia>=limite);
+  res.json({...r, leituras:lei.length, periodo_dias:dias});
+}catch(e){ res.status(500).json({error:e.message}); } });
 
 app.get('/api/monitor/historico', requireAuth, async (req,res) => {
   try {
