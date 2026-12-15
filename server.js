@@ -3176,5 +3176,57 @@ connectDB().then(async()=>{
     }
     if (orfas.length) console.log(`Portal: ${orfas.length} OS sem tenant_id corrigida(s).`);
   } catch(e) { console.error('Ajuste de OS do portal:', e.message); }
+  // ===== ETAPA 1 FINANCEIRO =====
+app.get('/api/dashboard/financeiro/kpis', requireAuth, requireFinanceiroAcesso, async (req,res) => {
+  try {
+    const mes = String(req.query.mes||'').slice(0,7);
+    const all = await tenantCol('financeiro', req).find().toArray();
+    const ant = new Date(mes+'-01'); ant.setMonth(ant.getMonth()-1);
+    const aa  = new Date(mes+'-01'); aa.setFullYear(aa.getFullYear()-1);
+    const antM = ant.toISOString().slice(0,7), aaM = aa.toISOString().slice(0,7);
+    const soma = (m,t)=>all.filter(l=>(l.data||'').slice(0,7)===m && l.tipo===t).reduce((s,l)=>s+(+l.valor||0),0);
+    const rec=soma(mes,'receita'), des=soma(mes,'despesa');
+    const cmp = (a,b)=>b>0 ? ((a-b)/b*100).toFixed(1) : null;
+    res.json({ mes, receita:rec, despesa:des, resultado:rec-des,
+      vsMesAnterior:{ receita:cmp(rec,soma(antM,'receita')), despesa:cmp(des,soma(antM,'despesa')) },
+      vsAnoAnterior:{ receita:cmp(rec,soma(aaM,'receita')), despesa:cmp(des,soma(aaM,'despesa')) } });
+  } catch(e){ res.status(500).json({ error:e.message }); }
+});
+app.get('/api/dashboard/financeiro/fluxo', requireAuth, requireFinanceiroAcesso, async (req,res) => {
+  try {
+    const mes = String(req.query.mes||'').slice(0,7);
+    const all = await tenantCol('financeiro', req).find().toArray();
+    const doMes = all.filter(l=>(l.data||'').slice(0,7)===mes);
+    const porCat = (tipo)=>doMes.filter(l=>l.tipo===tipo).reduce((o,l)=>{ const k=l.categoria||'Outros'; o[k]=(o[k]||0)+(+l.valor||0); return o; },{});
+    res.json({ mes, receitas:porCat('receita'), despesas:porCat('despesa') });
+  } catch(e){ res.status(500).json({ error:e.message }); }
+});
+app.get('/api/dashboard/financeiro/contas', requireAuth, requireFinanceiroAcesso, async (req,res) => {
+  try {
+    const mes = String(req.query.mes||'').slice(0,7);
+    const contas = await tenantCol('financeiro_contas', req).find().toArray();
+    const all = await tenantCol('financeiro', req).find().toArray();
+    res.json({ mes, contas: contas.map(c=>({ nome:c.nome, tipo:c.tipo, ativa:c.ativa!==false,
+      recebido: all.filter(l=>l.tipo==='receita' && l.conta_id===String(c._id) && (l.data||'').slice(0,7)===mes).reduce((s,l)=>s+(+l.valor||0),0),
+      pago:     all.filter(l=>l.tipo==='despesa' && l.conta_id===String(c._id) && (l.data||'').slice(0,7)===mes).reduce((s,l)=>s+(+l.valor||0),0)
+    }))});
+  } catch(e){ res.status(500).json({ error:e.message }); }
+});
+app.get('/api/dashboard/financeiro/resumo', requireAuth, requireFinanceiroAcesso, async (req,res) => {
+  try {
+    const mes = String(req.query.mes||'').slice(0,7);
+    const all = await tenantCol('financeiro', req).find().toArray();
+    const ant = new Date(mes+'-01'); ant.setMonth(ant.getMonth()-1);
+    const antM = ant.toISOString().slice(0,7);
+    const s = (m,t)=>all.filter(l=>(l.data||'').slice(0,7)===m && l.tipo===t).reduce((x,l)=>x+(+l.valor||0),0);
+    const rec=s(mes,'receita'), des=s(mes,'despesa'), recAnt=s(antM,'receita');
+    const vr = recAnt>0 ? ((rec-recAnt)/recAnt*100).toFixed(1) : null;
+    const cats = all.filter(l=>(l.data||'').slice(0,7)===mes && l.tipo==='despesa').reduce((o,l)=>{ const k=l.categoria||'Outros'; o[k]=(o[k]||0)+(+l.valor||0); return o; },{});
+    const maior = Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
+    res.json({ mes, receita:rec, despesa:des, resultado:rec-des, varReceita:vr, maiorCategoria:maior||null,
+      frase: rec>0 ? ('Em '+mes+': receita '+rec.toFixed(2)+', despesa '+des.toFixed(2)+', resultado '+(rec-des).toFixed(2)+(vr!==null?' ('+vr+'% vs mês anterior)':'')).replace(/\./g,',') : 'Sem receita em '+mes });
+  } catch(e){ res.status(500).json({ error:e.message }); }
+});
+// ===== FIM ETAPA 1 FINANCEIRO =====
   app.listen(PORT,()=>console.log(`Orion Print v4 MongoDB porta ${PORT}`));
 }).catch(e=>{console.error('Erro DB:',e);process.exit(1);});

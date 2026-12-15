@@ -2671,6 +2671,18 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
       <div class="fin-cfg-head"><div><div class="fin-cfg-title">Painéis</div><div class="fin-cfg-sub">Gráficos de cada processo do Financeiro, calculados com os dados já cadastrados. O que é previsão vem marcado como PREVISÃO.</div></div>
         <div style="display:flex;gap:8px;align-items:center"><select id="pn-n" onchange="renderFinPaineis()" style="height:34px;padding:0 10px;border:1px solid var(--bd);border-radius:7px;font-size:13px;background:var(--sf);color:var(--tx)"><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option></select><button class="btn btn-ghost btn-sm" onclick="_pnOk=false;renderFinPaineis()">↻ Atualizar</button></div></div>
       <div id="pn-corpo"></div>
+          <!-- ===== ETAPA 1 FINANCEIRO ===== -->
+    <div id="fin-painel-v2" style="margin-top:24px;border-top:2px dashed #cbd5e1;padding-top:20px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+        <div>
+          <div style="font-weight:700;font-size:15px;color:#0f1e3d">Painel interativo — Financeiro</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px">Filtro único (mês, conta, situação).</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="finV2Desligar()">Desligar</button>
+      </div>
+      <div id="finv2-conteudo">Carregando…</div>
+    </div>
+    <!-- ===== FIM ETAPA 1 FINANCEIRO ===== -->
     </div>
     <div id="fin-tab-lancamentos" style="display:none">
       <div class="card" style="padding:0"><div class="twrap"><table>

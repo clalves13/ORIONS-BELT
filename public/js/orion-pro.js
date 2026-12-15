@@ -38,7 +38,7 @@
     var p = n.parentNode; if (!p) return true;
     var t = p.nodeName; return t === 'SCRIPT' || t === 'STYLE' || t === 'TEXTAREA' || t === 'NOSCRIPT' || t === 'TITLE' || (p.closest && p.closest('[data-keep-emoji]'));
   }
-  function stripAll(s) { // tira emojis decorativos em qualquer posição do texto
+  function stripAll(s) {
     var out = '', i = 0, mudou = false;
     while (i < s.length) {
       var e = emojiEnd(s, i);
@@ -59,9 +59,9 @@
         if (eBotao) {
           var label = (p.getAttribute('title') || (L && WORD[keyOf(L.first)]) || '').trim();
           if (label) { n.nodeValue = label; }
-          return; // botão sem texto conhecido: mantém como está (não deixa botão em branco)
+          return;
         }
-        n.nodeValue = ''; p.classList.add('pro-empty'); return; // ícone solto: some
+        n.nodeValue = ''; p.classList.add('pro-empty'); return;
       }
     }
     n.nodeValue = rest;
@@ -96,7 +96,7 @@
       var novo = temaAtual() === 'escuro' ? 'claro' : 'escuro';
       try { localStorage.setItem(TEMA_KEY, novo); } catch (e) {}
       aplicarTema(novo);
-      if (typeof window.loadDash === 'function') { try { window.loadDash(); } catch (e) {} } // redesenha os gráficos com as cores do tema
+      if (typeof window.loadDash === 'function') { try { window.loadDash(); } catch (e) {} }
     };
     sub.parentNode.insertBefore(b, sub.nextSibling); aplicarTema(temaAtual());
   }
@@ -112,10 +112,10 @@
     if (!window.Chart || !Chart.register || window.__orionProCharts) return; window.__orionProCharts = true;
     Chart.register({
       id: 'orionPro',
-      afterInit: function (chart) { // rosquinhas clicáveis: OS abre a lista filtrada; suprimentos filtra o cliente
+      afterInit: function (chart) {
         var cv = chart.canvas, id = cv && cv.id;
         if (id !== 'chart-os-pizza' && id !== 'chart-toner-pizza') return;
-        cv.__proChart = chart;                // o gráfico é recriado a cada atualização: um único ouvinte usa sempre o atual
+        cv.__proChart = chart;
         if (cv.__proClick) return;
         cv.__proClick = true; cv.style.cursor = 'pointer';
         cv.addEventListener('click', function (ev) {
@@ -142,7 +142,6 @@
         var lg = (o.plugins.legend = o.plugins.legend || {}); lg.labels = Object.assign({}, lg.labels, { color: leg, boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: 'circle' });
         var tt = (o.plugins.tooltip = o.plugins.tooltip || {});
         Object.assign(tt, { backgroundColor: escuro ? '#0b1220' : '#1e293b', borderColor: 'rgba(148,163,184,.25)', borderWidth: 1, usePointStyle: true, boxWidth: 8, boxHeight: 8, cornerRadius: 6 });
-        // Paleta única + gradientes
         if (cfg.type === 'doughnut') {
           o.cutout = '78%';
           ds.forEach(function (d) {
@@ -165,7 +164,6 @@
     });
   }
 
-  /* ── Mini-gráficos de tendência (dados reais; últimas 8 semanas) ── */
   function semanas(n) {
     var h = new Date(); h.setHours(0, 0, 0, 0); var seg = new Date(h); seg.setDate(h.getDate() - ((h.getDay() + 6) % 7));
     var r = []; for (var i = n - 1; i >= 0; i--) { var d = new Date(seg); d.setDate(seg.getDate() - 7 * i); r.push(d); } return r;
@@ -224,3 +222,44 @@
   window.addEventListener('load', registrarGraficos);
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
+
+// ===== ETAPA 1 FINANCEIRO =====
+(function(){
+  function el(){ return document.getElementById('finv2-conteudo'); }
+  function fmt(v){ return 'R$ ' + (+v||0).toFixed(2).replace('.',','); }
+  function pct(v){ return v===null||v===undefined ? '—' : (v>0?'+':'') + v + '%'; }
+  window.finV2Desligar = function(){ var p=document.getElementById('fin-painel-v2'); if(p) p.style.display='none'; };
+  window.finV2Init = async function(){
+    var box = el(); if(!box) return;
+    var hoje = new Date(); var mes = hoje.getFullYear() + '-' + String(hoje.getMonth()+1).padStart(2,'0');
+    box.innerHTML = '<div style="color:#64748b;font-size:12px">Carregando painel…</div>';
+    try {
+      var r = await Promise.all([
+        api('GET','/api/dashboard/financeiro/kpis?mes='+mes),
+        api('GET','/api/dashboard/financeiro/contas?mes='+mes),
+        api('GET','/api/dashboard/financeiro/resumo?mes='+mes)
+      ]);
+      var kpi=r[0], cts=r[1], res=r[2];
+      var h = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:14px">';
+      h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Receita ('+mes+')</div><div class="finv2-kpi-v" style="color:#15803d">'+fmt(kpi.receita)+'</div><div class="finv2-kpi-s">'+(kpi.vsMesAnterior.receita!==null?pct(kpi.vsMesAnterior.receita)+' vs mês anterior':'sem comparação')+'</div></div>';
+      h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Despesa ('+mes+')</div><div class="finv2-kpi-v" style="color:#b91c1c">'+fmt(kpi.despesa)+'</div><div class="finv2-kpi-s">'+(kpi.vsMesAnterior.despesa!==null?pct(kpi.vsMesAnterior.despesa)+' vs mês anterior':'sem comparação')+'</div></div>';
+      h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Resultado</div><div class="finv2-kpi-v" style="color:'+(kpi.resultado>=0?'#15803d':'#b91c1c')+'">'+fmt(kpi.resultado)+'</div><div class="finv2-kpi-s">receita − despesa</div></div>';
+      h += '</div>';
+      h += '<div class="finv2-sec"><div class="finv2-sec-t">Resumo</div><div style="font-size:13px;line-height:1.6">'+(res.frase||'Sem dado.')+'</div></div>';
+      h += '<div class="finv2-sec"><div class="finv2-sec-t">Contas</div>';
+      if(cts.contas.length){
+        h += '<table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:6px">Conta</th><th style="text-align:right;padding:6px">Recebido</th><th style="text-align:right;padding:6px">Pago</th></tr></thead><tbody>';
+        cts.contas.forEach(function(c){ h += '<tr><td style="padding:6px">'+c.nome+(c.ativa?'':' (inativa)')+'</td><td style="text-align:right;padding:6px;color:#15803d">'+fmt(c.recebido)+'</td><td style="text-align:right;padding:6px;color:#b91c1c">'+fmt(c.pago)+'</td></tr>'; });
+        h += '</tbody></table>';
+      } else { h += '<div style="color:#64748b;font-size:12px">Nenhuma conta cadastrada.</div>'; }
+      h += '</div>';
+      box.innerHTML = h;
+    } catch(e){ box.innerHTML = '<div style="color:#b91c1c;font-size:12px">Erro: '+e.message+'</div>'; }
+  };
+  document.addEventListener('DOMContentLoaded', function(){ if(document.getElementById('fin-painel-v2')) finV2Init(); });
+  var orig = window.switchFinTab;
+  if(typeof orig === 'function'){
+    window.switchFinTab = function(tab){ orig(tab); if(tab==='paineis' && document.getElementById('fin-painel-v2')) finV2Init(); };
+  }
+})();
+// ===== FIM ETAPA 1 FINANCEIRO =====
