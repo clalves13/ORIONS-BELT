@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const multer  = require('multer');
 const cloudinary = require('cloudinary').v2;
 const streamifier = require('streamifier');
@@ -14,7 +14,7 @@ const https = require('https');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Rate limiting simples para rotas públicas (sem dependência externa)
+// Rate limiting simples para rotas pÃºblicas (sem dependÃªncia externa)
 const _rlMap = new Map();
 function rateLimit(maxReqs, windowMs) {
   return (req, res, next) => {
@@ -24,14 +24,14 @@ function rateLimit(maxReqs, windowMs) {
     if (now - entry.start > windowMs) { entry.count=1; entry.start=now; }
     else entry.count++;
     _rlMap.set(key, entry);
-    if (entry.count > maxReqs) return res.status(429).json({ error:'Muitas requisições. Tente novamente em instantes.' });
+    if (entry.count > maxReqs) return res.status(429).json({ error:'Muitas requisiÃ§Ãµes. Tente novamente em instantes.' });
     next();
   };
 }
 const rlPortal  = rateLimit(60,  60*1000);  // 60 req/min por IP (portal)
 const rlAgente  = rateLimit(10,  60*1000);  // 10 req/min por IP (agente/telemetria)
 const rlLogin   = rateLimit(10,  5*60*1000); // 10 tentativas de login a cada 5 min
-// ── Cloudinary ──
+// â”€â”€ Cloudinary â”€â”€
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key:     process.env.CLOUDINARY_API_KEY,
@@ -41,24 +41,24 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 
 const uploadExe = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } }); // 100MB para o OrionAgente.exe
 
 const MONGO_URI = process.env.MONGO_URI;
-if (!MONGO_URI) { console.error('❌ Variável MONGO_URI não configurada.'); process.exit(1); }
+if (!MONGO_URI) { console.error('âŒ VariÃ¡vel MONGO_URI nÃ£o configurada.'); process.exit(1); }
 const MASTER_HASH = bcrypt.hashSync(process.env.MASTER_PASSWORD || 'trocar_esta_senha', 10);
-if (!process.env.MASTER_PASSWORD) console.warn('⚠️  MASTER_PASSWORD não configurada — defina nas variáveis de ambiente.');
+if (!process.env.MASTER_PASSWORD) console.warn('âš ï¸  MASTER_PASSWORD nÃ£o configurada â€” defina nas variÃ¡veis de ambiente.');
 
 let db;
-const TENANT_PADRAO = 'default'; // primeiro tenant (sua própria empresa). Novos tenants (clientes do produto) ganham outro _id.
+const TENANT_PADRAO = 'default'; // primeiro tenant (sua prÃ³pria empresa). Novos tenants (clientes do produto) ganham outro _id.
 async function connectDB() {
   const client = new MongoClient(MONGO_URI);
   await client.connect();
   db = client.db('orion_at');
   console.log('MongoDB conectado!');
-  // Garante que sempre existe o tenant padrão, mesmo em bancos que já existiam antes do multi-tenant.
+  // Garante que sempre existe o tenant padrÃ£o, mesmo em bancos que jÃ¡ existiam antes do multi-tenant.
   await db.collection('tenants').updateOne(
     { _id: TENANT_PADRAO },
-    { $setOnInsert: { nome: 'Orion (empresa própria)', ativo: 1, created_at: new Date().toISOString() } },
+    { $setOnInsert: { nome: 'Orion (empresa prÃ³pria)', ativo: 1, created_at: new Date().toISOString() } },
     { upsert: true }
   );
-  // Seed admin apenas se não existir nenhum usuário no sistema
+  // Seed admin apenas se nÃ£o existir nenhum usuÃ¡rio no sistema
   const totalUsers = await db.collection('users').countDocuments();
   if (totalUsers === 0) {
     const adminPass = process.env.ADMIN_PASSWORD || 'admin123';
@@ -67,7 +67,7 @@ async function connectDB() {
       senha_hash: bcrypt.hashSync(adminPass,10),
       role:'admin', isMaster:false, ativo:1, tenant_id: TENANT_PADRAO, created_at: new Date().toISOString()
     });
-    console.log('Usuário admin criado (primeiro acesso).');
+    console.log('UsuÃ¡rio admin criado (primeiro acesso).');
   }
   // OS counter
   await db.collection('counter').updateOne({ _id:'os' }, { $setOnInsert:{ valor:0 } }, { upsert:true });
@@ -89,24 +89,24 @@ app.use(session({
   secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
   resave: false,
   saveUninitialized: false,
-  rolling: true, // renova o prazo a cada uso: só expira após 24h SEM atividade
+  rolling: true, // renova o prazo a cada uso: sÃ³ expira apÃ³s 24h SEM atividade
   store: MongoStore.create({ mongoUrl: MONGO_URI, dbName:'orion_at', collectionName:'sessions', ttl: 24*60*60, touchAfter: 15*60 }),
   cookie: { maxAge: 24*60*60*1000, secure: false, sameSite: 'lax' }
 }));
-// Contexto do tenant do usuário logado (usado pelo isolamento acima)
+// Contexto do tenant do usuÃ¡rio logado (usado pelo isolamento acima)
 app.use((req,res,next)=>{ const u=req.session&&req.session.user; if(!u) return next(); _als.run({ tid: u.tenant_id || TENANT_PADRAO }, next); });
 app.use('/dados', express.static(path.join(__dirname,'public','dados'),{maxAge:'1h'}));
 app.use(express.static(path.join(__dirname,'public')));
 
 const uid = () => new ObjectId().toString();
 const now = () => new Date().toISOString();
-// ─── ISOLAMENTO POR EMPRESA (tenant) EM TODAS AS COLEÇÕES ────────────────────────
-// Liga com a variável de ambiente TENANT_ISOLATION=1. Desligada (padrão) o comportamento é o de sempre.
-// Ligada, toda chamada col('x') feita DURANTE uma requisição de usuário logado passa a:
-//  - filtrar leituras/alterações/exclusões pelo tenant do usuário;
+// â”€â”€â”€ ISOLAMENTO POR EMPRESA (tenant) EM TODAS AS COLEÃ‡Ã•ES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Liga com a variÃ¡vel de ambiente TENANT_ISOLATION=1. Desligada (padrÃ£o) o comportamento Ã© o de sempre.
+// Ligada, toda chamada col('x') feita DURANTE uma requisiÃ§Ã£o de usuÃ¡rio logado passa a:
+//  - filtrar leituras/alteraÃ§Ãµes/exclusÃµes pelo tenant do usuÃ¡rio;
 //  - carimbar o tenant em toda escrita nova.
-// O tenant padrão (sua empresa) continua enxergando também os documentos antigos, que ainda não têm tenant_id.
-// Rotas sem sessão (agente de monitoramento, tarefas em segundo plano) não mudam.
+// O tenant padrÃ£o (sua empresa) continua enxergando tambÃ©m os documentos antigos, que ainda nÃ£o tÃªm tenant_id.
+// Rotas sem sessÃ£o (agente de monitoramento, tarefas em segundo plano) nÃ£o mudam.
 const { AsyncLocalStorage } = require('async_hooks');
 const _als = new AsyncLocalStorage();
 const ISOLAR_TENANT = process.env.TENANT_ISOLATION === '1';
@@ -136,14 +136,14 @@ const col = (name) => {
   return st ? _escopoTenant(c, st.tid) : c;
 };
 
-// ─── MULTI-TENANT ────────────────────────────────────────────────────────────
+// â”€â”€â”€ MULTI-TENANT â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Em vez de adicionar `tenant_id` manualmente em cada uma das ~170 chamadas de
-// col('...') espalhadas pelo arquivo (arriscado, fácil esquecer uma e vazar dado
+// col('...') espalhadas pelo arquivo (arriscado, fÃ¡cil esquecer uma e vazar dado
 // entre empresas), esse helper centraliza a regra: toda leitura filtra por
 // tenant_id, toda escrita carimba com tenant_id automaticamente.
 // Uso: troca `col('clientes')` por `tenantCol('clientes', req)` na rota.
 // Rotas que ainda usam `col()` direto continuam funcionando normalmente
-// (retrofit está sendo feito coleção por coleção, não tudo de uma vez).
+// (retrofit estÃ¡ sendo feito coleÃ§Ã£o por coleÃ§Ã£o, nÃ£o tudo de uma vez).
 function tenantCol(name, req) {
   const c = col(name);
   const tid = req?.session?.user?.tenant_id || TENANT_PADRAO;
@@ -159,47 +159,47 @@ function tenantCol(name, req) {
     deleteMany:      (filtro={}, ...r) => c.deleteMany(comTenant(filtro), ...r),
     countDocuments:  (filtro={}, ...r) => c.countDocuments(comTenant(filtro), ...r),
     aggregate:       (pipeline=[], ...r) => c.aggregate([{ $match: { tenant_id: tid } }, ...pipeline], ...r),
-    // Acesso à coleção crua, para casos que precisem de algo fora do padrão acima —
-    // usar com cuidado, sem esse helper o isolamento por tenant não é automático.
+    // Acesso Ã  coleÃ§Ã£o crua, para casos que precisem de algo fora do padrÃ£o acima â€”
+    // usar com cuidado, sem esse helper o isolamento por tenant nÃ£o Ã© automÃ¡tico.
     _raw: c,
   };
 }
-// ──────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-function requireAuth(req,res,next){ if(req.session.user)return next(); res.status(401).json({error:'Não autenticado'}); }
+function requireAuth(req,res,next){ if(req.session.user)return next(); res.status(401).json({error:'NÃ£o autenticado'}); }
 function requireAdmin(req,res,next){ if(req.session.user&&(req.session.user.role==='admin'||req.session.user.isMaster))return next(); res.status(403).json({error:'Acesso negado'}); }
-// Restrito ao usuário coringa "master" — nem admin comum passa. Usado no simulador
-// do monitor, que é ferramenta interna de teste, não algo para clientes/equipe.
+// Restrito ao usuÃ¡rio coringa "master" â€” nem admin comum passa. Usado no simulador
+// do monitor, que Ã© ferramenta interna de teste, nÃ£o algo para clientes/equipe.
 function requireMaster(req,res,next){ if(req.session.user&&req.session.user.isMaster)return next(); res.status(403).json({error:'Acesso negado'}); }
 
 
 // PERFIS DE ACESSO
 const PERFIS = {
   admin:          { label:'Administrador', modulos:['dashboard','os','lab','historico','estoque','supr-cli','clientes','tecnicos','usuarios','logistica'] },
-  tecnico:        { label:'Técnico',       modulos:['dashboard','os','lab','historico','estoque','supr-cli','clientes'] },
-  logistica:      { label:'Logística',     modulos:['dashboard','logistica','clientes'] },
+  tecnico:        { label:'TÃ©cnico',       modulos:['dashboard','os','lab','historico','estoque','supr-cli','clientes'] },
+  logistica:      { label:'LogÃ­stica',     modulos:['dashboard','logistica','clientes'] },
   rh:             { label:'RH',            modulos:['dashboard','tecnicos','usuarios'] },
   financeiro:     { label:'Financeiro',    modulos:['dashboard','os','historico','logistica'] },
   comercial:      { label:'Comercial',     modulos:['dashboard','os','historico','clientes'] },
   administrativo: { label:'Administrativo',modulos:['dashboard','os','lab','historico','estoque','supr-cli','clientes','logistica'] },
-  // Perfil de demonstração: mostra os módulos operacionais (o "produto" em si), mas nunca:
-  // usuários (gestão de acesso), financeiro (dinheiro real da empresa), técnicos (dados da equipe)
-  // e contratos (valores de contrato/MRR real). Além disso, é 100% somente-leitura — ver middleware
+  // Perfil de demonstraÃ§Ã£o: mostra os mÃ³dulos operacionais (o "produto" em si), mas nunca:
+  // usuÃ¡rios (gestÃ£o de acesso), financeiro (dinheiro real da empresa), tÃ©cnicos (dados da equipe)
+  // e contratos (valores de contrato/MRR real). AlÃ©m disso, Ã© 100% somente-leitura â€” ver middleware
   // bloqueiaEscritaDemo logo abaixo, que barra qualquer POST/PUT/DELETE para esse perfil no backend
-  // (não depende só de esconder botão na tela, que poderia ser burlado chamando a API direto).
-  demo:           { label:'Demonstração',  modulos:['dashboard','os','lab','historico','estoque','supr-cli','clientes','equipamentos','agenda','logistica','relatorios','notificacoes','financeiro'] },
+  // (nÃ£o depende sÃ³ de esconder botÃ£o na tela, que poderia ser burlado chamando a API direto).
+  demo:           { label:'DemonstraÃ§Ã£o',  modulos:['dashboard','os','lab','historico','estoque','supr-cli','clientes','equipamentos','agenda','logistica','relatorios','notificacoes','financeiro'] },
 };
 app.get('/api/perfis', requireAuth, (req,res) => {
   res.json(Object.entries(PERFIS).map(([k,v])=>({value:k, label:v.label, modulos:v.modulos})));
 });
 
-// Bloqueia qualquer ação de escrita (criar/editar/excluir) para o perfil "demo", no backend —
-// garante que a restrição vale de verdade, mesmo que alguém tente chamar a API diretamente,
-// não só quando usa a tela normal. Fica antes de todas as rotas de API.
+// Bloqueia qualquer aÃ§Ã£o de escrita (criar/editar/excluir) para o perfil "demo", no backend â€”
+// garante que a restriÃ§Ã£o vale de verdade, mesmo que alguÃ©m tente chamar a API diretamente,
+// nÃ£o sÃ³ quando usa a tela normal. Fica antes de todas as rotas de API.
 function bloqueiaEscritaDemo(req,res,next){
   const u = req.session && req.session.user;
   if (u && u.perfil === 'demo' && req.method !== 'GET' && req.path !== '/logout') {
-    return res.status(403).json({ error: 'Perfil de demonstração: somente visualização, sem permissão para criar, editar ou excluir.' });
+    return res.status(403).json({ error: 'Perfil de demonstraÃ§Ã£o: somente visualizaÃ§Ã£o, sem permissÃ£o para criar, editar ou excluir.' });
   }
   next();
 }
@@ -209,26 +209,26 @@ app.use('/api', bloqueiaEscritaDemo);
 app.post('/api/login', rlLogin, async (req,res) => {
   try {
     const {login,senha} = req.body;
-    // Master (coringa) — sempre funciona via variável de ambiente, nunca é apagado
+    // Master (coringa) â€” sempre funciona via variÃ¡vel de ambiente, nunca Ã© apagado
     if (login==='master' && bcrypt.compareSync(senha||'', MASTER_HASH)) {
       req.session.user = {id:'master',login:'master',nome:'Master Admin',role:'admin',perfil:'admin',isMaster:true,tenant_id:TENANT_PADRAO};
       return res.json({ok:true,user:req.session.user});
     }
-    // Todos os outros usuários (incluindo admin) — consulta o banco
+    // Todos os outros usuÃ¡rios (incluindo admin) â€” consulta o banco
     const user = await col('users').findOne({login, ativo:1});
-    if (!user||!bcrypt.compareSync(senha||'',user.senha_hash)) return res.status(401).json({error:'Usuário ou senha incorretos'});
+    if (!user||!bcrypt.compareSync(senha||'',user.senha_hash)) return res.status(401).json({error:'UsuÃ¡rio ou senha incorretos'});
     await col('users').updateOne({_id:user._id},{$set:{ultimo_acesso:now()}});
     req.session.user = {id:user._id.toString(),login:user.login,nome:user.nome,role:user.role,perfil:user.perfil||user.role,isMaster:!!user.isMaster,tenant_id:user.tenant_id||TENANT_PADRAO};
     res.json({ok:true,user:req.session.user});
   } catch(e){res.status(500).json({error:e.message});}
 });
 app.post('/api/logout',(req,res)=>{req.session.destroy();res.json({ok:true});});
-app.get('/api/me',(req,res)=>{ if(!req.session.user)return res.status(401).json({error:'Não autenticado'}); res.json(req.session.user); });
+app.get('/api/me',(req,res)=>{ if(!req.session.user)return res.status(401).json({error:'NÃ£o autenticado'}); res.json(req.session.user); });
 
 // USERS
 app.get('/api/users', requireAuth, requireAdmin, async (req,res) => {
   const u = await col('users').find().toArray();
-  // Nunca expõe usuários coringas (dev/master) nem hash de senha
+  // Nunca expÃµe usuÃ¡rios coringas (dev/master) nem hash de senha
   res.json(u
     .filter(x=>x.login!=='dev'&&x.login!=='master')
     .map(x=>({id:x._id.toString(),login:x.login,nome:x.nome,role:x.role,perfil:x.perfil||x.role,ativo:x.ativo,email:x.email||'',wpp:x.wpp||'',ultimo_acesso:x.ultimo_acesso||''})));
@@ -236,19 +236,19 @@ app.get('/api/users', requireAuth, requireAdmin, async (req,res) => {
 app.post('/api/users', requireAuth, requireAdmin, async (req,res) => {
   try {
     const b=req.body;
-    if(!b.nome||!b.login||!b.senha) return res.status(400).json({error:'Campos obrigatórios'});
-    if(await col('users').findOne({login:b.login})) return res.status(400).json({error:'Login já existe'});
+    if(!b.nome||!b.login||!b.senha) return res.status(400).json({error:'Campos obrigatÃ³rios'});
+    if(await col('users').findOne({login:b.login})) return res.status(400).json({error:'Login jÃ¡ existe'});
     await col('users').insertOne({
       login:b.login,nome:b.nome,senha_hash:bcrypt.hashSync(b.senha,10),
       role:b.role||'tecnico',perfil:b.perfil||b.role||'tecnico',
       ativo:b.ativo??1,email:b.email||'',wpp:b.wpp||'',created_at:now(),
-      tenant_id: req.session.user.tenant_id || TENANT_PADRAO // herda do admin que está criando
+      tenant_id: req.session.user.tenant_id || TENANT_PADRAO // herda do admin que estÃ¡ criando
     });
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message});}
 });
 app.put('/api/users/:id', requireAuth, async (req,res) => {
-  // Permite que o próprio usuário atualize senha_temp (recovery), admin atualiza tudo
+  // Permite que o prÃ³prio usuÃ¡rio atualize senha_temp (recovery), admin atualiza tudo
   try {
     const b=req.body;
     const upd={};
@@ -279,7 +279,7 @@ app.post('/api/tecnicos', requireAuth, async (req,res) => {
     const b=req.body;
     await col('tecnicos').insertOne({
       nome:b.nome,tel:b.tel||'',email:b.email||'',cpf:b.cpf||'',admissao:b.admissao||'',
-      nivel:b.nivel||'Téc. Júnior',funcao:b.funcao||'Técnico de Campo',
+      nivel:b.nivel||'TÃ©c. JÃºnior',funcao:b.funcao||'TÃ©cnico de Campo',
       status:b.status||'Ativo',salario:+(b.salario||0),
       end:b.end||'',cidade:b.cidade||'',cep:b.cep||'',estado:b.estado||'',bairro:b.bairro||'',
       obs:b.obs||'',foto:b.foto||'',created_at:now()
@@ -292,7 +292,7 @@ app.put('/api/tecnicos/:id', requireAuth, async (req,res) => {
     const b=req.body;
     await col('tecnicos').updateOne({_id:new ObjectId(req.params.id)},{$set:{
       nome:b.nome,tel:b.tel||'',email:b.email||'',cpf:b.cpf||'',admissao:b.admissao||'',
-      nivel:b.nivel||'Téc. Júnior',funcao:b.funcao||'Técnico de Campo',
+      nivel:b.nivel||'TÃ©c. JÃºnior',funcao:b.funcao||'TÃ©cnico de Campo',
       status:b.status||'Ativo',salario:+(b.salario||0),
       end:b.end||'',cidade:b.cidade||'',cep:b.cep||'',estado:b.estado||'',bairro:b.bairro||'',
       obs:b.obs||'',foto:b.foto||''
@@ -304,7 +304,7 @@ app.delete('/api/tecnicos/:id', requireAuth, async (req,res) => { try{await col(
 
 // CLIENTES
 app.get('/api/clientes', requireAuth, async (req,res) => { const d=await tenantCol('clientes', req).find().toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
-// Campos fiscais e personalizados do cliente (tipo, CPF/CNPJ, IE, endereço completo, campos dinâmicos)
+// Campos fiscais e personalizados do cliente (tipo, CPF/CNPJ, IE, endereÃ§o completo, campos dinÃ¢micos)
 const clienteExtra = b => ({
   tipo_pessoa: b.tipo_pessoa==='PF'?'PF':'PJ',
   doc: String(b.doc||'').replace(/\D/g,'').slice(0,14),
@@ -320,20 +320,20 @@ app.put('/api/clientes/:id', requireAuth, async (req,res) => { try{const b=req.b
 app.delete('/api/clientes/:id', requireAuth, async (req,res) => { try{await tenantCol('clientes', req).deleteOne({_id:new ObjectId(req.params.id)}); await tenantCol('equipamentos', req).deleteMany({cliente_id:req.params.id}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
 // EQUIPAMENTOS
-// Migração: converte OS com num numérico para formato OS-YYYY-NNNN
+// MigraÃ§Ã£o: converte OS com num numÃ©rico para formato OS-YYYY-NNNN
 app.post('/api/admin/migrar-os-num', requireAuth, requireAdmin, async (req,res) => {
   try {
     const ordens = await tenantCol('ordens', req).find().toArray();
     let corrigidas = 0;
     for (const o of ordens) {
-      // Só corrige se o num for número puro (ex: 4) ou string numérica
+      // SÃ³ corrige se o num for nÃºmero puro (ex: 4) ou string numÃ©rica
       if (typeof o.num === 'number' || (typeof o.num === 'string' && /^\d+$/.test(o.num.trim()))) {
         const n = parseInt(o.num);
         // Pega o ano da data de abertura ou ano atual
         const ano = o.data_ab ? o.data_ab.slice(0,4) : new Date().getFullYear();
         const novoNum = `OS-${ano}-${String(n).padStart(4,'0')}`;
         await tenantCol('ordens', req).updateOne({_id:o._id}, {$set:{num: novoNum}});
-        // Atualiza também no histórico
+        // Atualiza tambÃ©m no histÃ³rico
         await col('historico').updateMany({os_num: o.num}, {$set:{num: novoNum, os_num: novoNum}});
         corrigidas++;
       }
@@ -344,21 +344,21 @@ app.post('/api/admin/migrar-os-num', requireAuth, requireAdmin, async (req,res) 
 
 app.get('/api/equipamentos', requireAuth, async (req,res) => { const d=await tenantCol('equipamentos', req).find().toArray(); const _mm=await eqMonitorMap(d); res.json(d.map(x=>({...x,id:x._id.toString(),monitor:_mm(x)}))); });
 app.get('/api/equipamentos/cliente/:cid', requireAuth, async (req,res) => { const d=await tenantCol('equipamentos', req).find({cliente_id:req.params.cid}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
-// ─── SITUAÇÃO DO EQUIPAMENTO: fluxo de movimentação e histórico ────────────────────
-// No cliente → (baixa) → Disponível → (revisão) → Em estoque → (instalação) → No cliente
-// Qualquer situação, exceto Baixado, pode ir para Em manutenção (laboratório) ou Baixado (Sucata/Descarte).
+// â”€â”€â”€ SITUAÃ‡ÃƒO DO EQUIPAMENTO: fluxo de movimentaÃ§Ã£o e histÃ³rico â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// No cliente â†’ (baixa) â†’ DisponÃ­vel â†’ (revisÃ£o) â†’ Em estoque â†’ (instalaÃ§Ã£o) â†’ No cliente
+// Qualquer situaÃ§Ã£o, exceto Baixado, pode ir para Em manutenÃ§Ã£o (laboratÃ³rio) ou Baixado (Sucata/Descarte).
 const EQ_FLUXO = {
-  'No cliente':    ['Disponível'],
-  'Disponível':    ['Em manutenção','Em estoque','Baixado'],
-  'Em manutenção': ['Disponível','Em estoque','Baixado'],
-  'Em estoque':    ['No cliente','Em manutenção','Baixado'],
+  'No cliente':    ['DisponÃ­vel'],
+  'DisponÃ­vel':    ['Em manutenÃ§Ã£o','Em estoque','Baixado'],
+  'Em manutenÃ§Ã£o': ['DisponÃ­vel','Em estoque','Baixado'],
+  'Em estoque':    ['No cliente','Em manutenÃ§Ã£o','Baixado'],
   'Baixado':       []
 };
 async function eqMoverImpl(ec, baixCol, usuario, id, b) {
   const eq = await ec.findOne({ _id:new ObjectId(id) });
-  if (!eq) { const e=new Error('Equipamento não encontrado'); e.status=404; throw e; }
+  if (!eq) { const e=new Error('Equipamento nÃ£o encontrado'); e.status=404; throw e; }
   const de = eq.localizacao_status || eq.status || 'No cliente', para = b.destino;
-  if (!(EQ_FLUXO[de]||[]).includes(para)) { const e=new Error(`Movimentação não permitida: ${de} → ${para||'?'}`); e.status=400; throw e; }
+  if (!(EQ_FLUXO[de]||[]).includes(para)) { const e=new Error(`MovimentaÃ§Ã£o nÃ£o permitida: ${de} â†’ ${para||'?'}`); e.status=400; throw e; }
   const hoje = new Date().toISOString().slice(0,10);
   const set = { localizacao_status:para, status:para };
   if (para === 'No cliente') {
@@ -366,7 +366,7 @@ async function eqMoverImpl(ec, baixCol, usuario, id, b) {
     set.cliente_id = b.cliente_id; set.data_inst = b.data || hoje;
   } else if (de === 'No cliente') { set.cliente_anterior_id = eq.cliente_id || ''; set.cliente_id = ''; }
   if (para === 'Baixado') {
-    if (!['Sucata','Descarte'].includes(b.tipo_baixa)) { const e=new Error('Informe se a baixa é Sucata ou Descarte'); e.status=400; throw e; }
+    if (!['Sucata','Descarte'].includes(b.tipo_baixa)) { const e=new Error('Informe se a baixa Ã© Sucata ou Descarte'); e.status=400; throw e; }
     await baixCol.insertOne({ data:hoje, nome:eq.nome||'', marca:eq.marca||'', modelo:eq.modelo||'', nserie:eq.nserie||'', contador_final:eq.contador||'', motivo:b.motivo||'', destino:b.tipo_baixa, os_id:'', lab_id:'', pecas_aproveitadas:'', obs:b.obs||'', equipamento_id:id, created_at:now() });
   }
   const mov = { data:now(), de, para, motivo:b.motivo||'', obs:b.obs||'', tipo_baixa:b.tipo_baixa||'', usuario:usuario||'', cliente_id:(set.cliente_id!==undefined?set.cliente_id:(eq.cliente_id||'')) };
@@ -377,21 +377,21 @@ app.post('/api/equipamentos/:id/mover', requireAuth, async (req,res) => {
   try { const u=req.session.user||{}; res.json({ ok:true, ...(await eqMoverImpl(tenantCol('equipamentos',req), col('eq_baixados'), u.nome||u.login, req.params.id, req.body||{})) }); }
   catch(e){ res.status(e.status||500).json({ error:e.message }); }
 });
-// Baixa do cliente: equipamentos voltam como Disponíveis (aguardam revisão) e os contratos ativos são encerrados
+// Baixa do cliente: equipamentos voltam como DisponÃ­veis (aguardam revisÃ£o) e os contratos ativos sÃ£o encerrados
 app.post('/api/clientes/:id/baixar', requireAuth, async (req,res) => {
   try {
     const cid=req.params.id, b=req.body||{}, u=req.session.user||{}, ec=tenantCol('equipamentos',req);
     const eqs=await ec.find({ cliente_id:cid, $or:[{localizacao_status:'No cliente'},{localizacao_status:{$exists:false}}] }).toArray();
-    for (const e of eqs) await eqMoverImpl(ec, col('eq_baixados'), u.nome||u.login, e._id.toString(), { destino:'Disponível', motivo:b.motivo||'Baixa do cliente' });
+    for (const e of eqs) await eqMoverImpl(ec, col('eq_baixados'), u.nome||u.login, e._id.toString(), { destino:'DisponÃ­vel', motivo:b.motivo||'Baixa do cliente' });
     const r=await col('contratos').updateMany({ cliente_id:cid, status:{ $ne:'Encerrado' } }, { $set:{ status:'Encerrado', encerrado_em:now(), motivo_encerramento:b.motivo||'Baixa do cliente' } });
     await tenantCol('clientes',req).updateOne({ _id:new ObjectId(cid) }, { $set:{ status:'Inativo', data_baixa:now(), motivo_baixa:b.motivo||'' } });
     res.json({ ok:true, equipamentos:eqs.length, contratos:r.modifiedCount||0 });
   } catch(e){ res.status(500).json({ error:e.message }); }
 });
-// ─── ENCERRAR CONTRATO: devolve SÓ os equipamentos desse contrato ───────────────────
-// Libera como "Disponível" (aguardando revisão) os equipamentos do contrato que estão "No cliente".
-// Vínculo: itens[].equipamento_id; para contratos antigos (sem id), cai para o nº de série dentro do mesmo cliente.
-// Equipamento que também consta em OUTRO contrato ainda ativo do mesmo cliente é mantido no cliente.
+// â”€â”€â”€ ENCERRAR CONTRATO: devolve SÃ“ os equipamentos desse contrato â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Libera como "DisponÃ­vel" (aguardando revisÃ£o) os equipamentos do contrato que estÃ£o "No cliente".
+// VÃ­nculo: itens[].equipamento_id; para contratos antigos (sem id), cai para o nÂº de sÃ©rie dentro do mesmo cliente.
+// Equipamento que tambÃ©m consta em OUTRO contrato ainda ativo do mesmo cliente Ã© mantido no cliente.
 async function ctLiberarEquipamentos(ec, ct, usuario, motivo) {
   const cid = String(ct.cliente_id || '');
   const norm = s => String(s || '').trim().toLowerCase();
@@ -414,13 +414,13 @@ async function ctLiberarEquipamentos(ec, ct, usuario, motivo) {
     achadas.add(String(e._id)); if (norm(e.nserie)) achadas.add('s:' + norm(e.nserie));
     const desc = { id:String(e._id), nome:e.nome || '', marca:e.marca || '', modelo:e.modelo || '', serie:e.nserie || '' };
     const st = e.localizacao_status || e.status || 'No cliente';
-    if (st !== 'No cliente') continue; // já foi movido (manutenção, estoque, baixado…): não mexe
+    if (st !== 'No cliente') continue; // jÃ¡ foi movido (manutenÃ§Ã£o, estoque, baixadoâ€¦): nÃ£o mexe
     if (outrosAtivos.some(k => pertence(k, e))) { out.mantidos.push(desc); continue; }
-    try { await eqMoverImpl(ec, col('eq_baixados'), usuario, String(e._id), { destino:'Disponível', motivo:motivo || 'Encerramento de contrato' }); out.liberados.push(desc); }
+    try { await eqMoverImpl(ec, col('eq_baixados'), usuario, String(e._id), { destino:'DisponÃ­vel', motivo:motivo || 'Encerramento de contrato' }); out.liberados.push(desc); }
     catch (err) { out.falhas.push({ ...desc, erro:err.message }); }
   }
   meu.itens.forEach(i => {
-    if (i.equipamento_id || !norm(i.serie) || achadas.has('s:' + norm(i.serie))) return; // só itens antigos (sem id) que não achamos no cadastro
+    if (i.equipamento_id || !norm(i.serie) || achadas.has('s:' + norm(i.serie))) return; // sÃ³ itens antigos (sem id) que nÃ£o achamos no cadastro
     out.sem_vinculo.push({ marca:i.marca || '', modelo:i.modelo || '', serie:i.serie || '' });
   });
   return out;
@@ -429,8 +429,8 @@ app.post('/api/contratos/:id/encerrar', requireAuth, async (req,res) => {
   try {
     const b = req.body || {}, u = req.session.user || {};
     const ct = await col('contratos').findOne({ _id:new ObjectId(req.params.id) });
-    if (!ct) return res.status(404).json({ error:'Contrato não encontrado.' });
-    if (['Encerrado','Cancelado'].includes(ct.status)) return res.status(400).json({ error:'Este contrato já está ' + ct.status.toLowerCase() + '.' });
+    if (!ct) return res.status(404).json({ error:'Contrato nÃ£o encontrado.' });
+    if (['Encerrado','Cancelado'].includes(ct.status)) return res.status(400).json({ error:'Este contrato jÃ¡ estÃ¡ ' + ct.status.toLowerCase() + '.' });
     const motivo = String(b.motivo || 'Encerramento de contrato').slice(0,200);
     const r = await ctLiberarEquipamentos(tenantCol('equipamentos', req), ct, u.nome || u.login, motivo);
     await col('contratos').updateOne({ _id:ct._id }, { $set:{ status:'Encerrado', encerrado_em:now(), motivo_encerramento:motivo } });
@@ -465,11 +465,11 @@ app.put('/api/ordens/:id', requireAuth, async (req,res) => {
     const cliSnap = b.clienteId ? await tenantCol('clientes', req).findOne({_id:new ObjectId(b.clienteId)}) : null;
     const tecSnap = b.tecnicoId ? await col('tecnicos').findOne({_id:new ObjectId(b.tecnicoId)}) : null;
     await tenantCol('ordens', req).updateOne({_id:new ObjectId(req.params.id)},{$set:{data_ab:b.dataAb,tecnico_id:b.tecnicoId||'',tecnico_nome:tecSnap?.nome||'',cliente_id:b.clienteId,cliente_nome:cliSnap?.nome||'',contato:b.contato||'',tel:b.tel||'',end_logradouro:b.end||'',cep:b.cep||'',cidade:b.cidade||'',uf:b.uf||'',equip_id:b.equipId||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||'',defeito:b.defeito||'',procedimento:b.procedimento||'',pecas:b.pecas||'',obs:b.obs||'',data_chamado:b.dataChamado||'',data_atend:b.dataAtend||'',hora_chegada:b.horaChegada||'',hora_saida:b.horaSaida||'',viag:b.viag||0,alim:b.alim||0,hosp:b.hosp||0,comb:b.comb||0,ped:b.ped||0,outros:b.outros||0,total_os:total,status:b.status||'Aberta',checklist:Array.isArray(b.checklist)?b.checklist:[],sig_tec:b.sig_tec||'',sig_cli:b.sig_cli||'',tipo:b.tipo||'',sla_prazo:b.sla_prazo||'',sla_deadline:b.sla_deadline||null,origem:b.origem||'sistema'}});
-    if(old&&old.status!=='Concluída'&&b.status==='Concluída'){
+    if(old&&old.status!=='ConcluÃ­da'&&b.status==='ConcluÃ­da'){
       const os=await tenantCol('ordens', req).findOne({_id:new ObjectId(req.params.id)});
       const cli=await tenantCol('clientes', req).findOne({_id:new ObjectId(os.cliente_id)});
       const tec=os.tecnico_id?await col('tecnicos').findOne({_id:new ObjectId(os.tecnico_id)}):null;
-      await col('historico').insertOne({tipo:'atendimento',os_id:os._id.toString(),num:os.num,os_num:os.num,cliente_id:os.cliente_id||'',tecnico_id:os.tecnico_id||'',equip_id:os.equip_id||'',data:b.dataAtend||b.dataAb||os.data_ab||'',data_atend:b.dataAtend||os.data_atend||'',data_ab:os.data_ab||'',cliente:cli?.nome||'',tecnico:tec?.nome||'',modelo:os.modelo||'',nserie:os.nserie||'',contador:os.contador||'',defeito:os.defeito||'',procedimento:b.procedimento||os.procedimento||'',pecas:b.pecas||os.pecas||'',status:'Concluída',total_os:total,total:total,retrabalho:false,created_at:now()});
+      await col('historico').insertOne({tipo:'atendimento',os_id:os._id.toString(),num:os.num,os_num:os.num,cliente_id:os.cliente_id||'',tecnico_id:os.tecnico_id||'',equip_id:os.equip_id||'',data:b.dataAtend||b.dataAb||os.data_ab||'',data_atend:b.dataAtend||os.data_atend||'',data_ab:os.data_ab||'',cliente:cli?.nome||'',tecnico:tec?.nome||'',modelo:os.modelo||'',nserie:os.nserie||'',contador:os.contador||'',defeito:os.defeito||'',procedimento:b.procedimento||os.procedimento||'',pecas:b.pecas||os.pecas||'',status:'ConcluÃ­da',total_os:total,total:total,retrabalho:false,created_at:now()});
     }
     // Notifica portal do cliente em tempo real
     try { const _osUpd=await tenantCol('ordens', req).findOne({_id:new ObjectId(req.params.id)}); if(_osUpd?.cliente_id) notificarPortalCliente(_osUpd.cliente_id,'os_atualizada',{id:req.params.id,status:_osUpd.status,num:_osUpd.num,procedimento:_osUpd.procedimento||''}); } catch(_){}
@@ -478,7 +478,7 @@ app.put('/api/ordens/:id', requireAuth, async (req,res) => {
 });
 app.delete('/api/ordens/:id', requireAuth, async (req,res) => { try{await tenantCol('ordens', req).deleteOne({_id:new ObjectId(req.params.id)}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
-// Histórico técnico de um equipamento (por nserie ou equip_id)
+// HistÃ³rico tÃ©cnico de um equipamento (por nserie ou equip_id)
 app.get('/api/historico-tecnico', requireAuth, async (req,res) => {
   try {
     const { nserie, equip_id, cliente_id } = req.query;
@@ -495,7 +495,7 @@ app.get('/api/historico-tecnico', requireAuth, async (req,res) => {
       status: o.status, tipo: o.tipo||'',
       defeito: o.defeito||'', procedimento: o.procedimento||'',
       pecas: o.pecas||'', obs: o.obs||'',
-      tecnico_nome: tecnicos.find(t=>t._id.toString()===o.tecnico_id)?.nome||'—',
+      tecnico_nome: tecnicos.find(t=>t._id.toString()===o.tecnico_id)?.nome||'â€”',
       contador: o.contador||'', total_os: o.total_os||0,
       sla_prazo: o.sla_prazo||'', sla_deadline: o.sla_deadline||null,
     })));
@@ -503,25 +503,25 @@ app.get('/api/historico-tecnico', requireAuth, async (req,res) => {
 });
 
 
-// LABORATÓRIO — BANCADA
+// LABORATÃ“RIO â€” BANCADA
 app.get('/api/laboratorio', requireAuth, async (req,res) => { const d=await col('laboratorio').find().sort({data_entrada:-1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
 app.post('/api/laboratorio', requireAuth, async (req,res) => {
   try {
     const b=req.body; const total=(b.gPecas||0)+(b.gSupr||0)+(b.gOutros||0);
-    const r=await col('laboratorio').insertOne({data_entrada:b.dataEntrada,data_saida:b.dataSaida||'',tecnico_id:b.tecnicoId||'',os_id:b.osId||'',origem:b.origem||'campo',nome:b.nome,equipamento_id:b.equipamentoId||'',marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_entrada:b.contadorEntrada||'',contador_saida:b.contadorSaida||'',tipo_manutencao:b.tipoManutencao||'Corretiva',tempo_horas:b.tempoHoras||0,problemas:b.problemas||'',procedimento:b.procedimento||'',pecas_retiradas:b.pecasRetiradas||'',obs_retiradas:b.obsRetiradas||'',escopo:b.escopo||[],g_pecas:b.gPecas||0,g_supr:b.gSupr||0,g_outros:b.gOutros||0,total,checklist:b.checklist||[],status:b.status||'Em análise',status_final:b.statusFinal||'',obs:b.obs||'',created_at:now()});
+    const r=await col('laboratorio').insertOne({data_entrada:b.dataEntrada,data_saida:b.dataSaida||'',tecnico_id:b.tecnicoId||'',os_id:b.osId||'',origem:b.origem||'campo',nome:b.nome,equipamento_id:b.equipamentoId||'',marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_entrada:b.contadorEntrada||'',contador_saida:b.contadorSaida||'',tipo_manutencao:b.tipoManutencao||'Corretiva',tempo_horas:b.tempoHoras||0,problemas:b.problemas||'',procedimento:b.procedimento||'',pecas_retiradas:b.pecasRetiradas||'',obs_retiradas:b.obsRetiradas||'',escopo:b.escopo||[],g_pecas:b.gPecas||0,g_supr:b.gSupr||0,g_outros:b.gOutros||0,total,checklist:b.checklist||[],status:b.status||'Em anÃ¡lise',status_final:b.statusFinal||'',obs:b.obs||'',created_at:now()});
     res.json({ok:true,id:r.insertedId.toString()});
   }catch(e){res.status(500).json({error:e.message});}
 });
 app.put('/api/laboratorio/:id', requireAuth, async (req,res) => {
   try {
     const b=req.body; const total=(b.gPecas||0)+(b.gSupr||0)+(b.gOutros||0);
-    await col('laboratorio').updateOne({_id:new ObjectId(req.params.id)},{$set:{data_entrada:b.dataEntrada,data_saida:b.dataSaida||'',tecnico_id:b.tecnicoId||'',os_id:b.osId||'',origem:b.origem||'campo',nome:b.nome,equipamento_id:b.equipamentoId||'',marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_entrada:b.contadorEntrada||'',contador_saida:b.contadorSaida||'',tipo_manutencao:b.tipoManutencao||'Corretiva',tempo_horas:b.tempoHoras||0,problemas:b.problemas||'',procedimento:b.procedimento||'',pecas_retiradas:b.pecasRetiradas||'',obs_retiradas:b.obsRetiradas||'',escopo:b.escopo||[],g_pecas:b.gPecas||0,g_supr:b.gSupr||0,g_outros:b.gOutros||0,total,checklist:b.checklist||[],status:b.status||'Em análise',status_final:b.statusFinal||'',obs:b.obs||''}});
+    await col('laboratorio').updateOne({_id:new ObjectId(req.params.id)},{$set:{data_entrada:b.dataEntrada,data_saida:b.dataSaida||'',tecnico_id:b.tecnicoId||'',os_id:b.osId||'',origem:b.origem||'campo',nome:b.nome,equipamento_id:b.equipamentoId||'',marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador_entrada:b.contadorEntrada||'',contador_saida:b.contadorSaida||'',tipo_manutencao:b.tipoManutencao||'Corretiva',tempo_horas:b.tempoHoras||0,problemas:b.problemas||'',procedimento:b.procedimento||'',pecas_retiradas:b.pecasRetiradas||'',obs_retiradas:b.obsRetiradas||'',escopo:b.escopo||[],g_pecas:b.gPecas||0,g_supr:b.gSupr||0,g_outros:b.gOutros||0,total,checklist:b.checklist||[],status:b.status||'Em anÃ¡lise',status_final:b.statusFinal||'',obs:b.obs||''}});
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message});}
 });
 app.delete('/api/laboratorio/:id', requireAuth, async (req,res) => { try{await col('laboratorio').deleteOne({_id:new ObjectId(req.params.id)}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
-// LABORATÓRIO — PEDIDOS DE PEÇAS
+// LABORATÃ“RIO â€” PEDIDOS DE PEÃ‡AS
 app.get('/api/pedidos-pecas', requireAuth, async (req,res) => { const d=await col('pedidos_pecas').find().sort({created_at:-1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
 app.post('/api/pedidos-pecas', requireAuth, async (req,res) => {
   try {
@@ -533,13 +533,13 @@ app.post('/api/pedidos-pecas', requireAuth, async (req,res) => {
 app.put('/api/pedidos-pecas/:id', requireAuth, async (req,res) => {
   try {
     const b=req.body; const pid=req.params.id;
-    // Se confirmando uso → dar baixa no estoque
+    // Se confirmando uso â†’ dar baixa no estoque
     if(b.status==='Utilizado' && b.estoqueId) {
       const item=await col('estoque').findOne({_id:new ObjectId(b.estoqueId)});
       if(item) {
         const novaQtd=Math.max(0,(item.quantidade||0)-(b.quantidade||1));
         await col('estoque').updateOne({_id:new ObjectId(b.estoqueId)},{$set:{quantidade:novaQtd}});
-        await col('estoque_movs').insertOne({estoque_id:b.estoqueId,tipo:'saida',quantidade:b.quantidade||1,motivo:`Pedido #${pid} — ${b.osId?'OS':'Lab'}`,data:now(),created_at:now()});
+        await col('estoque_movs').insertOne({estoque_id:b.estoqueId,tipo:'saida',quantidade:b.quantidade||1,motivo:`Pedido #${pid} â€” ${b.osId?'OS':'Lab'}`,data:now(),created_at:now()});
       }
     }
     await col('pedidos_pecas').updateOne({_id:new ObjectId(pid)},{$set:{status:b.status||'Solicitado',obs:b.obs||'',data_uso:b.status==='Utilizado'?now():''}});
@@ -548,7 +548,7 @@ app.put('/api/pedidos-pecas/:id', requireAuth, async (req,res) => {
 });
 app.delete('/api/pedidos-pecas/:id', requireAuth, async (req,res) => { try{await col('pedidos_pecas').deleteOne({_id:new ObjectId(req.params.id)});res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
-// LABORATÓRIO — EQUIPAMENTOS BAIXADOS
+// LABORATÃ“RIO â€” EQUIPAMENTOS BAIXADOS
 app.get('/api/eq-baixados', requireAuth, async (req,res) => { const d=await col('eq_baixados').find().sort({data:-1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
 app.post('/api/eq-baixados', requireAuth, async (req,res) => {
   try {
@@ -574,7 +574,7 @@ app.get('/api/estoque', requireAuth, async (req,res) => { const d=await col('est
 app.post('/api/estoque', requireAuth, async (req,res) => {
   try {
     const b=req.body;
-    const r=await col('estoque').insertOne({nome:b.nome,categoria:b.categoria||'Peça',marca:b.marca||'',modelo_compat:b.modeloCompat||'',condicao:b.condicao||'Nova',testada:b.testada?1:0,quantidade:+(b.quantidade||0),quantidade_min:+(b.quantidadeMin||1),custo:+(b.custo||0),localizacao:b.localizacao||'',obs:b.obs||'',created_at:now()});
+    const r=await col('estoque').insertOne({nome:b.nome,categoria:b.categoria||'PeÃ§a',marca:b.marca||'',modelo_compat:b.modeloCompat||'',condicao:b.condicao||'Nova',testada:b.testada?1:0,quantidade:+(b.quantidade||0),quantidade_min:+(b.quantidadeMin||1),custo:+(b.custo||0),localizacao:b.localizacao||'',obs:b.obs||'',created_at:now()});
     const eid=r.insertedId.toString();
     if(+(b.quantidade||0)>0){
       await col('estoque_movs').insertOne({estoque_id:eid,nome_item:b.nome,tipo:'entrada',quantidade:+(b.quantidade||0),motivo:'Cadastro inicial',usuario:req.session.user?.nome||'',data:now().slice(0,10),obs:b.obs||'',created_at:now()});
@@ -586,8 +586,8 @@ app.put('/api/estoque/:id', requireAuth, async (req,res) => {
   try {
     const b=req.body;
     const old=await col('estoque').findOne({_id:new ObjectId(req.params.id)});
-    await col('estoque').updateOne({_id:new ObjectId(req.params.id)},{$set:{nome:b.nome,categoria:b.categoria||'Peça',marca:b.marca||'',modelo_compat:b.modeloCompat||'',condicao:b.condicao||'Nova',testada:b.testada?1:0,quantidade:+(b.quantidade||0),quantidade_min:+(b.quantidadeMin||1),custo:+(b.custo||0),localizacao:b.localizacao||'',obs:b.obs||''}});
-    // Registrar movimentação se quantidade mudou
+    await col('estoque').updateOne({_id:new ObjectId(req.params.id)},{$set:{nome:b.nome,categoria:b.categoria||'PeÃ§a',marca:b.marca||'',modelo_compat:b.modeloCompat||'',condicao:b.condicao||'Nova',testada:b.testada?1:0,quantidade:+(b.quantidade||0),quantidade_min:+(b.quantidadeMin||1),custo:+(b.custo||0),localizacao:b.localizacao||'',obs:b.obs||''}});
+    // Registrar movimentaÃ§Ã£o se quantidade mudou
     if(old && +(b.quantidade||0) !== +(old.quantidade||0)) {
       const diff = +(b.quantidade||0) - +(old.quantidade||0);
       await col('estoque_movs').insertOne({estoque_id:req.params.id,nome_item:b.nome,tipo:diff>0?'entrada':'saida',quantidade:Math.abs(diff),motivo:b.motivo_mov||'Ajuste manual',usuario:req.session.user?.nome||'',data:now().slice(0,10),obs:b.obs_mov||'',created_at:now()});
@@ -597,7 +597,7 @@ app.put('/api/estoque/:id', requireAuth, async (req,res) => {
 });
 app.delete('/api/estoque/:id', requireAuth, async (req,res) => { try{await col('estoque').deleteOne({_id:new ObjectId(req.params.id)}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
-// ESTOQUE — MOVIMENTAÇÕES
+// ESTOQUE â€” MOVIMENTAÃ‡Ã•ES
 app.get('/api/estoque-movs', requireAuth, async (req,res) => {
   try {
     const {estoque_id, limit=200} = req.query;
@@ -610,7 +610,7 @@ app.post('/api/estoque-movs', requireAuth, async (req,res) => {
   try {
     const b=req.body;
     const item=await col('estoque').findOne({_id:new ObjectId(b.estoqueId)});
-    if(!item) return res.status(404).json({error:'Item não encontrado'});
+    if(!item) return res.status(404).json({error:'Item nÃ£o encontrado'});
     const qtd=+(b.quantidade||1);
     const tipo=b.tipo||'entrada';
     const delta = tipo==='entrada' ? qtd : -qtd;
@@ -622,7 +622,7 @@ app.post('/api/estoque-movs', requireAuth, async (req,res) => {
 });
 
 // SUPRIMENTOS CLIENTE
-// ─── HISTÓRICO MENSAL SUPRIMENTOS ────────────────────────────────────────────
+// â”€â”€â”€ HISTÃ“RICO MENSAL SUPRIMENTOS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.get('/api/estoque-supr/historico-mensal', requireAuth, async (req,res) => {
   try {
     const hist=await col('supr_hist_mensal').find().sort({ano:-1,mes:-1}).toArray();
@@ -657,7 +657,7 @@ app.get('/api/estoque-supr', requireAuth, async (req,res) => {
   const clientes=await tenantCol('clientes', req).find().toArray();
   const movs=await col('supr_movs').find().toArray();
   const ITEMS=['toner_preto','toner_magenta','toner_ciano','toner_amarelo','grampos'];
-  // Recalcula saldo real pelas movimentações
+  // Recalcula saldo real pelas movimentaÃ§Ãµes
   const saldos={};
   movs.forEach(m=>{
     if(!saldos[m.cliente_id])saldos[m.cliente_id]={toner_preto:0,toner_magenta:0,toner_ciano:0,toner_amarelo:0,grampos:0};
@@ -670,8 +670,8 @@ app.get('/api/estoque-supr', requireAuth, async (req,res) => {
     return{...s,...sal,id:s._id.toString(),cliente_nome:clientes.find(c=>c._id.toString()===s.cliente_id)?.nome||''};
   }));
 });
-// Trocas automáticas antigas não guardaram série/IP. Quando o modelo do texto bate com UMA única impressora do cliente
-// no monitor, completa série e IP (dados que existem hoje; não inventa o que não existe, como contador na época).
+// Trocas automÃ¡ticas antigas nÃ£o guardaram sÃ©rie/IP. Quando o modelo do texto bate com UMA Ãºnica impressora do cliente
+// no monitor, completa sÃ©rie e IP (dados que existem hoje; nÃ£o inventa o que nÃ£o existe, como contador na Ã©poca).
 async function suprCompletarTrocasAntigas(cid, movs) {
   const antigas = movs.filter(m => m.origem === 'agente_auto' && m.serie === undefined);
   if (!antigas.length) return;
@@ -695,7 +695,7 @@ app.post('/api/estoque-supr/:clienteId/movimento', requireAuth, async (req,res) 
     const {tipo,item,quantidade,data,tecnicoId,obs}=req.body;
     const cid=req.params.clienteId;
     const valid=['toner_preto','toner_magenta','toner_ciano','toner_amarelo','grampos'];
-    if(!valid.includes(item))return res.status(400).json({error:'Item inválido'});
+    if(!valid.includes(item))return res.status(400).json({error:'Item invÃ¡lido'});
     let row=await col('supr_cli').findOne({cliente_id:cid});
     if(!row){await col('supr_cli').insertOne({cliente_id:cid,toner_preto:0,toner_magenta:0,toner_ciano:0,toner_amarelo:0,grampos:0}); row=await col('supr_cli').findOne({cliente_id:cid});}
     const delta=tipo==='entrada'?+(quantidade||1):-(quantidade||1);
@@ -728,23 +728,23 @@ app.get('/api/dashboard', requireAuth, async (req,res) => {
     ]);
     const total_os=ordens.length;
     const os_abertas=ordens.filter(o=>o.status==='Aberta'||o.status==='Em andamento').length;
-    const os_concluidas=ordens.filter(o=>o.status==='Concluída').length;
+    const os_concluidas=ordens.filter(o=>o.status==='ConcluÃ­da').length;
     const total_lab=labs.length;
     // Por tecnico
     const tmap={};
-    ordens.forEach(o=>{const t=tecnicos.find(x=>x._id.toString()===o.tecnico_id);const n=t?.nome||'Sem técnico';tmap[n]=(tmap[n]||0)+1;});
+    ordens.forEach(o=>{const t=tecnicos.find(x=>x._id.toString()===o.tecnico_id);const n=t?.nome||'Sem tÃ©cnico';tmap[n]=(tmap[n]||0)+1;});
     const por_tecnico=Object.entries(tmap).map(([nome,qtd])=>({nome,qtd})).sort((a,b)=>b.qtd-a.qtd);
     // Gastos por tecnico
     const gmap={};
-    ordens.forEach(o=>{const t=tecnicos.find(x=>x._id.toString()===o.tecnico_id);const n=t?.nome||'Sem técnico';if(!gmap[n])gmap[n]=0;gmap[n]+=(o.viag||0)+(o.alim||0)+(o.hosp||0)+(o.comb||0)+(o.ped||0)+(o.outros||0);});
+    ordens.forEach(o=>{const t=tecnicos.find(x=>x._id.toString()===o.tecnico_id);const n=t?.nome||'Sem tÃ©cnico';if(!gmap[n])gmap[n]=0;gmap[n]+=(o.viag||0)+(o.alim||0)+(o.hosp||0)+(o.comb||0)+(o.ped||0)+(o.outros||0);});
     const gastos_tecnico=Object.entries(gmap).map(([nome,total])=>({nome,total})).sort((a,b)=>b.total-a.total);
     // Gastos categorias
     const gastos={viag:0,alim:0,hosp:0,comb:0,ped:0,outros:0};
     ordens.forEach(o=>{gastos.viag+=o.viag||0;gastos.alim+=o.alim||0;gastos.hosp+=o.hosp||0;gastos.comb+=o.comb||0;gastos.ped+=o.ped||0;gastos.outros+=o.outros||0;});
-    // Consumo de suprimentos — SEMPRE mês atual, independente do filtro de período do dashboard.
-    // Motivo: esse card mostra "o que está sendo substituído agora nos clientes". Se seguisse o
-    // filtro de período (que pode ser meses/anos), o total cresceria sem limite conforme a base
-    // de dados aumenta, virando um número gigante e sem utilidade prática (ex.: "1.000.000 toners").
+    // Consumo de suprimentos â€” SEMPRE mÃªs atual, independente do filtro de perÃ­odo do dashboard.
+    // Motivo: esse card mostra "o que estÃ¡ sendo substituÃ­do agora nos clientes". Se seguisse o
+    // filtro de perÃ­odo (que pode ser meses/anos), o total cresceria sem limite conforme a base
+    // de dados aumenta, virando um nÃºmero gigante e sem utilidade prÃ¡tica (ex.: "1.000.000 toners").
     const agora = new Date();
     const mesAtual = `${agora.getFullYear()}-${String(agora.getMonth()+1).padStart(2,'0')}`;
     const normData = d => {
@@ -769,7 +769,7 @@ app.get('/api/dashboard', requireAuth, async (req,res) => {
       if(m.item==='toner_amarelo')tonerMap[nome].amarelo+=m.quantidade||1;
       if(m.item==='grampos')tonerMap[nome].grampos+=m.quantidade||1;
     });
-    // Ranking: total por cliente, ordenado do maior para o menor, só os 4 primeiros.
+    // Ranking: total por cliente, ordenado do maior para o menor, sÃ³ os 4 primeiros.
     const consumo_toner = Object.entries(tonerMap)
       .map(([cliente,v]) => ({ cliente, ...v, total: v.preto+v.magenta+v.ciano+v.amarelo+v.grampos }))
       .sort((a,b) => b.total - a.total)
@@ -827,7 +827,7 @@ app.get('/api/backup', requireAuth, requireAdmin, async (req,res) => {
       col('financeiro_importacoes').find().toArray(),
       col('financeiro_dre_map').find().toArray(),
     ]);
-    // Converte _id ObjectId para string para preservar referências no restore
+    // Converte _id ObjectId para string para preservar referÃªncias no restore
     const toStr = arr => arr.map(d => ({...d, _id: d._id?.toString(), id: d._id?.toString()}));
     const backup = {
       version:'5.2', gerado_em:now(),
@@ -867,13 +867,13 @@ app.get('/api/backup', requireAuth, requireAdmin, async (req,res) => {
   }catch(e){res.status(500).json({error:e.message});}
 });
 
-// ─── RESTAURAR BACKUP ─────────────────────────────────────────────────────────
+// â”€â”€â”€ RESTAURAR BACKUP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.post('/api/restore', requireAuth, requireAdmin, async (req, res) => {
   try {
     const d = req.body;
-    if (!d || !d.version) return res.status(400).json({ error: 'Arquivo de backup inválido.' });
+    if (!d || !d.version) return res.status(400).json({ error: 'Arquivo de backup invÃ¡lido.' });
 
-    // Converte _id string de volta para ObjectId quando possível
+    // Converte _id string de volta para ObjectId quando possÃ­vel
     const toDoc = obj => {
       const { _id, id, ...rest } = obj;
       const rawId = _id || id;
@@ -924,14 +924,14 @@ app.post('/api/restore', requireAuth, requireAdmin, async (req, res) => {
       resultados[colName] = r.insertedCount;
     }
 
-    // Configuração financeira por empresa — o _id é texto ('principal'), então não passa pelo toDoc
+    // ConfiguraÃ§Ã£o financeira por empresa â€” o _id Ã© texto ('principal'), entÃ£o nÃ£o passa pelo toDoc
     if (Array.isArray(d.financeiro_config) && d.financeiro_config.length > 0) {
       await col('financeiro_config').deleteMany({});
       const r = await col('financeiro_config').insertMany(d.financeiro_config.map(({ id, ...rest }) => rest));
       resultados['financeiro_config'] = r.insertedCount;
     }
 
-    // Restaurar usuários — preserva master, reimporta os demais com _id original
+    // Restaurar usuÃ¡rios â€” preserva master, reimporta os demais com _id original
     if (Array.isArray(d.usuarios) && d.usuarios.length > 0) {
       await col('users').deleteMany({ isMaster: { $ne: true } });
       const paraImportar = d.usuarios
@@ -944,7 +944,7 @@ app.post('/api/restore', requireAuth, requireAdmin, async (req, res) => {
       resultados['users'] = paraImportar.length;
     }
 
-    // Ajusta counter de OS para máximo encontrado
+    // Ajusta counter de OS para mÃ¡ximo encontrado
     const maxNum = (d.ordens||[]).reduce((m, o) => Math.max(m, o.num||0), 0);
     await col('counter').updateOne({ _id: 'os' }, { $set: { valor: maxNum } }, { upsert: true });
 
@@ -953,31 +953,31 @@ app.post('/api/restore', requireAuth, requireAdmin, async (req, res) => {
 });
 
 
-// LOGISTICA — ROTAS
+// LOGISTICA â€” ROTAS
 app.get('/api/logistica', requireAuth, async (req,res) => { const d=await col('logistica').find().sort({data_saida:-1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
 app.post('/api/logistica', requireAuth, async (req,res) => { try{ const b=req.body; const r=await col('logistica').insertOne({data_saida:b.data_saida||'',hora_saida:b.hora_saida||'',data_retorno:b.data_retorno||'',hora_retorno:b.hora_retorno||'',motorista:b.motorista||'',veiculo:b.veiculo||'',placa:b.placa||'',km_inicial:+(b.km_inicial||0),km_final:+(b.km_final||0),rota:b.rota||'',os_ids:b.os_ids||[],pedagio:+(b.pedagio||0),combustivel:+(b.combustivel||0),alimentacao:+(b.alimentacao||0),hospedagem:+(b.hospedagem||0),outros:+(b.outros||0),valor_total:+(b.valor_total||0),litros:+(b.litros||0),tipo_combustivel:b.tipo_combustivel||'',obs:b.obs||'',assinatura:b.assinatura||'',created_at:now()}); res.json({ok:true,id:r.insertedId.toString()});}catch(e){res.status(500).json({error:e.message});} });
 app.put('/api/logistica/:id', requireAuth, async (req,res) => { try{ const b=req.body; await col('logistica').updateOne({_id:new ObjectId(req.params.id)},{$set:{data_saida:b.data_saida||'',hora_saida:b.hora_saida||'',data_retorno:b.data_retorno||'',hora_retorno:b.hora_retorno||'',motorista:b.motorista||'',veiculo:b.veiculo||'',placa:b.placa||'',km_inicial:+(b.km_inicial||0),km_final:+(b.km_final||0),rota:b.rota||'',os_ids:b.os_ids||[],pedagio:+(b.pedagio||0),combustivel:+(b.combustivel||0),alimentacao:+(b.alimentacao||0),hospedagem:+(b.hospedagem||0),outros:+(b.outros||0),valor_total:+(b.valor_total||0),litros:+(b.litros||0),tipo_combustivel:b.tipo_combustivel||'',obs:b.obs||'',assinatura:b.assinatura||''}}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 app.delete('/api/logistica/:id', requireAuth, async (req,res) => { try{await col('logistica').deleteOne({_id:new ObjectId(req.params.id)});res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
-// LOGISTICA — ABASTECIMENTO
+// LOGISTICA â€” ABASTECIMENTO
 app.get('/api/abastecimento', requireAuth, async (req,res) => { const d=await col('abastecimento').find().sort({data:-1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
 app.post('/api/abastecimento', requireAuth, async (req,res) => { try{ const b=req.body; const r=await col('abastecimento').insertOne({data:b.data||'',hora:b.hora||'',motorista:b.motorista||'',veiculo:b.veiculo||'',placa:b.placa||'',posto:b.posto||'',tipo:b.tipo||'Gasolina',litros:+(b.litros||0),valor_litro:+(b.valor_litro||0),valor_total:+(b.valor_total||0),odometro:+(b.odometro||0),obs:b.obs||'',created_at:now()}); res.json({ok:true,id:r.insertedId.toString()});}catch(e){res.status(500).json({error:e.message});} });
 app.put('/api/abastecimento/:id', requireAuth, async (req,res) => { try{ const b=req.body; await col('abastecimento').updateOne({_id:new ObjectId(req.params.id)},{$set:{data:b.data||'',hora:b.hora||'',motorista:b.motorista||'',veiculo:b.veiculo||'',placa:b.placa||'',posto:b.posto||'',tipo:b.tipo||'Gasolina',litros:+(b.litros||0),valor_litro:+(b.valor_litro||0),valor_total:+(b.valor_total||0),odometro:+(b.odometro||0),obs:b.obs||''}}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 app.delete('/api/abastecimento/:id', requireAuth, async (req,res) => { try{await col('abastecimento').deleteOne({_id:new ObjectId(req.params.id)});res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
-// LOGISTICA — CHECKLIST
+// LOGISTICA â€” CHECKLIST
 app.get('/api/checklist', requireAuth, async (req,res) => { const d=await col('checklist').find().sort({data:-1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
 app.post('/api/checklist', requireAuth, async (req,res) => { try{ const b=req.body; const r=await col('checklist').insertOne({data:b.data||'',motorista:b.motorista||'',veiculo:b.veiculo||'',placa:b.placa||'',rota_id:b.rota_id||'',itens_saida:b.itens_saida||[],itens_retorno:b.itens_retorno||[],obs_saida:b.obs_saida||'',obs_retorno:b.obs_retorno||'',created_at:now()}); res.json({ok:true,id:r.insertedId.toString()});}catch(e){res.status(500).json({error:e.message});} });
 app.put('/api/checklist/:id', requireAuth, async (req,res) => { try{ const b=req.body; await col('checklist').updateOne({_id:new ObjectId(req.params.id)},{$set:{data:b.data||'',motorista:b.motorista||'',veiculo:b.veiculo||'',placa:b.placa||'',rota_id:b.rota_id||'',itens_saida:b.itens_saida||[],itens_retorno:b.itens_retorno||[],obs_saida:b.obs_saida||'',obs_retorno:b.obs_retorno||''}}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 app.delete('/api/checklist/:id', requireAuth, async (req,res) => { try{await col('checklist').deleteOne({_id:new ObjectId(req.params.id)});res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
-// LOGISTICA — MANUTENÇÃO
+// LOGISTICA â€” MANUTENÃ‡ÃƒO
 app.get('/api/manutencao', requireAuth, async (req,res) => { const d=await col('manutencao').find().sort({data:-1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
 app.post('/api/manutencao', requireAuth, async (req,res) => { try{ const b=req.body; const r=await col('manutencao').insertOne({data:b.data||'',veiculo:b.veiculo||'',placa:b.placa||'',tipo:b.tipo||'',descricao:b.descricao||'',km_atual:+(b.km_atual||0),km_proxima:+(b.km_proxima||0),data_proxima:b.data_proxima||'',valor:+(b.valor||0),oficina:b.oficina||'',obs:b.obs||'',created_at:now()}); res.json({ok:true,id:r.insertedId.toString()});}catch(e){res.status(500).json({error:e.message});} });
 app.put('/api/manutencao/:id', requireAuth, async (req,res) => { try{ const b=req.body; await col('manutencao').updateOne({_id:new ObjectId(req.params.id)},{$set:{data:b.data||'',veiculo:b.veiculo||'',placa:b.placa||'',tipo:b.tipo||'',descricao:b.descricao||'',km_atual:+(b.km_atual||0),km_proxima:+(b.km_proxima||0),data_proxima:b.data_proxima||'',valor:+(b.valor||0),oficina:b.oficina||'',obs:b.obs||''}}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 app.delete('/api/manutencao/:id', requireAuth, async (req,res) => { try{await col('manutencao').deleteOne({_id:new ObjectId(req.params.id)});res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
-// ─── VEÍCULOS ────────────────────────────────────────────────────────────────
+// â”€â”€â”€ VEÃCULOS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.get('/api/veiculos', requireAuth, async (req,res) => { const d=await col('veiculos').find().sort({placa:1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
 app.post('/api/veiculos', requireAuth, async (req,res) => { try{ const b=req.body; await col('veiculos').insertOne({placa:b.placa||'',tipo:b.tipo||'Carro',marca:b.marca||'',modelo:b.modelo||'',ano:b.ano||'',cor:b.cor||'',km:+(b.km||0),resp:b.resp||'',renavam:b.renavam||'',crlv_venc:b.crlv_venc||'',crlv_alerta:+(b.crlv_alerta||30),seg_empresa:b.seg_empresa||'',seg_apolice:b.seg_apolice||'',seg_valor:+(b.seg_valor||0),seg_inicio:b.seg_inicio||'',seg_venc:b.seg_venc||'',seg_alerta:+(b.seg_alerta||30),obs:b.obs||'',created_at:now()}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 app.put('/api/veiculos/:id', requireAuth, async (req,res) => { try{ const b=req.body; await col('veiculos').updateOne({_id:new ObjectId(req.params.id)},{$set:{placa:b.placa||'',tipo:b.tipo||'Carro',marca:b.marca||'',modelo:b.modelo||'',ano:b.ano||'',cor:b.cor||'',km:+(b.km||0),resp:b.resp||'',renavam:b.renavam||'',crlv_venc:b.crlv_venc||'',crlv_alerta:+(b.crlv_alerta||30),seg_empresa:b.seg_empresa||'',seg_apolice:b.seg_apolice||'',seg_valor:+(b.seg_valor||0),seg_inicio:b.seg_inicio||'',seg_venc:b.seg_venc||'',seg_alerta:+(b.seg_alerta||30),obs:b.obs||''}}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
@@ -985,14 +985,14 @@ app.delete('/api/veiculos/:id', requireAuth, async (req,res) => { try{await col(
 
 // ATENDIMENTOS alias (compatibilidade com ordens)
 app.get('/api/atendimentos', requireAuth, async (req,res) => { const d=await tenantCol('ordens', req).find().sort({created_at:-1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
-app.post('/api/atendimentos', requireAuth, async (req,res) => { try{ const b=req.body; const ctr=(await col('counter').findOneAndUpdate({_id:'os'},{$inc:{valor:1}},{upsert:true,returnDocument:'after'})); const num=`OS-${new Date().getFullYear()}-${String(ctr.valor).padStart(4,'0')}`; const cliente=b.clienteId?await tenantCol('clientes', req).findOne({_id:new ObjectId(b.clienteId)}):null; const tecnico=b.tecnicoId?await col('tecnicos').findOne({_id:new ObjectId(b.tecnicoId)}):null; const total=(b.viag||0)+(b.alim||0)+(b.hosp||0)+(b.comb||0)+(b.ped||0)+(b.outros||0); await tenantCol('ordens', req).insertOne({num,data_ab:b.data||b.data_ab||'',tecnico_id:b.tecnicoId||'',cliente_id:b.clienteId||'',equip_id:b.equipId||'',contato:b.contato||'',tel:b.tel||'',end_logradouro:b.end||'',cep:b.cep||'',cidade:b.cidade||'',uf:b.uf||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||'',defeito:b.descricao||b.defeito||'',procedimento:b.procedimento||'',pecas:b.pecas||'',obs:b.obs||'',viag:b.viag||0,alim:b.alim||0,hosp:b.hosp||0,comb:b.comb||0,ped:b.ped||0,outros:b.outros||0,total,data_chamado:b.data_chamado||'',data_atend:b.data_atend||'',hora_chegada:b.hora_chegada||'',hora_saida:b.hora_saida||'',status:b.status||'Aberta',checklist:b.checklist||[],sig_tec:b.sig_tec||'',sig_cli:b.sig_cli||'',tipo:b.tipo||'',sla_prazo:b.sla_prazo||'',sla_deadline:b.sla_deadline||null,created_at:new Date().toISOString()}); if(b.status==='Concluída'||b.status==='Concluído'){await col('historico').insertOne({tipo:'atendimento',os_num:num,num,cliente_id:b.clienteId||'',tecnico_id:b.tecnicoId||'',equip_id:b.equipId||'',data:b.data_atend||b.data||b.data_ab||'',data_atend:b.data_atend||'',data_ab:b.data||b.data_ab||'',cliente:cliente?.nome||'',tecnico:tecnico?.nome||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||'',defeito:b.descricao||b.defeito||'',procedimento:b.procedimento||'',pecas:b.pecas||'',status:'Concluída',total_os:total,total,retrabalho:false,created_at:new Date().toISOString()});} res.json({ok:true,num});}catch(e){res.status(500).json({error:e.message});} });
+app.post('/api/atendimentos', requireAuth, async (req,res) => { try{ const b=req.body; const ctr=(await col('counter').findOneAndUpdate({_id:'os'},{$inc:{valor:1}},{upsert:true,returnDocument:'after'})); const num=`OS-${new Date().getFullYear()}-${String(ctr.valor).padStart(4,'0')}`; const cliente=b.clienteId?await tenantCol('clientes', req).findOne({_id:new ObjectId(b.clienteId)}):null; const tecnico=b.tecnicoId?await col('tecnicos').findOne({_id:new ObjectId(b.tecnicoId)}):null; const total=(b.viag||0)+(b.alim||0)+(b.hosp||0)+(b.comb||0)+(b.ped||0)+(b.outros||0); await tenantCol('ordens', req).insertOne({num,data_ab:b.data||b.data_ab||'',tecnico_id:b.tecnicoId||'',cliente_id:b.clienteId||'',equip_id:b.equipId||'',contato:b.contato||'',tel:b.tel||'',end_logradouro:b.end||'',cep:b.cep||'',cidade:b.cidade||'',uf:b.uf||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||'',defeito:b.descricao||b.defeito||'',procedimento:b.procedimento||'',pecas:b.pecas||'',obs:b.obs||'',viag:b.viag||0,alim:b.alim||0,hosp:b.hosp||0,comb:b.comb||0,ped:b.ped||0,outros:b.outros||0,total,data_chamado:b.data_chamado||'',data_atend:b.data_atend||'',hora_chegada:b.hora_chegada||'',hora_saida:b.hora_saida||'',status:b.status||'Aberta',checklist:b.checklist||[],sig_tec:b.sig_tec||'',sig_cli:b.sig_cli||'',tipo:b.tipo||'',sla_prazo:b.sla_prazo||'',sla_deadline:b.sla_deadline||null,created_at:new Date().toISOString()}); if(b.status==='ConcluÃ­da'||b.status==='ConcluÃ­do'){await col('historico').insertOne({tipo:'atendimento',os_num:num,num,cliente_id:b.clienteId||'',tecnico_id:b.tecnicoId||'',equip_id:b.equipId||'',data:b.data_atend||b.data||b.data_ab||'',data_atend:b.data_atend||'',data_ab:b.data||b.data_ab||'',cliente:cliente?.nome||'',tecnico:tecnico?.nome||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||'',defeito:b.descricao||b.defeito||'',procedimento:b.procedimento||'',pecas:b.pecas||'',status:'ConcluÃ­da',total_os:total,total,retrabalho:false,created_at:new Date().toISOString()});} res.json({ok:true,num});}catch(e){res.status(500).json({error:e.message});} });
 app.put('/api/atendimentos/:id', requireAuth, async (req,res) => { try{ const b=req.body; const total=(b.viag||0)+(b.alim||0)+(b.hosp||0)+(b.comb||0)+(b.ped||0)+(b.outros||0); await tenantCol('ordens', req).updateOne({_id:new ObjectId(req.params.id)},{$set:{data_ab:b.data||b.data_ab||'',tecnico_id:b.tecnicoId||'',cliente_id:b.clienteId||'',equip_id:b.equipId||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||'',defeito:b.descricao||b.defeito||'',procedimento:b.procedimento||'',pecas:b.pecas||'',obs:b.obs||'',viag:b.viag||0,alim:b.alim||0,hosp:b.hosp||0,comb:b.comb||0,ped:b.ped||0,outros:b.outros||0,total,status:b.status||'Aberta',checklist:b.checklist||[],sig_tec:b.sig_tec||'',sig_cli:b.sig_cli||'',tipo:b.tipo||'',sla_prazo:b.sla_prazo||'',sla_deadline:b.sla_deadline||null}}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 app.delete('/api/atendimentos/:id', requireAuth, async (req,res) => { try{await tenantCol('ordens', req).deleteOne({_id:new ObjectId(req.params.id)});res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
 
 // CONTRATOS
 app.get('/api/contratos', requireAuth, async (req,res) => { const d=await col('contratos').find().sort({vencimento:1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); });
-// Campos do equipamento e datas do contrato (usados na impressão do contrato)
+// Campos do equipamento e datas do contrato (usados na impressÃ£o do contrato)
 const contratoExtra = b => ({
   marca:String(b.marca||'').trim().slice(0,60), modelo:String(b.modelo||'').trim().slice(0,80), serie:String(b.serie||'').trim().slice(0,60),
   local:String(b.local||'').trim().slice(0,240), valor_rep:+(b.valor_rep||0)||0,
@@ -1009,7 +1009,7 @@ app.put('/api/contratos/:id', requireAuth, async (req,res) => {
   try{const b=req.body;
     const ant=await col('contratos').findOne({_id:new ObjectId(req.params.id)});
     await col('contratos').updateOne({_id:new ObjectId(req.params.id)},{$set:{...contratoExtra(b),cliente_id:b.cliente_id,tipo:b.tipo,equipamentos:b.equipamentos||'',valor_mensal:+(b.valor_mensal||0),franq_pb:+(b.franq_pb||0),exc_pb:+(b.exc_pb||0),franq_cor:+(b.franq_cor||0),exc_cor:+(b.exc_cor||0),inicio:b.inicio||'',vencimento:b.vencimento||'',periodicidade:b.periodicidade,status:b.status,obs:b.obs||''}});
-    // Mudou para Encerrado/Cancelado pela edição: devolve os equipamentos do contrato, igual ao botão Encerrar
+    // Mudou para Encerrado/Cancelado pela ediÃ§Ã£o: devolve os equipamentos do contrato, igual ao botÃ£o Encerrar
     let liberacao=null;
     if(ant && !['Encerrado','Cancelado'].includes(ant.status) && ['Encerrado','Cancelado'].includes(b.status)){
       const u=req.session.user||{}, ct=await col('contratos').findOne({_id:ant._id});
@@ -1020,8 +1020,8 @@ app.put('/api/contratos/:id', requireAuth, async (req,res) => {
 });
 app.delete('/api/contratos/:id', requireAuth, async (req,res) => { try{await col('contratos').deleteOne({_id:new ObjectId(req.params.id)});res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
-// FINANCEIRO — base multiempresa. Registros antigos sem tenant_id ficam visíveis
-// exclusivamente ao tenant padrão até que a titularidade seja conferida/migrada.
+// FINANCEIRO â€” base multiempresa. Registros antigos sem tenant_id ficam visÃ­veis
+// exclusivamente ao tenant padrÃ£o atÃ© que a titularidade seja conferida/migrada.
 function filtroFinanceiroTenant(req, id) {
   const tid = req.session?.user?.tenant_id || TENANT_PADRAO;
   const base = tid === TENANT_PADRAO
@@ -1029,29 +1029,29 @@ function filtroFinanceiroTenant(req, id) {
     : { tenant_id: tid };
   return id ? { $and: [base, { _id: id }] } : base;
 }
-// Acesso às rotas financeiras novas (config e títulos): somente admin, supervisor,
-// perfil financeiro e master — espelha quem enxerga o módulo Financeiro na tela.
-// As rotas antigas /api/financeiro (lançamentos) NÃO usam isto de propósito: o módulo
-// de OS e de Contratos grava receita automática nelas com qualquer perfil logado.
+// Acesso Ã s rotas financeiras novas (config e tÃ­tulos): somente admin, supervisor,
+// perfil financeiro e master â€” espelha quem enxerga o mÃ³dulo Financeiro na tela.
+// As rotas antigas /api/financeiro (lanÃ§amentos) NÃƒO usam isto de propÃ³sito: o mÃ³dulo
+// de OS e de Contratos grava receita automÃ¡tica nelas com qualquer perfil logado.
 function requireFinanceiroAcesso(req,res,next){
   const u=req.session&&req.session.user;
   if(u&&(u.isMaster||u.role==='admin'||['admin','supervisor','financeiro'].includes(u.perfil)))return next();
-  res.status(403).json({error:'Acesso negado ao módulo Financeiro.'});
+  res.status(403).json({error:'Acesso negado ao mÃ³dulo Financeiro.'});
 }
 
-// CONFIGURAÇÃO FISCAL/FINANCEIRA POR EMPRESA — não armazena certificado nem senha bancária.
-// AUDITORIA — registra (sem rota de edição ou exclusão) toda alteração bem-sucedida feita nas rotas /api/financeiro: quem, quando, o quê, antes e dados enviados
+// CONFIGURAÃ‡ÃƒO FISCAL/FINANCEIRA POR EMPRESA â€” nÃ£o armazena certificado nem senha bancÃ¡ria.
+// AUDITORIA â€” registra (sem rota de ediÃ§Ã£o ou exclusÃ£o) toda alteraÃ§Ã£o bem-sucedida feita nas rotas /api/financeiro: quem, quando, o quÃª, antes e dados enviados
 const ID24='([a-f0-9]{24})', AUDIT_ROTAS=[
   ['POST',/^\/?$/,'lancamento','criar'],['PUT',new RegExp('^\\/'+ID24+'$'),'lancamento','editar','financeiro'],['DELETE',new RegExp('^\\/'+ID24+'$'),'lancamento','excluir','financeiro'],
   ['POST',/^\/titulos$/,'titulo','criar'],['PUT',new RegExp('^\\/titulos\\/'+ID24+'$'),'titulo','editar','financeiro_titulos'],['DELETE',new RegExp('^\\/titulos\\/'+ID24+'$'),'titulo','excluir','financeiro_titulos'],
-  ['POST',new RegExp('^\\/titulos\\/'+ID24+'\\/baixar$'),'titulo','baixa','financeiro_titulos'],['POST',new RegExp('^\\/titulos\\/'+ID24+'\\/estornar$'),'titulo','estorno','financeiro_titulos'],['DELETE',/^\/titulos\/grupo\/([\w-]+)$/,'titulo','excluir série'],
+  ['POST',new RegExp('^\\/titulos\\/'+ID24+'\\/baixar$'),'titulo','baixa','financeiro_titulos'],['POST',new RegExp('^\\/titulos\\/'+ID24+'\\/estornar$'),'titulo','estorno','financeiro_titulos'],['DELETE',/^\/titulos\/grupo\/([\w-]+)$/,'titulo','excluir sÃ©rie'],
   ['PUT',/^\/config$/,'config','configurar'],['PUT',/^\/fiscal\/(\w+)\/([\w-]+)$/,'fiscal','configurar'],
   ['POST',/^\/servicos$/,'servico','criar'],['PUT',new RegExp('^\\/servicos\\/'+ID24+'$'),'servico','editar','financeiro_servicos'],['DELETE',new RegExp('^\\/servicos\\/'+ID24+'$'),'servico','excluir','financeiro_servicos'],
   ['POST',/^\/notas$/,'nota','criar'],['PUT',new RegExp('^\\/notas\\/'+ID24+'$'),'nota','editar','financeiro_notas'],['DELETE',new RegExp('^\\/notas\\/'+ID24+'$'),'nota','excluir','financeiro_notas'],
   ['POST',/^\/pedidos$/,'pedido','criar'],['PUT',new RegExp('^\\/pedidos\\/'+ID24+'$'),'pedido','editar','financeiro_pedidos'],['DELETE',new RegExp('^\\/pedidos\\/'+ID24+'$'),'pedido','excluir','financeiro_pedidos'],['POST',new RegExp('^\\/pedidos\\/'+ID24+'\\/faturar$'),'pedido','faturar','financeiro_pedidos'],
   ['POST',/^\/fechamentos$/,'fechamento','salvar'],['POST',new RegExp('^\\/fechamentos\\/'+ID24+'\\/faturar$'),'fechamento','faturar','financeiro_fechamentos'],['DELETE',new RegExp('^\\/fechamentos\\/'+ID24+'$'),'fechamento','excluir','financeiro_fechamentos'],
   ['POST',/^\/contas$/,'conta','criar'],['PUT',new RegExp('^\\/contas\\/'+ID24+'$'),'conta','editar','financeiro_contas'],['DELETE',new RegExp('^\\/contas\\/'+ID24+'$'),'conta','excluir','financeiro_contas'],
-  ['POST',/^\/extrato\/importar$/,'extrato','importar'],['POST',/^\/extrato\/conciliar-sugeridos$/,'extrato','conciliar em lote'],['PUT',/^\/dre-map$/,'dre','classificar'],['POST',/^\/extrato\/remover-pendentes$/,'extrato','remover pendentes'],['POST',new RegExp('^\\/extrato\\/'+ID24+'\\/conciliar$'),'extrato','conciliar','financeiro_extrato'],['POST',new RegExp('^\\/extrato\\/'+ID24+'\\/lancar$'),'extrato','lançar','financeiro_extrato'],['POST',new RegExp('^\\/extrato\\/'+ID24+'\\/ignorar$'),'extrato','ignorar','financeiro_extrato'],['POST',new RegExp('^\\/extrato\\/'+ID24+'\\/desfazer$'),'extrato','desfazer','financeiro_extrato'],
+  ['POST',/^\/extrato\/importar$/,'extrato','importar'],['POST',/^\/extrato\/conciliar-sugeridos$/,'extrato','conciliar em lote'],['PUT',/^\/dre-map$/,'dre','classificar'],['POST',/^\/extrato\/remover-pendentes$/,'extrato','remover pendentes'],['POST',new RegExp('^\\/extrato\\/'+ID24+'\\/conciliar$'),'extrato','conciliar','financeiro_extrato'],['POST',new RegExp('^\\/extrato\\/'+ID24+'\\/lancar$'),'extrato','lanÃ§ar','financeiro_extrato'],['POST',new RegExp('^\\/extrato\\/'+ID24+'\\/ignorar$'),'extrato','ignorar','financeiro_extrato'],['POST',new RegExp('^\\/extrato\\/'+ID24+'\\/desfazer$'),'extrato','desfazer','financeiro_extrato'],
   ['PUT',/^\/contratos-cfg\/padrao$/,'previsao','configurar'],['PUT',/^\/contratos-cfg\/contrato\/([\w-]+)$/,'previsao','configurar']];
 const slimFin=o=>{ if(o==null)return null; let t; try{t=JSON.stringify(o);}catch(e){return null;} return t.length>6000?{_truncado:true,tamanho:t.length}:JSON.parse(t); };
 app.use('/api/financeiro', async (req,res,next) => {
@@ -1063,7 +1063,7 @@ app.use('/api/financeiro', async (req,res,next) => {
     res.on('finish',()=>{ try{ if(res.statusCode>=400)return; const b=body||{}, acaoCorpo={emitida:'emitir',cancelada:'cancelar',vincular_nota:'vincular nota'}[b.acao], acao=acaoCorpo||r[3];
       const nome=(antes&&(antes.descricao||antes.nome))||b.descricao||b.nome||b.razao_social||'', v=b.valor_pago!=null?b.valor_pago:(b.valor!=null?b.valor:(antes&&antes.valor));
       const ref=refPath||(resp&&(resp.id||resp.titulo_id))||'';
-      tenantCol('financeiro_auditoria',req).insertOne({em:now(),usuario_id:String(u.id||u._id||''),usuario:u.nome||u.login||'',perfil:u.perfil||u.role||'',ip:req.ip||'',metodo:req.method,rota:(req.baseUrl||'')+req.path,entidade:r[2],acao,ref_id:String(ref),resumo:[acao,nome&&('— '+nome),Number.isFinite(Number(v))&&v!==''&&v!=null?('· R$ '+Number(v).toFixed(2)):''].filter(Boolean).join(' '),antes:slimFin(antes),dados:slimFin(b)}).catch(e=>console.error('auditoria:',e.message));
+      tenantCol('financeiro_auditoria',req).insertOne({em:now(),usuario_id:String(u.id||u._id||''),usuario:u.nome||u.login||'',perfil:u.perfil||u.role||'',ip:req.ip||'',metodo:req.method,rota:(req.baseUrl||'')+req.path,entidade:r[2],acao,ref_id:String(ref),resumo:[acao,nome&&('â€” '+nome),Number.isFinite(Number(v))&&v!==''&&v!=null?('Â· R$ '+Number(v).toFixed(2)):''].filter(Boolean).join(' '),antes:slimFin(antes),dados:slimFin(b)}).catch(e=>console.error('auditoria:',e.message));
     }catch(e){console.error('auditoria:',e.message);} });
   }catch(e){console.error('auditoria:',e.message);} next(); });
 app.get('/api/financeiro/auditoria', requireAuth, requireAdmin, async (req,res) => { try{ const q=req.query, f={}, ate=/^\d{4}-\d{2}-\d{2}$/.test(q.ate||'')?q.ate:null, de=/^\d{4}-\d{2}-\d{2}$/.test(q.de||'')?q.de:new Date(Date.now()-30*86400000).toISOString().slice(0,10);
@@ -1071,7 +1071,7 @@ app.get('/api/financeiro/auditoria', requireAuth, requireAdmin, async (req,res) 
   let l=await tenantCol('financeiro_auditoria',req).find(f).sort({em:-1}).toArray(); const u=String(q.usuario||'').toLowerCase().trim(); if(u)l=l.filter(x=>(x.usuario||'').toLowerCase().includes(u)); const total=l.length;
   res.json({total,limitado:total>1000,itens:l.slice(0,1000).map(x=>({...x,id:x._id.toString()}))}); }catch(e){res.status(500).json({error:e.message});} });
 
-// CNAE (0000-0/00) e município IBGE (7 dígitos, prefixo = código da UF)
+// CNAE (0000-0/00) e municÃ­pio IBGE (7 dÃ­gitos, prefixo = cÃ³digo da UF)
 const CNAE_RE_FIN=/^\d{4}-\d\/\d{2}$/;
 const normCnaeFin=v=>{ const t=String(v||'').trim(); const d=t.replace(/\D/g,''); return (/^\d{7}$/.test(d)&&t.length<=14)?`${d.slice(0,4)}-${d[4]}/${d.slice(5)}`:t; };
 const UF_IBGE_FIN={RO:'11',AC:'12',AM:'13',RR:'14',PA:'15',AP:'16',TO:'17',MA:'21',PI:'22',CE:'23',RN:'24',PB:'25',PE:'26',AL:'27',SE:'28',BA:'29',MG:'31',ES:'32',RJ:'33',SP:'35',PR:'41',SC:'42',RS:'43',MS:'50',MT:'51',GO:'52',DF:'53'};
@@ -1082,24 +1082,24 @@ app.get('/api/financeiro/config', requireAuth, requireFinanceiroAcesso, async (r
 app.put('/api/financeiro/config', requireAuth, requireFinanceiroAcesso, async (req,res) => {
   try {
     const b=req.body||{};
-    const regime=['MEI','Simples Nacional','Lucro Presumido','Lucro Real','Não definido','Outro'].includes(b.regime)?b.regime:'Não definido';
+    const regime=['MEI','Simples Nacional','Lucro Presumido','Lucro Real','NÃ£o definido','Outro'].includes(b.regime)?b.regime:'NÃ£o definido';
     const situacao=['Ativa','Em abertura','Suspensa','Inativa'].includes(b.situacao)?b.situacao:'Ativa';
-    const emissao=['NFS-e','NF-e','NFC-e','NFS-e e NF-e','Não definido'].includes(b.emissao)?b.emissao:'Não definido';
+    const emissao=['NFS-e','NF-e','NFC-e','NFS-e e NF-e','NÃ£o definido'].includes(b.emissao)?b.emissao:'NÃ£o definido';
     const uf=String(b.uf||'').trim().toUpperCase().slice(0,2);
     const cnaes_secundarios=[...new Set((Array.isArray(b.cnaes_secundarios)?b.cnaes_secundarios:[]).map(normCnaeFin).filter(x=>CNAE_RE_FIN.test(x)))].slice(0,50);
     let municipio_ibge=String(b.municipio_ibge||'').replace(/\D/g,'');
     if(!/^\d{7}$/.test(municipio_ibge)||(UF_IBGE_FIN[uf]&&!municipio_ibge.startsWith(UF_IBGE_FIN[uf])))municipio_ibge='';
-    const dados={razao_social:String(b.razao_social||'').trim(),nome_fantasia:String(b.nome_fantasia||'').trim(),cnpj:String(b.cnpj||'').replace(/\D/g,''),inscricao_estadual:String(b.inscricao_estadual||'').trim(),inscricao_municipal:String(b.inscricao_municipal||'').trim(),cnae:normCnaeFin(b.cnae).slice(0,20),cnaes_secundarios,municipio:String(b.municipio||'').trim(),municipio_ibge,uf,regime,situacao,atividade:b.atividade||'Serviços',emissao,provedor_fiscal:b.provedor_fiscal||'A definir',integracao_bancaria:b.integracao_bancaria||'Não configurada',updated_at:now()};
+    const dados={razao_social:String(b.razao_social||'').trim(),nome_fantasia:String(b.nome_fantasia||'').trim(),cnpj:String(b.cnpj||'').replace(/\D/g,''),inscricao_estadual:String(b.inscricao_estadual||'').trim(),inscricao_municipal:String(b.inscricao_municipal||'').trim(),cnae:normCnaeFin(b.cnae).slice(0,20),cnaes_secundarios,municipio:String(b.municipio||'').trim(),municipio_ibge,uf,regime,situacao,atividade:b.atividade||'ServiÃ§os',emissao,provedor_fiscal:b.provedor_fiscal||'A definir',integracao_bancaria:b.integracao_bancaria||'NÃ£o configurada',updated_at:now()};
     await tenantCol('financeiro_config',req).updateOne({_id:'principal'},{$set:{dados,updated_at:now()},$setOnInsert:{created_at:now()}},{upsert:true});
     res.json({ok:true,dados});
   } catch(e){res.status(500).json({error:e.message});}
 });
 
-// CLASSIFICAÇÃO DA DRE — em qual linha da DRE gerencial cada categoria entra (o padrão é assumido na tela até o usuário ajustar)
+// CLASSIFICAÃ‡ÃƒO DA DRE â€” em qual linha da DRE gerencial cada categoria entra (o padrÃ£o Ã© assumido na tela atÃ© o usuÃ¡rio ajustar)
 const GRUPOS_DRE_FIN={receita:['operacional','financeira'],despesa:['deducoes','custos','operacionais','depreciacao','financeiro','ir']};
 app.get('/api/financeiro/dre-map', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const l=await tenantCol('financeiro_dre_map',req).find({}).toArray(); res.json(l.map(x=>({natureza:x.natureza,categoria:x.categoria,grupo:x.grupo}))); }catch(e){res.status(500).json({error:e.message});} });
 app.put('/api/financeiro/dre-map', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const it=(req.body||{}).itens; if(!Array.isArray(it)||!it.length||it.length>200)return res.status(400).json({error:'Informe de 1 a 200 categorias.'});
-  for(const x of it){ if(!GRUPOS_DRE_FIN[x.natureza]||!GRUPOS_DRE_FIN[x.natureza].includes(x.grupo)||!strFin(x.categoria,60))return res.status(400).json({error:'Classificação inválida: '+strFin(x.categoria,60)}); }
+  for(const x of it){ if(!GRUPOS_DRE_FIN[x.natureza]||!GRUPOS_DRE_FIN[x.natureza].includes(x.grupo)||!strFin(x.categoria,60))return res.status(400).json({error:'ClassificaÃ§Ã£o invÃ¡lida: '+strFin(x.categoria,60)}); }
   const tc=tenantCol('financeiro_dre_map',req); for(const x of it){ const c=strFin(x.categoria,60), ex=await tc.findOne({natureza:x.natureza,categoria:c}); if(ex)await tc.updateOne({_id:ex._id},{$set:{grupo:x.grupo,updated_at:now()}}); else await tc.insertOne({natureza:x.natureza,categoria:c,grupo:x.grupo,created_at:now(),updated_at:now()}); }
   res.json({ok:true,salvas:it.length}); }catch(e){res.status(500).json({error:e.message});} });
 
@@ -1117,12 +1117,12 @@ app.post('/api/financeiro', requireAuth, async (req,res) => {
 app.put('/api/financeiro/:id', requireAuth, async (req,res) => {
   try{const b=req.body; const valor=Number(b.valor); if(!Number.isFinite(valor)||valor<=0) return res.status(400).json({error:'Informe um valor maior que zero.'});
     const r=await col('financeiro').updateOne(filtroFinanceiroTenant(req,new ObjectId(req.params.id)),{$set:{tipo:b.tipo==='despesa'?'despesa':'receita',data:b.data||'',categoria:b.categoria||'Outros',descricao:String(b.descricao||'').trim(),valor,cliente_id:b.cliente_id||'',ref:b.ref||'',forma:b.forma||'',obs:b.obs||'',updated_at:now()}});
-    if(!r.matchedCount)return res.status(404).json({error:'Lançamento não encontrado nesta empresa.'}); res.json({ok:true});
+    if(!r.matchedCount)return res.status(404).json({error:'LanÃ§amento nÃ£o encontrado nesta empresa.'}); res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message});}
 });
-app.delete('/api/financeiro/:id', requireAuth, async (req,res) => { try{const r=await col('financeiro').deleteOne(filtroFinanceiroTenant(req,new ObjectId(req.params.id))); if(!r.deletedCount)return res.status(404).json({error:'Lançamento não encontrado nesta empresa.'}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
+app.delete('/api/financeiro/:id', requireAuth, async (req,res) => { try{const r=await col('financeiro').deleteOne(filtroFinanceiroTenant(req,new ObjectId(req.params.id))); if(!r.deletedCount)return res.status(404).json({error:'LanÃ§amento nÃ£o encontrado nesta empresa.'}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
-// TÍTULOS A PAGAR/RECEBER — separados do caixa realizado. O caixa (lançamentos) só é afetado na baixa.
+// TÃTULOS A PAGAR/RECEBER â€” separados do caixa realizado. O caixa (lanÃ§amentos) sÃ³ Ã© afetado na baixa.
 const round2Fin = n => Math.round((Number(n)+Number.EPSILON)*100)/100;
 const statusTituloFin = (valor, pago) => { valor=round2Fin(valor); pago=round2Fin(pago); return pago>=valor ? 'pago' : (pago>0 ? 'parcial' : 'aberto'); };
 const dataIsoFin = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v||''));
@@ -1133,9 +1133,9 @@ app.get('/api/financeiro/titulos', requireAuth, requireFinanceiroAcesso, async (
 });
 app.post('/api/financeiro/titulos', requireAuth, requireFinanceiroAcesso, async (req,res) => {
   try { const b=req.body||{}; const valor=round2Fin(b.valor);
-    if(!Number.isFinite(valor)||valor<=0)return res.status(400).json({error:'Valor do título inválido.'});
+    if(!Number.isFinite(valor)||valor<=0)return res.status(400).json({error:'Valor do tÃ­tulo invÃ¡lido.'});
     if(!['pagar','receber'].includes(b.tipo))return res.status(400).json({error:'Tipo deve ser pagar ou receber.'});
-    if(!b.descricao||!String(b.descricao).trim())return res.status(400).json({error:'Informe a descrição.'});
+    if(!b.descricao||!String(b.descricao).trim())return res.status(400).json({error:'Informe a descriÃ§Ã£o.'});
     if(!dataIsoFin(b.vencimento))return res.status(400).json({error:'Informe a data de vencimento.'});
     const doc={tipo:b.tipo,descricao:String(b.descricao).trim(),categoria:b.categoria||'Outros',cliente_id:b.cliente_id||'',fornecedor:String(b.fornecedor||'').trim(),documento:String(b.documento||'').trim(),emissao:b.emissao||'',competencia:b.competencia||'',vencimento:b.vencimento,valor,valor_pago:0,status:'aberto',forma_pagamento:b.forma_pagamento||'',centro_custo:String(b.centro_custo||'').trim(),parcela:String(b.parcela||'').slice(0,20),grupo_id:String(b.grupo_id||'').slice(0,60),baixas:[],observacoes:b.observacoes||'',origem:b.origem||'manual',origem_id:b.origem_id||'',created_at:now(),updated_at:now()};
     const r=await tenantCol('financeiro_titulos',req).insertOne(doc); res.json({ok:true,id:r.insertedId.toString(),titulo:doc});
@@ -1143,18 +1143,18 @@ app.post('/api/financeiro/titulos', requireAuth, requireFinanceiroAcesso, async 
 });
 app.put('/api/financeiro/titulos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => {
   try { const b=req.body||{}; const valor=round2Fin(b.valor);
-    if(!Number.isFinite(valor)||valor<=0)return res.status(400).json({error:'Valor do título inválido.'});
-    if(!String(b.descricao||'').trim())return res.status(400).json({error:'Informe a descrição.'});
+    if(!Number.isFinite(valor)||valor<=0)return res.status(400).json({error:'Valor do tÃ­tulo invÃ¡lido.'});
+    if(!String(b.descricao||'').trim())return res.status(400).json({error:'Informe a descriÃ§Ã£o.'});
     if(!dataIsoFin(b.vencimento))return res.status(400).json({error:'Informe a data de vencimento.'});
-    const tc=tenantCol('financeiro_titulos',req); const t=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!t)return res.status(404).json({error:'Título não encontrado.'});
-    const pago=round2Fin(t.valor_pago||0); if(valor<pago)return res.status(400).json({error:'O valor não pode ser menor que o já baixado (R$ '+pago.toFixed(2).replace('.',',')+').'});
+    const tc=tenantCol('financeiro_titulos',req); const t=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!t)return res.status(404).json({error:'TÃ­tulo nÃ£o encontrado.'});
+    const pago=round2Fin(t.valor_pago||0); if(valor<pago)return res.status(400).json({error:'O valor nÃ£o pode ser menor que o jÃ¡ baixado (R$ '+pago.toFixed(2).replace('.',',')+').'});
     await tc.updateOne({_id:t._id},{$set:{descricao:String(b.descricao).trim(),categoria:b.categoria||'Outros',cliente_id:b.cliente_id||'',fornecedor:String(b.fornecedor||'').trim(),documento:String(b.documento||'').trim(),emissao:b.emissao||'',competencia:b.competencia||'',vencimento:b.vencimento,valor,status:statusTituloFin(valor,pago),forma_pagamento:b.forma_pagamento||'',centro_custo:String(b.centro_custo||'').trim(),observacoes:b.observacoes||'',updated_at:now()}});
     res.json({ok:true});
   } catch(e){res.status(500).json({error:e.message});}
 });
 app.delete('/api/financeiro/titulos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => {
-  try { const tc=tenantCol('financeiro_titulos',req); const t=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!t)return res.status(404).json({error:'Título não encontrado.'});
-    if(round2Fin(t.valor_pago||0)>0||(t.baixas||[]).length)return res.status(409).json({error:'Título com baixa registrada não pode ser excluído.'});
+  try { const tc=tenantCol('financeiro_titulos',req); const t=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!t)return res.status(404).json({error:'TÃ­tulo nÃ£o encontrado.'});
+    if(round2Fin(t.valor_pago||0)>0||(t.baixas||[]).length)return res.status(409).json({error:'TÃ­tulo com baixa registrada nÃ£o pode ser excluÃ­do.'});
     await tc.deleteOne({_id:t._id}); res.json({ok:true});
   } catch(e){res.status(500).json({error:e.message});}
 });
@@ -1163,25 +1163,25 @@ app.post('/api/financeiro/titulos/:id/baixar', requireAuth, requireFinanceiroAce
   try {
     const b=req.body||{};
     const tc=tenantCol('financeiro_titulos',req);
-    const t=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!t)return res.status(404).json({error:'Título não encontrado.'}); if(t.status==='pago')return res.status(409).json({error:'Este título já foi baixado.'});
+    const t=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!t)return res.status(404).json({error:'TÃ­tulo nÃ£o encontrado.'}); if(t.status==='pago')return res.status(409).json({error:'Este tÃ­tulo jÃ¡ foi baixado.'});
     const jaPago=round2Fin(t.valor_pago||0); const saldo=Math.max(0,round2Fin(Number(t.valor)-jaPago)); const valorPago=round2Fin(b.valor_pago??saldo);
-    if(!Number.isFinite(valorPago)||valorPago<=0||valorPago>saldo)return res.status(400).json({error:'Valor pago inválido ou superior ao saldo do título.'});
+    if(!Number.isFinite(valorPago)||valorPago<=0||valorPago>saldo)return res.status(400).json({error:'Valor pago invÃ¡lido ou superior ao saldo do tÃ­tulo.'});
     const juros=nonNegFin(b.juros), multa=nonNegFin(b.multa), desconto=nonNegFin(b.desconto);
     if([juros,multa,desconto].some(Number.isNaN))return res.status(400).json({error:'Juros, multa e desconto devem ser valores positivos.'});
     const valorCaixa=round2Fin(valorPago+juros+multa-desconto);
-    if(valorCaixa<0)return res.status(400).json({error:'O desconto não pode ser maior que o total a pagar.'});
+    if(valorCaixa<0)return res.status(400).json({error:'O desconto nÃ£o pode ser maior que o total a pagar.'});
     const acumulado=round2Fin(jaPago+valorPago); const dataPg=dataIsoFin(b.data_pagamento)?b.data_pagamento:now().slice(0,10); const forma=b.forma_pagamento||t.forma_pagamento||'';
     const baixasAntes=Array.isArray(t.baixas)?[...t.baixas]:[];
     const antes={status:t.status||'aberto',data_pagamento:t.data_pagamento||'',forma_pagamento:t.forma_pagamento||''};
     const u=req.session&&req.session.user; const nova={data:dataPg,principal:valorPago,juros,multa,desconto,valor_caixa:valorCaixa,forma,por:(u&&(u.nome||u.login))||'',em:now()};
     const upd=await tc.updateOne({_id:t._id,status:{$ne:'pago'},valor_pago: t.valor_pago ?? {$in:[null,0]}},{$set:{status:statusTituloFin(t.valor,acumulado),valor_pago:acumulado,data_pagamento:dataPg,forma_pagamento:forma,baixas:[...baixasAntes,nova],updated_at:now()}});
-    if(!upd.modifiedCount)return res.status(409).json({error:'O título foi alterado por outra operação. Atualize e tente novamente.'});
+    if(!upd.modifiedCount)return res.status(409).json({error:'O tÃ­tulo foi alterado por outra operaÃ§Ã£o. Atualize e tente novamente.'});
     if(valorCaixa>0){
       try {
         const extras=[juros?`juros R$ ${juros.toFixed(2)}`:'',multa?`multa R$ ${multa.toFixed(2)}`:'',desconto?`desconto R$ ${desconto.toFixed(2)}`:''].filter(Boolean).join(', ');
-        await tenantCol('financeiro',req).insertOne({tipo:t.tipo==='receber'?'receita':'despesa',data:dataPg,categoria:t.categoria||'Outros',descricao:t.descricao,valor:valorCaixa,cliente_id:t.cliente_id||'',ref:`Título ${req.params.id}`,forma,obs:'Baixa de título a pagar/receber'+(extras?` (principal R$ ${valorPago.toFixed(2)}; ${extras})`:''),origem:'baixa_titulo',origem_id:req.params.id,created_at:now()});
+        await tenantCol('financeiro',req).insertOne({tipo:t.tipo==='receber'?'receita':'despesa',data:dataPg,categoria:t.categoria||'Outros',descricao:t.descricao,valor:valorCaixa,cliente_id:t.cliente_id||'',ref:`TÃ­tulo ${req.params.id}`,forma,obs:'Baixa de tÃ­tulo a pagar/receber'+(extras?` (principal R$ ${valorPago.toFixed(2)}; ${extras})`:''),origem:'baixa_titulo',origem_id:req.params.id,created_at:now()});
       } catch(errCaixa) {
-        // desfaz a baixa do título para não ficar título pago sem o lançamento no caixa
+        // desfaz a baixa do tÃ­tulo para nÃ£o ficar tÃ­tulo pago sem o lanÃ§amento no caixa
         await tc.updateOne({_id:t._id},{$set:{status:antes.status,valor_pago:jaPago,data_pagamento:antes.data_pagamento,forma_pagamento:antes.forma_pagamento,baixas:baixasAntes,updated_at:now()}});
         throw errCaixa;
       }
@@ -1190,116 +1190,116 @@ app.post('/api/financeiro/titulos/:id/baixar', requireAuth, requireFinanceiroAce
   } catch(e){res.status(500).json({error:e.message});}
 });
 
-// Desfazer a última baixa de um título (remove também o lançamento correspondente no caixa) e excluir série de contas manuais sem baixa
+// Desfazer a Ãºltima baixa de um tÃ­tulo (remove tambÃ©m o lanÃ§amento correspondente no caixa) e excluir sÃ©rie de contas manuais sem baixa
 app.post('/api/financeiro/titulos/:id/estornar', requireAuth, requireFinanceiroAcesso, async (req,res) => {
-  try{ const tc=tenantCol('financeiro_titulos',req), t=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!t)return res.status(404).json({error:'Título não encontrado.'});
-    const bx=Array.isArray(t.baixas)?[...t.baixas]:[]; if(!bx.length)return res.status(409).json({error:'Este título não tem baixa para estornar.'});
+  try{ const tc=tenantCol('financeiro_titulos',req), t=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!t)return res.status(404).json({error:'TÃ­tulo nÃ£o encontrado.'});
+    const bx=Array.isArray(t.baixas)?[...t.baixas]:[]; if(!bx.length)return res.status(409).json({error:'Este tÃ­tulo nÃ£o tem baixa para estornar.'});
     const ult=bx[bx.length-1], pagoAntes=round2Fin(t.valor_pago||0), novoPago=Math.max(0,round2Fin(pagoAntes-(ult.principal||0))), novas=bx.slice(0,-1), u=req.session&&req.session.user;
     const est=[...(Array.isArray(t.estornos)?t.estornos:[]),{em:now(),por:(u&&(u.nome||u.login))||'',data:ult.data||'',principal:ult.principal||0,valor_caixa:ult.valor_caixa||0,motivo:strFin(req.body&&req.body.motivo,200)}];
     const r=await tc.updateOne({_id:t._id,valor_pago:t.valor_pago},{$set:{valor_pago:novoPago,status:statusTituloFin(t.valor,novoPago),baixas:novas,data_pagamento:novas.length?(novas[novas.length-1].data||''):'',estornos:est,updated_at:now()}});
-    if(!r.modifiedCount)return res.status(409).json({error:'O título foi alterado por outra operação. Atualize e tente novamente.'});
+    if(!r.modifiedCount)return res.status(409).json({error:'O tÃ­tulo foi alterado por outra operaÃ§Ã£o. Atualize e tente novamente.'});
     let removido=false; try{ const fc=tenantCol('financeiro',req), vc=round2Fin(ult.valor_caixa!=null?ult.valor_caixa:ult.principal), l=vc>0?await fc.findOne({origem:'baixa_titulo',origem_id:req.params.id,valor:vc,data:ult.data}):null; if(l){await fc.deleteOne({_id:l._id});removido=true;} }
     catch(err){ await tc.updateOne({_id:t._id},{$set:{valor_pago:t.valor_pago||0,status:t.status,baixas:bx,data_pagamento:t.data_pagamento||'',estornos:Array.isArray(t.estornos)?t.estornos:[],updated_at:now()}}); throw err; }
     res.json({ok:true,lancamento_removido:removido});
   }catch(e){res.status(500).json({error:e.message});}
 });
 app.delete('/api/financeiro/titulos/grupo/:gid', requireAuth, requireFinanceiroAcesso, async (req,res) => {
-  try{ const gid=strFin(req.params.gid,60); if(!gid)return res.status(400).json({error:'Série inválida.'}); const tc=tenantCol('financeiro_titulos',req), l=await tc.find({grupo_id:gid}).toArray();
+  try{ const gid=strFin(req.params.gid,60); if(!gid)return res.status(400).json({error:'SÃ©rie invÃ¡lida.'}); const tc=tenantCol('financeiro_titulos',req), l=await tc.find({grupo_id:gid}).toArray();
     const del=l.filter(t=>(t.origem||'manual')==='manual'&&!(round2Fin(t.valor_pago||0)>0)&&!(t.baixas||[]).length); for(const t of del)await tc.deleteOne({_id:t._id});
     res.json({ok:true,excluidas:del.length,mantidas:l.length-del.length});
   }catch(e){res.status(500).json({error:e.message});}
 });
 
-// FISCAL — complementos dos cadastros existentes (cliente/peça), serviços tributáveis e notas (emissão assistida)
+// FISCAL â€” complementos dos cadastros existentes (cliente/peÃ§a), serviÃ§os tributÃ¡veis e notas (emissÃ£o assistida)
 const strFin=(v,n=120)=>String(v==null?'':v).trim().slice(0,n);
 const pctFin=v=>{const n=Number(v||0);return Number.isFinite(n)&&n>=0&&n<=100?round2Fin(n):NaN;};
 const listFin=(nome,sort)=>async(req,res)=>{try{const d=await tenantCol(nome,req).find({}).sort(sort).toArray();res.json(d.map(x=>({...x,id:x._id.toString()})));}catch(e){res.status(500).json({error:e.message});}};
 app.get('/api/financeiro/fiscal', requireAuth, requireFinanceiroAcesso, listFin('financeiro_fiscal',{tipo:1}));
 app.put('/api/financeiro/fiscal/:tipo/:ref', requireAuth, requireFinanceiroAcesso, async (req,res) => {
-  try { const tipo=req.params.tipo, ref=strFin(req.params.ref,40), b=req.body||{}; if(!['cliente','peca'].includes(tipo)||!ref)return res.status(400).json({error:'Cadastro inválido.'});
+  try { const tipo=req.params.tipo, ref=strFin(req.params.ref,40), b=req.body||{}; if(!['cliente','peca'].includes(tipo)||!ref)return res.status(400).json({error:'Cadastro invÃ¡lido.'});
     let d;
-    if(tipo==='cliente'){ const p=['irrf','pis','cofins','csll'].map(k=>pctFin(b['ret_'+k])); if(p.some(Number.isNaN))return res.status(400).json({error:'Percentuais de retenção devem estar entre 0 e 100.'});
+    if(tipo==='cliente'){ const p=['irrf','pis','cofins','csll'].map(k=>pctFin(b['ret_'+k])); if(p.some(Number.isNaN))return res.status(400).json({error:'Percentuais de retenÃ§Ã£o devem estar entre 0 e 100.'});
       d={documento:String(b.documento||'').replace(/\D/g,'').slice(0,14),ie:strFin(b.ie,30),im:strFin(b.im,30),email_fiscal:strFin(b.email_fiscal),ret_irrf:p[0],ret_pis:p[1],ret_cofins:p[2],ret_csll:p[3],iss_retido:!!b.iss_retido,obs:strFin(b.obs,300)};
-      if(d.documento&&![11,14].includes(d.documento.length))return res.status(400).json({error:'CPF deve ter 11 dígitos e CNPJ 14.'}); }
+      if(d.documento&&![11,14].includes(d.documento.length))return res.status(400).json({error:'CPF deve ter 11 dÃ­gitos e CNPJ 14.'}); }
     else d={ncm:String(b.ncm||'').replace(/\D/g,'').slice(0,8),cfop:String(b.cfop||'').replace(/\D/g,'').slice(0,4),unidade:strFin(b.unidade,6),obs:strFin(b.obs,300)};
     const tc=tenantCol('financeiro_fiscal',req), ex=await tc.findOne({tipo,ref_id:ref});
     if(ex)await tc.updateOne({_id:ex._id},{$set:{...d,updated_at:now()}}); else await tc.insertOne({tipo,ref_id:ref,...d,created_at:now(),updated_at:now()});
     res.json({ok:true});
   } catch(e){res.status(500).json({error:e.message});}
 });
-const servFin=b=>{ if(!strFin(b.nome))return{erro:'Informe o nome do serviço.'}; const al=(b.aliquota_iss===''||b.aliquota_iss==null)?null:pctFin(b.aliquota_iss); if(Number.isNaN(al))return{erro:'Alíquota de ISS deve estar entre 0 e 100.'};
+const servFin=b=>{ if(!strFin(b.nome))return{erro:'Informe o nome do serviÃ§o.'}; const al=(b.aliquota_iss===''||b.aliquota_iss==null)?null:pctFin(b.aliquota_iss); if(Number.isNaN(al))return{erro:'AlÃ­quota de ISS deve estar entre 0 e 100.'};
   return{d:{nome:strFin(b.nome),codigo:strFin(b.codigo,12),cnae:normCnaeFin(strFin(b.cnae,12)),aliquota_iss:al,descricao_padrao:strFin(b.descricao_padrao,500),ativo:b.ativo!==false}}; };
 app.get('/api/financeiro/servicos', requireAuth, requireFinanceiroAcesso, listFin('financeiro_servicos',{nome:1}));
 app.post('/api/financeiro/servicos', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const r=servFin(req.body||{}); if(r.erro)return res.status(400).json({error:r.erro}); const x=await tenantCol('financeiro_servicos',req).insertOne({...r.d,created_at:now()}); res.json({ok:true,id:x.insertedId.toString()}); }catch(e){res.status(500).json({error:e.message});} });
-app.put('/api/financeiro/servicos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const r=servFin(req.body||{}); if(r.erro)return res.status(400).json({error:r.erro}); const u=await tenantCol('financeiro_servicos',req).updateOne({_id:new ObjectId(req.params.id)},{$set:{...r.d,updated_at:now()}}); if(!u.matchedCount)return res.status(404).json({error:'Serviço não encontrado.'}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
-app.delete('/api/financeiro/servicos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const id=req.params.id; if(await tenantCol('financeiro_notas',req).findOne({servico_id:id}))return res.status(409).json({error:'Serviço usado em notas. Desative em vez de excluir.'}); await tenantCol('financeiro_servicos',req).deleteOne({_id:new ObjectId(id)}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
-// Notas (emissão assistida): o Orion monta os dados; a emissão oficial é feita pelo Emissor Nacional e o número é registrado aqui.
-const notaFin=b=>{ const valor=round2Fin(b.valor); if(!strFin(b.cliente_id,40))return{erro:'Selecione o cliente.'}; if(!Number.isFinite(valor)||valor<=0)return{erro:'Informe um valor maior que zero.'}; if(!strFin(b.descricao))return{erro:'Informe a descrição do serviço.'};
+app.put('/api/financeiro/servicos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const r=servFin(req.body||{}); if(r.erro)return res.status(400).json({error:r.erro}); const u=await tenantCol('financeiro_servicos',req).updateOne({_id:new ObjectId(req.params.id)},{$set:{...r.d,updated_at:now()}}); if(!u.matchedCount)return res.status(404).json({error:'ServiÃ§o nÃ£o encontrado.'}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
+app.delete('/api/financeiro/servicos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const id=req.params.id; if(await tenantCol('financeiro_notas',req).findOne({servico_id:id}))return res.status(409).json({error:'ServiÃ§o usado em notas. Desative em vez de excluir.'}); await tenantCol('financeiro_servicos',req).deleteOne({_id:new ObjectId(id)}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
+// Notas (emissÃ£o assistida): o Orion monta os dados; a emissÃ£o oficial Ã© feita pelo Emissor Nacional e o nÃºmero Ã© registrado aqui.
+const notaFin=b=>{ const valor=round2Fin(b.valor); if(!strFin(b.cliente_id,40))return{erro:'Selecione o cliente.'}; if(!Number.isFinite(valor)||valor<=0)return{erro:'Informe um valor maior que zero.'}; if(!strFin(b.descricao))return{erro:'Informe a descriÃ§Ã£o do serviÃ§o.'};
   const c={}; for(const k of ['iss','irrf','pis','cofins','csll','liquido']){const n=Number(b.calculo&&b.calculo[k]); c[k]=Number.isFinite(n)?round2Fin(n):0;}
   return{d:{tipo:'nfse',cliente_id:strFin(b.cliente_id,40),servico_id:strFin(b.servico_id,40),descricao:strFin(b.descricao,1000),valor,competencia:strFin(b.competencia,7),titulo_id:strFin(b.titulo_id,40),calculo:c,aliquota_iss:b.aliquota_iss==null?null:pctFin(b.aliquota_iss)}}; };
 app.get('/api/financeiro/notas', requireAuth, requireFinanceiroAcesso, listFin('financeiro_notas',{created_at:-1}));
 app.post('/api/financeiro/notas', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const r=notaFin(req.body||{}); if(r.erro)return res.status(400).json({error:r.erro}); const x=await tenantCol('financeiro_notas',req).insertOne({...r.d,status:'rascunho',created_at:now(),updated_at:now()}); res.json({ok:true,id:x.insertedId.toString()}); }catch(e){res.status(500).json({error:e.message});} });
 app.put('/api/financeiro/notas/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => {
-  try{ const b=req.body||{}, tc=tenantCol('financeiro_notas',req), n=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!n)return res.status(404).json({error:'Nota não encontrada.'}); const acao=b.acao||'salvar';
-    if(acao==='salvar'){ if(n.status!=='rascunho')return res.status(409).json({error:'Só rascunhos podem ser editados.'}); const r=notaFin(b); if(r.erro)return res.status(400).json({error:r.erro}); await tc.updateOne({_id:n._id},{$set:{...r.d,updated_at:now()}}); return res.json({ok:true}); }
-    if(acao==='emitida'){ if(n.status!=='rascunho')return res.status(409).json({error:'Esta nota já foi registrada.'}); const num=strFin(b.numero,20), chave=String(b.chave||'').replace(/\D/g,'').slice(0,50); if(!num)return res.status(400).json({error:'Informe o número da NFS-e emitida.'}); if(!dataIsoFin(b.data_emissao))return res.status(400).json({error:'Informe a data de emissão.'});
+  try{ const b=req.body||{}, tc=tenantCol('financeiro_notas',req), n=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!n)return res.status(404).json({error:'Nota nÃ£o encontrada.'}); const acao=b.acao||'salvar';
+    if(acao==='salvar'){ if(n.status!=='rascunho')return res.status(409).json({error:'SÃ³ rascunhos podem ser editados.'}); const r=notaFin(b); if(r.erro)return res.status(400).json({error:r.erro}); await tc.updateOne({_id:n._id},{$set:{...r.d,updated_at:now()}}); return res.json({ok:true}); }
+    if(acao==='emitida'){ if(n.status!=='rascunho')return res.status(409).json({error:'Esta nota jÃ¡ foi registrada.'}); const num=strFin(b.numero,20), chave=String(b.chave||'').replace(/\D/g,'').slice(0,50); if(!num)return res.status(400).json({error:'Informe o nÃºmero da NFS-e emitida.'}); if(!dataIsoFin(b.data_emissao))return res.status(400).json({error:'Informe a data de emissÃ£o.'});
       await tc.updateOne({_id:n._id},{$set:{status:'emitida',numero:num,chave,data_emissao:b.data_emissao,updated_at:now()}}); return res.json({ok:true}); }
-    if(acao==='cancelada'){ if(n.status!=='emitida')return res.status(409).json({error:'Só notas emitidas podem ser marcadas como canceladas.'}); await tc.updateOne({_id:n._id},{$set:{status:'cancelada',motivo_cancelamento:strFin(b.motivo,300),updated_at:now()}}); return res.json({ok:true}); }
-    res.status(400).json({error:'Ação inválida.'}); }catch(e){res.status(500).json({error:e.message});} });
-app.delete('/api/financeiro/notas/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const tc=tenantCol('financeiro_notas',req), n=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!n)return res.status(404).json({error:'Nota não encontrada.'}); if(n.status!=='rascunho')return res.status(409).json({error:'Só rascunhos podem ser excluídos.'}); await tc.deleteOne({_id:n._id}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
+    if(acao==='cancelada'){ if(n.status!=='emitida')return res.status(409).json({error:'SÃ³ notas emitidas podem ser marcadas como canceladas.'}); await tc.updateOne({_id:n._id},{$set:{status:'cancelada',motivo_cancelamento:strFin(b.motivo,300),updated_at:now()}}); return res.json({ok:true}); }
+    res.status(400).json({error:'AÃ§Ã£o invÃ¡lida.'}); }catch(e){res.status(500).json({error:e.message});} });
+app.delete('/api/financeiro/notas/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const tc=tenantCol('financeiro_notas',req), n=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!n)return res.status(404).json({error:'Nota nÃ£o encontrada.'}); if(n.status!=='rascunho')return res.status(409).json({error:'SÃ³ rascunhos podem ser excluÃ­dos.'}); await tc.deleteOne({_id:n._id}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
 
-// PEDIDOS AVULSOS — serviços prestados e venda de produtos/peças. Faturar gera as contas a receber (sem baixar estoque).
+// PEDIDOS AVULSOS â€” serviÃ§os prestados e venda de produtos/peÃ§as. Faturar gera as contas a receber (sem baixar estoque).
 const itensFin=a=>{ if(!Array.isArray(a)||!a.length||a.length>60)return{erro:'Inclua de 1 a 60 itens.'}; const it=[]; for(const x of a){ const qtd=Number(x.qtd), vu=round2Fin(x.valor_unit);
-  if(!['servico','peca','outro'].includes(x.tipo)||!strFin(x.descricao)||!Number.isFinite(qtd)||qtd<=0||!Number.isFinite(vu)||vu<0)return{erro:'Confira os itens: descrição, quantidade e valor.'};
+  if(!['servico','peca','outro'].includes(x.tipo)||!strFin(x.descricao)||!Number.isFinite(qtd)||qtd<=0||!Number.isFinite(vu)||vu<0)return{erro:'Confira os itens: descriÃ§Ã£o, quantidade e valor.'};
   it.push({tipo:x.tipo,ref_id:strFin(x.ref_id,40),descricao:strFin(x.descricao,200),qtd:round2Fin(qtd),valor_unit:vu,total:round2Fin(qtd*vu)}); } return{it}; };
-const pedFin=b=>{ if(!strFin(b.cliente_id,40))return{erro:'Selecione o cliente.'}; const r=itensFin(b.itens); if(r.erro)return r; const desc=nonNegFin(b.desconto); if(Number.isNaN(desc))return{erro:'Desconto inválido.'};
+const pedFin=b=>{ if(!strFin(b.cliente_id,40))return{erro:'Selecione o cliente.'}; const r=itensFin(b.itens); if(r.erro)return r; const desc=nonNegFin(b.desconto); if(Number.isNaN(desc))return{erro:'Desconto invÃ¡lido.'};
   const sub=round2Fin(r.it.reduce((s,x)=>s+x.total,0)), total=round2Fin(sub-desc); if(total<=0)return{erro:'O total deve ser maior que zero.'}; if(!dataIsoFin(b.data))return{erro:'Informe a data.'};
   return{d:{cliente_id:strFin(b.cliente_id,40),data:b.data,categoria:strFin(b.categoria,40)||'Outros',itens:r.it,subtotal:sub,desconto:desc,total,obs:strFin(b.obs,500)}}; };
 app.get('/api/financeiro/pedidos', requireAuth, requireFinanceiroAcesso, listFin('financeiro_pedidos',{created_at:-1}));
 app.post('/api/financeiro/pedidos', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const r=pedFin(req.body||{}); if(r.erro)return res.status(400).json({error:r.erro}); const x=await tenantCol('financeiro_pedidos',req).insertOne({...r.d,status:'aberto',titulo_ids:[],nota_id:'',created_at:now(),updated_at:now()}); res.json({ok:true,id:x.insertedId.toString()}); }catch(e){res.status(500).json({error:e.message});} });
-app.put('/api/financeiro/pedidos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}, tc=tenantCol('financeiro_pedidos',req), p=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!p)return res.status(404).json({error:'Lançamento não encontrado.'});
+app.put('/api/financeiro/pedidos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}, tc=tenantCol('financeiro_pedidos',req), p=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!p)return res.status(404).json({error:'LanÃ§amento nÃ£o encontrado.'});
   if(b.acao==='vincular_nota'){ await tc.updateOne({_id:p._id},{$set:{nota_id:strFin(b.nota_id,40),updated_at:now()}}); return res.json({ok:true}); }
-  if(p.status!=='aberto')return res.status(409).json({error:'Só lançamentos ainda não faturados podem ser editados.'}); const r=pedFin(b); if(r.erro)return res.status(400).json({error:r.erro}); await tc.updateOne({_id:p._id},{$set:{...r.d,updated_at:now()}}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
-app.delete('/api/financeiro/pedidos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const tc=tenantCol('financeiro_pedidos',req), p=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!p)return res.status(404).json({error:'Lançamento não encontrado.'}); if(p.status!=='aberto')return res.status(409).json({error:'Lançamento já faturado não pode ser excluído.'}); await tc.deleteOne({_id:p._id}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
+  if(p.status!=='aberto')return res.status(409).json({error:'SÃ³ lanÃ§amentos ainda nÃ£o faturados podem ser editados.'}); const r=pedFin(b); if(r.erro)return res.status(400).json({error:r.erro}); await tc.updateOne({_id:p._id},{$set:{...r.d,updated_at:now()}}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
+app.delete('/api/financeiro/pedidos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const tc=tenantCol('financeiro_pedidos',req), p=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!p)return res.status(404).json({error:'LanÃ§amento nÃ£o encontrado.'}); if(p.status!=='aberto')return res.status(409).json({error:'LanÃ§amento jÃ¡ faturado nÃ£o pode ser excluÃ­do.'}); await tc.deleteOne({_id:p._id}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
 app.post('/api/financeiro/pedidos/:id/faturar', requireAuth, requireFinanceiroAcesso, async (req,res) => {
-  try{ const b=req.body||{}, tc=tenantCol('financeiro_pedidos',req), tt=tenantCol('financeiro_titulos',req), p=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!p)return res.status(404).json({error:'Lançamento não encontrado.'}); if(p.status!=='aberto')return res.status(409).json({error:'Este lançamento já foi faturado.'});
+  try{ const b=req.body||{}, tc=tenantCol('financeiro_pedidos',req), tt=tenantCol('financeiro_titulos',req), p=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!p)return res.status(404).json({error:'LanÃ§amento nÃ£o encontrado.'}); if(p.status!=='aberto')return res.status(409).json({error:'Este lanÃ§amento jÃ¡ foi faturado.'});
     const n=parseInt(b.parcelas||1,10); if(!(n>=1&&n<=60))return res.status(400).json({error:'Parcelas de 1 a 60.'}); if(!dataIsoFin(b.vencimento))return res.status(400).json({error:'Informe o primeiro vencimento.'});
-    const u=await tc.updateOne({_id:p._id,status:'aberto'},{$set:{status:'faturado',faturado_em:now(),updated_at:now()}}); if(!u.modifiedCount)return res.status(409).json({error:'Este lançamento já foi faturado.'});
+    const u=await tc.updateOne({_id:p._id,status:'aberto'},{$set:{status:'faturado',faturado_em:now(),updated_at:now()}}); if(!u.modifiedCount)return res.status(409).json({error:'Este lanÃ§amento jÃ¡ foi faturado.'});
     const base=Math.floor(p.total*100/n)/100, vals=Array(n).fill(base); vals[n-1]=round2Fin(p.total-base*(n-1));
     const addMes=(iso,k)=>{const [y,m,d]=iso.split('-').map(Number), t=new Date(y,m-1+k,1), ult=new Date(t.getFullYear(),t.getMonth()+1,0).getDate(); return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(Math.min(d,ult)).padStart(2,'0')}`;};
     const ids=[], resumo=p.itens.map(i=>i.descricao).join(', ').slice(0,100);
-    try{ for(let i=0;i<n;i++){ const r=await tt.insertOne({tipo:'receber',descricao:`Pedido ${p.data} — ${resumo}`+(n>1?` (${i+1}/${n})`:''),categoria:p.categoria||'Outros',cliente_id:p.cliente_id,fornecedor:'',documento:'',emissao:p.data,competencia:p.data.slice(0,7),vencimento:addMes(b.vencimento,i),valor:vals[i],valor_pago:0,status:'aberto',forma_pagamento:strFin(b.forma_pagamento,30),centro_custo:'',parcela:n>1?`${i+1}/${n}`:'',grupo_id:'ped'+String(p._id),baixas:[],observacoes:'',origem:'pedido',origem_id:String(p._id),created_at:now(),updated_at:now()}); ids.push(r.insertedId); }
+    try{ for(let i=0;i<n;i++){ const r=await tt.insertOne({tipo:'receber',descricao:`Pedido ${p.data} â€” ${resumo}`+(n>1?` (${i+1}/${n})`:''),categoria:p.categoria||'Outros',cliente_id:p.cliente_id,fornecedor:'',documento:'',emissao:p.data,competencia:p.data.slice(0,7),vencimento:addMes(b.vencimento,i),valor:vals[i],valor_pago:0,status:'aberto',forma_pagamento:strFin(b.forma_pagamento,30),centro_custo:'',parcela:n>1?`${i+1}/${n}`:'',grupo_id:'ped'+String(p._id),baixas:[],observacoes:'',origem:'pedido',origem_id:String(p._id),created_at:now(),updated_at:now()}); ids.push(r.insertedId); }
       await tc.updateOne({_id:p._id},{$set:{titulo_ids:ids.map(String)}}); }
     catch(err){ for(const id of ids)await tt.deleteOne({_id:id}); await tc.updateOne({_id:p._id},{$set:{status:'aberto',updated_at:now()}}); throw err; }
     res.json({ok:true,titulos:n});
   }catch(e){res.status(500).json({error:e.message});}
 });
 
-// PREVISÃO DE CONTRATOS — dia de vencimento padrão, dia próprio por contrato e itens fixos mensais (guardados à parte: a aba Contratos não é alterada)
+// PREVISÃƒO DE CONTRATOS â€” dia de vencimento padrÃ£o, dia prÃ³prio por contrato e itens fixos mensais (guardados Ã  parte: a aba Contratos nÃ£o Ã© alterada)
 const diaFin=v=>{ if(v===''||v===null||v===undefined)return null; const n=parseInt(v,10); return (n>=1&&n<=31)?n:NaN; };
 const MESES_PERIODO_FIN={Mensal:1,Trimestral:3,Semestral:6,Anual:12};
 app.get('/api/financeiro/contratos-cfg', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const l=await tenantCol('financeiro_contratos_cfg',req).find({}).toArray(), p=l.find(x=>x.kind==='padrao');
   res.json({padrao:p?p.dia:null,contratos:l.filter(x=>x.kind==='contrato').map(x=>({contrato_id:x.contrato_id,dia:x.dia===undefined?null:x.dia,itens_fixos:x.itens_fixos||[]}))}); }catch(e){res.status(500).json({error:e.message});} });
 app.put('/api/financeiro/contratos-cfg/padrao', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const d=diaFin((req.body||{}).dia); if(d===null||Number.isNaN(d))return res.status(400).json({error:'Informe um dia de vencimento de 1 a 31.'});
   const tc=tenantCol('financeiro_contratos_cfg',req), ex=await tc.findOne({kind:'padrao'}); if(ex)await tc.updateOne({_id:ex._id},{$set:{dia:d,updated_at:now()}}); else await tc.insertOne({kind:'padrao',dia:d,created_at:now(),updated_at:now()}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
-app.put('/api/financeiro/contratos-cfg/contrato/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}, id=strFin(req.params.id,40), d=diaFin(b.dia); if(!id||Number.isNaN(d))return res.status(400).json({error:'Dia de vencimento deve ser de 1 a 31 (ou vazio para usar o padrão).'});
-  const itens=Array.isArray(b.itens_fixos)?b.itens_fixos:[]; if(itens.length>20)return res.status(400).json({error:'No máximo 20 itens fixos.'}); const it=[];
-  for(const x of itens){ const v=round2Fin(x.valor); if(!strFin(x.descricao,80)||!Number.isFinite(v)||v<=0)return res.status(400).json({error:'Cada item fixo precisa de descrição e valor maior que zero.'}); it.push({descricao:strFin(x.descricao,80),valor:v}); }
+app.put('/api/financeiro/contratos-cfg/contrato/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}, id=strFin(req.params.id,40), d=diaFin(b.dia); if(!id||Number.isNaN(d))return res.status(400).json({error:'Dia de vencimento deve ser de 1 a 31 (ou vazio para usar o padrÃ£o).'});
+  const itens=Array.isArray(b.itens_fixos)?b.itens_fixos:[]; if(itens.length>20)return res.status(400).json({error:'No mÃ¡ximo 20 itens fixos.'}); const it=[];
+  for(const x of itens){ const v=round2Fin(x.valor); if(!strFin(x.descricao,80)||!Number.isFinite(v)||v<=0)return res.status(400).json({error:'Cada item fixo precisa de descriÃ§Ã£o e valor maior que zero.'}); it.push({descricao:strFin(x.descricao,80),valor:v}); }
   const tc=tenantCol('financeiro_contratos_cfg',req), ex=await tc.findOne({kind:'contrato',contrato_id:id}); if(ex)await tc.updateOne({_id:ex._id},{$set:{dia:d,itens_fixos:it,updated_at:now()}}); else await tc.insertOne({kind:'contrato',contrato_id:id,dia:d,itens_fixos:it,created_at:now(),updated_at:now()}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
 
-// FECHAMENTO DE CONTRATOS — leitura de contador por máquina (importada do monitoramento ou digitada), excedente e fatura única por cliente
+// FECHAMENTO DE CONTRATOS â€” leitura de contador por mÃ¡quina (importada do monitoramento ou digitada), excedente e fatura Ãºnica por cliente
 const numFin=v=>{const n=Number(v);return Number.isFinite(n)&&n>=0?n:0;};
 function calcFechFin(ct,modo,linhas,mens){
   const L=linhas.map(l=>({...l,pg_pb:Math.max(0,numFin(l.fim_pb)-numFin(l.ini_pb)),pg_cor:Math.max(0,numFin(l.fim_cor)-numFin(l.ini_cor))}));
   const tp=L.reduce((s,l)=>s+l.pg_pb,0), tc=L.reduce((s,l)=>s+l.pg_cor,0); let ep=0, ec=0;
   if(modo==='maquina'){ L.forEach(l=>{l.exc_pb_qtd=Math.max(0,l.pg_pb-numFin(l.franq_pb)); l.exc_cor_qtd=Math.max(0,l.pg_cor-numFin(l.franq_cor)); ep+=l.exc_pb_qtd; ec+=l.exc_cor_qtd;}); }
-  else { ep=Math.max(0,tp-numFin(ct.franq_pb)); ec=Math.max(0,tc-numFin(ct.franq_cor)); L.forEach(l=>{l.exc_pb_qtd=tp>0?round2Fin(ep*l.pg_pb/tp):0; l.exc_cor_qtd=tc>0?round2Fin(ec*l.pg_cor/tc):0;}); } // em modo somado o rateio por máquina é apenas informativo
+  else { ep=Math.max(0,tp-numFin(ct.franq_pb)); ec=Math.max(0,tc-numFin(ct.franq_cor)); L.forEach(l=>{l.exc_pb_qtd=tp>0?round2Fin(ep*l.pg_pb/tp):0; l.exc_cor_qtd=tc>0?round2Fin(ec*l.pg_cor/tc):0;}); } // em modo somado o rateio por mÃ¡quina Ã© apenas informativo
   L.forEach(l=>{l.valor_exc=round2Fin(l.exc_pb_qtd*numFin(ct.exc_pb)+l.exc_cor_qtd*numFin(ct.exc_cor));});
   const vp=round2Fin(ep*numFin(ct.exc_pb)), vc=round2Fin(ec*numFin(ct.exc_cor)), exc=round2Fin(vp+vc), m=round2Fin(numFin(mens));
   return {linhas:L,pg_pb_total:tp,pg_cor_total:tc,exc_pb_qtd:ep,exc_cor_qtd:ec,valor_exc_pb:vp,valor_exc_cor:vc,excedente:exc,mensalidade:m,total:round2Fin(m+exc)};
 }
-// Lê do monitoramento (telemetria) o contador de cada impressora do cliente no início e no fim da competência
-// Nome curto da impressora: o agente grava a descrição SNMP inteira ("Xerox WorkCentre 7855 v1; SS 075.040..."),
+// LÃª do monitoramento (telemetria) o contador de cada impressora do cliente no inÃ­cio e no fim da competÃªncia
+// Nome curto da impressora: o agente grava a descriÃ§Ã£o SNMP inteira ("Xerox WorkCentre 7855 v1; SS 075.040..."),
 // e para o fechamento basta o modelo, que vem antes do primeiro ";".
 const nomeCurtoImp = v => String(v||'').split(';')[0].replace(/\s+/g,' ').trim().slice(0,60);
 async function leituraMonitorFin(req,cid,comp){
@@ -1309,8 +1309,8 @@ async function leituraMonitorFin(req,cid,comp){
   for(const a of am)for(const imp of (a.impressoras||[])){
     const k=imp.serial||imp.ip||imp.nome; if(!k)continue;
     let pb=n(imp.paginas_pb), cor=n(imp.paginas_color); const tot=n(imp.paginas_total);
-    if(tot>0&&!pb&&!cor){pb=null;cor=null;} /* 0+0 com total = divisão não informada (agente antigo) */
-    // sem nenhum contador (impressora USB, etiquetadora...): não há como cobrar por página, fica fora do fechamento
+    if(tot>0&&!pb&&!cor){pb=null;cor=null;} /* 0+0 com total = divisÃ£o nÃ£o informada (agente antigo) */
+    // sem nenhum contador (impressora USB, etiquetadora...): nÃ£o hÃ¡ como cobrar por pÃ¡gina, fica fora do fechamento
     if(tot===null&&pb===null&&cor===null){ ignorados.add(nomeCurtoImp(imp.descricao||imp.nome||imp.ip||k)); continue; }
     const r=por[k]=por[k]||{antes:null,primeiro:null,ultimo:null}; r.imp=imp;
     const l={t:a.created_at,pb,cor,tot,orig:imp.contadores_origem||'',div:!!imp.contadores_divergentes};
@@ -1319,53 +1319,53 @@ async function leituraMonitorFin(req,cid,comp){
   const linhas=[], avisos=[], dia=t=>t.slice(8,10)+'/'+t.slice(5,7), G={inicio:[],so_total:[],sem_cadastro:[],mono:[],div:[],diminuiu:[],defasada:[]};
   for(const [k,r] of Object.entries(por)){
     const eq=eqs.find(e=>e.nserie&&e.nserie===r.imp.serial), nome=eq?[eq.nome,eq.modelo].filter(Boolean).join(' '):nomeCurtoImp(r.imp.descricao||r.imp.nome||r.imp.ip||k), av=[];
-    if(!r.ultimo){ avisos.push(`${nome}: sem leitura do monitoramento neste mês.`); continue; }
+    if(!r.ultimo){ avisos.push(`${nome}: sem leitura do monitoramento neste mÃªs.`); continue; }
     const a=r.antes||r.primeiro;
-    if(!r.antes){ av.push('início aproximado'); G.inicio.push(nome); }
+    if(!r.antes){ av.push('inÃ­cio aproximado'); G.inicio.push(nome); }
     const temDiv=x=>x.pb!==null||x.cor!==null, apenasTotal=!(temDiv(a)&&temDiv(r.ultimo));
     const ipb=apenasTotal?(a.tot||0):(a.pb||0), fpb=apenasTotal?(r.ultimo.tot||0):(r.ultimo.pb||0), icor=apenasTotal?0:(a.cor||0), fcor=apenasTotal?0:(r.ultimo.cor||0);
-    if(apenasTotal){ av.push(temDiv(a)||temDiv(r.ultimo)?'divisão P&B/Color só em uma das leituras (início ou fim)':'só o total de páginas (sem divisão P&B/Color; lançado como P&B)'); G.so_total.push(nome); }
-    if(r.ultimo.orig==='inferido-mono'){ av.push('P&B inferido (monocromática)'); G.mono.push(nome); }
+    if(apenasTotal){ av.push(temDiv(a)||temDiv(r.ultimo)?'divisÃ£o P&B/Color sÃ³ em uma das leituras (inÃ­cio ou fim)':'sÃ³ o total de pÃ¡ginas (sem divisÃ£o P&B/Color; lanÃ§ado como P&B)'); G.so_total.push(nome); }
+    if(r.ultimo.orig==='inferido-mono'){ av.push('P&B inferido (monocromÃ¡tica)'); G.mono.push(nome); }
     if(r.ultimo.div){ av.push('P&B + Color difere do total'); G.div.push(nome); }
     if(fpb<ipb||fcor<icor){ av.push('contador diminuiu (troca ou zeragem?)'); G.diminuiu.push(nome); }
-    if(new Date(fimD)-new Date(r.ultimo.t)>7*86400000){ av.push(`última leitura em ${dia(r.ultimo.t)}`); G.defasada.push(`${nome} (${dia(r.ultimo.t)})`); }
+    if(new Date(fimD)-new Date(r.ultimo.t)>7*86400000){ av.push(`Ãºltima leitura em ${dia(r.ultimo.t)}`); G.defasada.push(`${nome} (${dia(r.ultimo.t)})`); }
     if(!eq){ av.push('fora do cadastro de equipamentos'); G.sem_cadastro.push(nome); }
-    linhas.push({equip_id:eq?eq._id.toString():'',nome,serial:r.imp.serial||'',origem:'monitoramento',ini_pb:ipb,fim_pb:fpb,ini_cor:icor,fim_cor:fcor,franq_pb:0,franq_cor:0,leitura_ini:a.t,leitura_fim:r.ultimo.t,aviso:av.join(' · ')});
+    linhas.push({equip_id:eq?eq._id.toString():'',nome,serial:r.imp.serial||'',origem:'monitoramento',ini_pb:ipb,fim_pb:fpb,ini_cor:icor,fim_cor:fcor,franq_pb:0,franq_cor:0,leitura_ini:a.t,leitura_fim:r.ultimo.t,aviso:av.join(' Â· ')});
   }
-  // avisos agrupados e curtos (os detalhes por máquina ficam na tabela de leituras)
-  const q=l=>`${l.length} máquina${l.length>1?'s':''}`;
-  if(G.inicio.length)avisos.push(`Início aproximado (sem leitura do mês anterior): ${q(G.inicio)}.`);
-  if(G.so_total.length)avisos.push(`Sem divisão P&B/Color (lançado o total como P&B): ${q(G.so_total)}.`);
-  if(G.mono.length)avisos.push(`P&B inferido (monocromática): ${G.mono.join(', ')}.`);
-  if(G.sem_cadastro.length)avisos.push(`Fora do cadastro de equipamentos (série não encontrada): ${q(G.sem_cadastro)}.`);
+  // avisos agrupados e curtos (os detalhes por mÃ¡quina ficam na tabela de leituras)
+  const q=l=>`${l.length} mÃ¡quina${l.length>1?'s':''}`;
+  if(G.inicio.length)avisos.push(`InÃ­cio aproximado (sem leitura do mÃªs anterior): ${q(G.inicio)}.`);
+  if(G.so_total.length)avisos.push(`Sem divisÃ£o P&B/Color (lanÃ§ado o total como P&B): ${q(G.so_total)}.`);
+  if(G.mono.length)avisos.push(`P&B inferido (monocromÃ¡tica): ${G.mono.join(', ')}.`);
+  if(G.sem_cadastro.length)avisos.push(`Fora do cadastro de equipamentos (sÃ©rie nÃ£o encontrada): ${q(G.sem_cadastro)}.`);
   if(G.div.length)avisos.push(`P&B + Color difere do total: ${G.div.join(', ')}.`);
   if(G.diminuiu.length)avisos.push(`Contador diminuiu (troca ou zeragem?): ${G.diminuiu.join(', ')}.`);
-  if(G.defasada.length)avisos.push(`Última leitura antiga: ${G.defasada.join(', ')}.`);
-  if(ignorados.size)avisos.push(`Ignorados (sem contador de páginas): ${[...ignorados].join(', ')}.`);
-  if(!linhas.length)avisos.push('Nenhuma leitura do monitoramento encontrada para este cliente no período. Digite as leituras manualmente.');
+  if(G.defasada.length)avisos.push(`Ãšltima leitura antiga: ${G.defasada.join(', ')}.`);
+  if(ignorados.size)avisos.push(`Ignorados (sem contador de pÃ¡ginas): ${[...ignorados].join(', ')}.`);
+  if(!linhas.length)avisos.push('Nenhuma leitura do monitoramento encontrada para este cliente no perÃ­odo. Digite as leituras manualmente.');
   return {linhas,avisos};
 }
 const compFin=v=>/^\d{4}-(0[1-9]|1[0-2])$/.test(String(v||''));
 const linhasFin=a=>{ if(!Array.isArray(a)||!a.length||a.length>60)return null; return a.map(l=>({equip_id:strFin(l.equip_id,40),nome:strFin(l.nome,120),serial:strFin(l.serial,40),origem:l.origem==='monitoramento'?'monitoramento':'manual',ini_pb:numFin(l.ini_pb),fim_pb:numFin(l.fim_pb),ini_cor:numFin(l.ini_cor),fim_cor:numFin(l.fim_cor),franq_pb:numFin(l.franq_pb),franq_cor:numFin(l.franq_cor),leitura_ini:strFin(l.leitura_ini,30),leitura_fim:strFin(l.leitura_fim,30),aviso:strFin(l.aviso,300)})); };
 app.get('/api/financeiro/fechamentos', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const f=compFin(req.query.competencia)?{competencia:req.query.competencia}:{}; const d=await tenantCol('financeiro_fechamentos',req).find(f).sort({created_at:-1}).toArray(); res.json(d.map(x=>({...x,id:x._id.toString()}))); }catch(e){res.status(500).json({error:e.message});} });
-app.post('/api/financeiro/fechamentos/preparar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}; if(!compFin(b.competencia))return res.status(400).json({error:'Competência inválida.'});
-  const ct=await col('contratos').findOne({_id:new ObjectId(b.contrato_id)}); if(!ct)return res.status(404).json({error:'Contrato não encontrado.'});
+app.post('/api/financeiro/fechamentos/preparar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}; if(!compFin(b.competencia))return res.status(400).json({error:'CompetÃªncia invÃ¡lida.'});
+  const ct=await col('contratos').findOne({_id:new ObjectId(b.contrato_id)}); if(!ct)return res.status(404).json({error:'Contrato nÃ£o encontrado.'});
   const ex=await tenantCol('financeiro_fechamentos',req).findOne({contrato_id:b.contrato_id,competencia:b.competencia}); const prop=await leituraMonitorFin(req,ct.cliente_id,b.competencia);
   const cc=await tenantCol('financeiro_contratos_cfg',req).findOne({kind:'contrato',contrato_id:b.contrato_id}), meses=MESES_PERIODO_FIN[ct.periodicidade||'Mensal']||1, fixos=round2Fin(((cc&&cc.itens_fixos)||[]).reduce((s,x)=>s+numFin(x.valor),0)*meses);
   res.json({contrato:{id:b.contrato_id,cliente_id:ct.cliente_id,tipo:ct.tipo,valor_mensal:ct.valor_mensal||0,franq_pb:ct.franq_pb||0,exc_pb:ct.exc_pb||0,franq_cor:ct.franq_cor||0,exc_cor:ct.exc_cor||0,periodicidade:ct.periodicidade||'Mensal',itens_fixos_total:fixos},existente:ex?{...ex,id:ex._id.toString()}:null,proposta:{...prop,modo:'somada',mensalidade:round2Fin((ct.valor_mensal||0)+fixos)}}); }catch(e){res.status(500).json({error:e.message});} });
-// Resumo enxuto de um fechamento: lista de impressoras com cópias, excedente, fixos e total
+// Resumo enxuto de um fechamento: lista de impressoras com cÃ³pias, excedente, fixos e total
 const resumoFechFin=f=>({impressoras:(f.linhas||[]).map(l=>({nome:l.nome,pg_pb:l.pg_pb||0,pg_cor:l.pg_cor||0})),pg_pb:f.pg_pb_total||0,pg_cor:f.pg_cor_total||0,excedente:f.excedente||0,fixos:f.mensalidade||0,total:f.total||0});
-// Prepara de uma vez o RASCUNHO de fechamento dos contratos ativos com franquia que ainda não têm fechamento no mês.
-// Nada é faturado nem enviado: cada fechamento continua exigindo conferência e o botão "Faturar".
+// Prepara de uma vez o RASCUNHO de fechamento dos contratos ativos com franquia que ainda nÃ£o tÃªm fechamento no mÃªs.
+// Nada Ã© faturado nem enviado: cada fechamento continua exigindo conferÃªncia e o botÃ£o "Faturar".
 app.post('/api/financeiro/fechamentos/preparar-todos', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{
-  const comp=(req.body||{}).competencia; if(!compFin(comp))return res.status(400).json({error:'Competência inválida.'});
+  const comp=(req.body||{}).competencia; if(!compFin(comp))return res.status(400).json({error:'CompetÃªncia invÃ¡lida.'});
   const tc=tenantCol('financeiro_fechamentos',req), cts=await col('contratos').find({status:'Ativo'}).toArray(), out=[];
   for(const ct of cts){
-    if(ct.tipo==='Fixo Mensal')continue; // sem contador não há fechamento por leitura
+    if(ct.tipo==='Fixo Mensal')continue; // sem contador nÃ£o hÃ¡ fechamento por leitura
     const cid=ct.cliente_id, ctid=ct._id.toString(); let cli=null;
     try{ cli=await tenantCol('clientes',req).findOne({_id:new ObjectId(cid)}); }catch(e){}
     if(!cli)continue; // cliente de outra empresa (tenant) ou removido
-    const nome=cli.nome||'—', ex=await tc.findOne({contrato_id:ctid,competencia:comp});
+    const nome=cli.nome||'â€”', ex=await tc.findOne({contrato_id:ctid,competencia:comp});
     if(ex){ out.push({contrato_id:ctid,cliente:nome,situacao:ex.status==='faturado'?'faturado':'ja_existe',...resumoFechFin(ex)}); continue; }
     const prop=await leituraMonitorFin(req,cid,comp), L=linhasFin(prop.linhas);
     if(!L){ out.push({contrato_id:ctid,cliente:nome,situacao:'sem_leitura',avisos:prop.avisos}); continue; }
@@ -1375,9 +1375,9 @@ app.post('/api/financeiro/fechamentos/preparar-todos', requireAuth, requireFinan
     out.push({contrato_id:ctid,cliente:nome,situacao:'criado',id:r.insertedId.toString(),...resumoFechFin(c),avisos:prop.avisos});
   }
   res.json({competencia:comp,resultados:out}); }catch(e){res.status(500).json({error:e.message});} });
-// ═════════ CONSUMO DE CÓPIAS POR CLIENTE NO MÊS (P&B e cor, a partir do apontamento do monitor) ═════════
+// â•â•â•â•â•â•â•â•â• CONSUMO DE CÃ“PIAS POR CLIENTE NO MÃŠS (P&B e cor, a partir do apontamento do monitor) â•â•â•â•â•â•â•â•â•
 // Usa EXATAMENTE a mesma leitura (leituraMonitorFin) e a mesma conta (calcFechFin) do fechamento de contratos,
-// para o painel nunca divergir do que será faturado. Nada é gravado: é só consulta.
+// para o painel nunca divergir do que serÃ¡ faturado. Nada Ã© gravado: Ã© sÃ³ consulta.
 function copResumirCliente(prop, ct){
   const L = linhasFin(prop.linhas);
   const linhas = (prop.linhas||[]).map(l=>({ nome:l.nome, pg_pb:Math.max(0,numFin(l.fim_pb)-numFin(l.ini_pb)), pg_cor:Math.max(0,numFin(l.fim_cor)-numFin(l.ini_cor)), aviso:l.aviso||'' }));
@@ -1391,7 +1391,7 @@ function copResumirCliente(prop, ct){
 const _copCache = new Map();
 let _telIdx = false;
 app.get('/api/financeiro/consumo-copias', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{
-  const comp = req.query.competencia; if(!compFin(comp)) return res.status(400).json({error:'Competência inválida.'});
+  const comp = req.query.competencia; if(!compFin(comp)) return res.status(400).json({error:'CompetÃªncia invÃ¡lida.'});
   if(!_telIdx){ _telIdx=true; try{ await col('monitor_telemetria').createIndex({cliente_id:1,created_at:1}); }catch(e){} }
   const u=(req.session&&req.session.user)||{}, chave=String(u.tenant_id||u.tenantId||'')+'|'+comp, ag=_copCache.get(chave);
   if(!req.query.refresh && ag && Date.now()-ag.t<5*60*1000) return res.json(ag.v);
@@ -1406,7 +1406,7 @@ app.get('/api/financeiro/consumo-copias', requireAuth, requireFinanceiroAcesso, 
     const doCli=cts.filter(c=>c.cliente_id===cid), ct=doCli.find(c=>c.tipo!=='Fixo Mensal')||doCli[0]||null;
     const prop = await leituraMonitorFin(req,cid,comp);
     const r = copResumirCliente(prop,ct), f = ct ? fech.find(x=>x.contrato_id===String(ct._id)) : null;
-    out.push({ cliente_id:cid, cliente:cli.nome||'—', ...r, fechamento: f ? {status:f.status, total:f.total||0} : null });
+    out.push({ cliente_id:cid, cliente:cli.nome||'â€”', ...r, fechamento: f ? {status:f.status, total:f.total||0} : null });
   }
   out.sort((a,b)=>b.pg_total-a.pg_total);
   const tot = { pb:out.reduce((s,x)=>s+x.pg_pb,0), cor:out.reduce((s,x)=>s+x.pg_cor,0), excedente:round2Fin(out.reduce((s,x)=>s+x.excedente,0)), com_aviso:out.filter(x=>x.avisos.length).length };
@@ -1414,30 +1414,30 @@ app.get('/api/financeiro/consumo-copias', requireAuth, requireFinanceiroAcesso, 
   _copCache.set(chave,{t:Date.now(),v}); res.json(v);
 }catch(e){ res.status(500).json({error:e.message}); } });
 
-app.post('/api/financeiro/fechamentos', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}; if(!compFin(b.competencia))return res.status(400).json({error:'Competência inválida.'});
-  const ct=await col('contratos').findOne({_id:new ObjectId(b.contrato_id)}); if(!ct)return res.status(404).json({error:'Contrato não encontrado.'}); const L=linhasFin(b.linhas); if(!L)return res.status(400).json({error:'Inclua de 1 a 60 máquinas.'});
+app.post('/api/financeiro/fechamentos', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}; if(!compFin(b.competencia))return res.status(400).json({error:'CompetÃªncia invÃ¡lida.'});
+  const ct=await col('contratos').findOne({_id:new ObjectId(b.contrato_id)}); if(!ct)return res.status(404).json({error:'Contrato nÃ£o encontrado.'}); const L=linhasFin(b.linhas); if(!L)return res.status(400).json({error:'Inclua de 1 a 60 mÃ¡quinas.'});
   const modo=b.modo==='maquina'?'maquina':'somada', c=calcFechFin(ct,modo,L,b.mensalidade), tc=tenantCol('financeiro_fechamentos',req), ex=await tc.findOne({contrato_id:b.contrato_id,competencia:b.competencia});
-  if(ex&&ex.status==='faturado')return res.status(409).json({error:'Este fechamento já foi faturado.'});
+  if(ex&&ex.status==='faturado')return res.status(409).json({error:'Este fechamento jÃ¡ foi faturado.'});
   const doc={contrato_id:b.contrato_id,cliente_id:ct.cliente_id,competencia:b.competencia,modo,...c,updated_at:now()};
   if(ex){ await tc.updateOne({_id:ex._id},{$set:doc}); return res.json({ok:true,id:ex._id.toString(),...c}); }
   const r=await tc.insertOne({...doc,status:'rascunho',titulo_id:'',created_at:now()}); res.json({ok:true,id:r.insertedId.toString(),...c}); }catch(e){res.status(500).json({error:e.message});} });
-app.post('/api/financeiro/fechamentos/:id/faturar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}, tc=tenantCol('financeiro_fechamentos',req), f=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!f)return res.status(404).json({error:'Fechamento não encontrado.'}); if(f.status!=='rascunho')return res.status(409).json({error:'Este fechamento já foi faturado.'});
+app.post('/api/financeiro/fechamentos/:id/faturar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}, tc=tenantCol('financeiro_fechamentos',req), f=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!f)return res.status(404).json({error:'Fechamento nÃ£o encontrado.'}); if(f.status!=='rascunho')return res.status(409).json({error:'Este fechamento jÃ¡ foi faturado.'});
   if(!dataIsoFin(b.vencimento))return res.status(400).json({error:'Informe o vencimento.'}); if(!(f.total>0))return res.status(400).json({error:'O total do fechamento deve ser maior que zero.'});
-  const u=await tc.updateOne({_id:f._id,status:'rascunho'},{$set:{status:'faturado',faturado_em:now(),updated_at:now()}}); if(!u.modifiedCount)return res.status(409).json({error:'Este fechamento já foi faturado.'});
-  const [y,m]=f.competencia.split('-'), det=[`Mensalidade R$ ${f.mensalidade.toFixed(2)}`]; if(f.exc_pb_qtd)det.push(`excedente P&B ${f.exc_pb_qtd} pág. R$ ${f.valor_exc_pb.toFixed(2)}`); if(f.exc_cor_qtd)det.push(`excedente Color ${f.exc_cor_qtd} pág. R$ ${f.valor_exc_cor.toFixed(2)}`);
-  try{ const r=await tenantCol('financeiro_titulos',req).insertOne({tipo:'receber',descricao:`Contrato — fechamento ${m}/${y}`,categoria:'Contrato',cliente_id:f.cliente_id,fornecedor:'',documento:'',emissao:now().slice(0,10),competencia:f.competencia,vencimento:b.vencimento,valor:f.total,valor_pago:0,status:'aberto',forma_pagamento:strFin(b.forma_pagamento,30),centro_custo:'',parcela:'',grupo_id:'',baixas:[],observacoes:det.join('; '),origem:'fechamento',origem_id:String(f._id),created_at:now(),updated_at:now()});
+  const u=await tc.updateOne({_id:f._id,status:'rascunho'},{$set:{status:'faturado',faturado_em:now(),updated_at:now()}}); if(!u.modifiedCount)return res.status(409).json({error:'Este fechamento jÃ¡ foi faturado.'});
+  const [y,m]=f.competencia.split('-'), det=[`Mensalidade R$ ${f.mensalidade.toFixed(2)}`]; if(f.exc_pb_qtd)det.push(`excedente P&B ${f.exc_pb_qtd} pÃ¡g. R$ ${f.valor_exc_pb.toFixed(2)}`); if(f.exc_cor_qtd)det.push(`excedente Color ${f.exc_cor_qtd} pÃ¡g. R$ ${f.valor_exc_cor.toFixed(2)}`);
+  try{ const r=await tenantCol('financeiro_titulos',req).insertOne({tipo:'receber',descricao:`Contrato â€” fechamento ${m}/${y}`,categoria:'Contrato',cliente_id:f.cliente_id,fornecedor:'',documento:'',emissao:now().slice(0,10),competencia:f.competencia,vencimento:b.vencimento,valor:f.total,valor_pago:0,status:'aberto',forma_pagamento:strFin(b.forma_pagamento,30),centro_custo:'',parcela:'',grupo_id:'',baixas:[],observacoes:det.join('; '),origem:'fechamento',origem_id:String(f._id),created_at:now(),updated_at:now()});
     await tc.updateOne({_id:f._id},{$set:{titulo_id:r.insertedId.toString()}}); res.json({ok:true,titulo_id:r.insertedId.toString()});
   }catch(err){ await tc.updateOne({_id:f._id},{$set:{status:'rascunho',updated_at:now()}}); throw err; } }catch(e){res.status(500).json({error:e.message});} });
-app.delete('/api/financeiro/fechamentos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const tc=tenantCol('financeiro_fechamentos',req), f=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!f)return res.status(404).json({error:'Fechamento não encontrado.'}); if(f.status!=='rascunho')return res.status(409).json({error:'Fechamento faturado não pode ser excluído.'}); await tc.deleteOne({_id:f._id}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
+app.delete('/api/financeiro/fechamentos/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const tc=tenantCol('financeiro_fechamentos',req), f=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!f)return res.status(404).json({error:'Fechamento nÃ£o encontrado.'}); if(f.status!=='rascunho')return res.status(409).json({error:'Fechamento faturado nÃ£o pode ser excluÃ­do.'}); await tc.deleteOne({_id:f._id}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
 
-// BANCOS — contas, extrato importado de arquivo OFX e conciliação com os lançamentos de caixa. Não guarda senha nem acesso bancário.
+// BANCOS â€” contas, extrato importado de arquivo OFX e conciliaÃ§Ã£o com os lanÃ§amentos de caixa. NÃ£o guarda senha nem acesso bancÃ¡rio.
 const dataOfxFin=v=>{const m=String(v||'').match(/^(\d{4})(\d{2})(\d{2})/);return m?`${m[1]}-${m[2]}-${m[3]}`:'';};
 const valorOfxFin=v=>{let t=String(v||'').replace(/\s/g,''); if(!t)return NaN; const vi=t.lastIndexOf(','), po=t.lastIndexOf('.');
   if(vi>-1&&po>-1)t=vi>po?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,''); else if(vi>-1)t=t.replace(',','.'); const n=Number(t); return Number.isFinite(n)?round2Fin(n):NaN;};
 const entOfxFin=s=>String(s==null?'':s).replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&apos;/gi,"'").trim();
-// Lê OFX nos dois formatos (SGML 1.x sem tags de fechamento nos campos, e XML 2.x); suporta conta corrente (STMTRS) e cartão (CCSTMTRS)
+// LÃª OFX nos dois formatos (SGML 1.x sem tags de fechamento nos campos, e XML 2.x); suporta conta corrente (STMTRS) e cartÃ£o (CCSTMTRS)
 function parseOfxFin(txt){
-  const t=String(txt||'').replace(/^\uFEFF/,''), i=t.search(/<OFX[>\s]/i); if(i<0)throw new Error('Este arquivo não parece ser um OFX (tag <OFX> não encontrada).');
+  const t=String(txt||'').replace(/^\uFEFF/,''), i=t.search(/<OFX[>\s]/i); if(i<0)throw new Error('Este arquivo nÃ£o parece ser um OFX (tag <OFX> nÃ£o encontrada).');
   const corpo=t.slice(i), tag=(b,n)=>{const m=b.match(new RegExp('<'+n+'>\\s*([^<\\r\\n]*)','i'));return m?entOfxFin(m[1]):'';}, contas=[]; let m; const re=/<(STMTRS|CCSTMTRS)>([\s\S]*?)<\/\1>/gi;
   while((m=re.exec(corpo))){ const b=m[2], tr=[]; let x; const rt=/<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi; let seq=0;
     while((x=rt.exec(b))){ const c=x[1], data=dataOfxFin(tag(c,'DTPOSTED')), valor=valorOfxFin(tag(c,'TRNAMT')); if(!data||Number.isNaN(valor))continue; seq++;
@@ -1446,23 +1446,23 @@ function parseOfxFin(txt){
     const bal=b.match(/<LEDGERBAL>([\s\S]*?)<\/LEDGERBAL>/i), saldo=bal?valorOfxFin(tag(bal[1],'BALAMT')):NaN;
     contas.push({cartao:m[1].toUpperCase()==='CCSTMTRS',bankid:tag(b,'BANKID'),acctid:tag(b,'ACCTID'),tipo:tag(b,'ACCTTYPE'),moeda:tag(b,'CURDEF').toUpperCase(),dtini:dataOfxFin(tag(b,'DTSTART')),dtfim:dataOfxFin(tag(b,'DTEND')),saldo:Number.isNaN(saldo)?null:saldo,data_saldo:bal?dataOfxFin(tag(bal[1],'DTASOF')):'',transacoes:tr}); }
   if(!contas.length)throw new Error('Nenhum extrato foi encontrado dentro do arquivo OFX.'); return contas; }
-const contaFin=b=>{ if(!strFin(b.nome))return{erro:'Informe o nome da conta.'}; const si=Number(b.saldo_inicial||0); if(!Number.isFinite(si))return{erro:'Saldo inicial inválido.'}; const tipo=['corrente','poupanca','caixa','cartao'].includes(b.tipo)?b.tipo:'corrente';
+const contaFin=b=>{ if(!strFin(b.nome))return{erro:'Informe o nome da conta.'}; const si=Number(b.saldo_inicial||0); if(!Number.isFinite(si))return{erro:'Saldo inicial invÃ¡lido.'}; const tipo=['corrente','poupanca','caixa','cartao'].includes(b.tipo)?b.tipo:'corrente';
   return{d:{nome:strFin(b.nome),tipo,banco:strFin(b.banco,60),agencia:strFin(b.agencia,20),conta:strFin(b.conta,30),saldo_inicial:round2Fin(si),data_saldo_inicial:dataIsoFin(b.data_saldo_inicial)?b.data_saldo_inicial:'',ativa:b.ativa!==false}}; };
 app.get('/api/financeiro/contas', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const cs=await tenantCol('financeiro_contas',req).find({}).sort({nome:1}).toArray(), ex=await tenantCol('financeiro_extrato',req).find({}).toArray();
   res.json(cs.map(c=>{ const id=c._id.toString(), l=ex.filter(e=>e.conta_id===id), mov=round2Fin(l.reduce((a,e)=>a+e.valor,0)), us=c.ultimo_saldo||null, ate=us?round2Fin(l.filter(e=>e.data<=us.data).reduce((a,e)=>a+e.valor,0)):0, pend=l.filter(e=>e.status==='pendente');
     return {...c,id,saldo_extrato:round2Fin((c.saldo_inicial||0)+mov),qtd_extrato:l.length,pendentes:pend.length,valor_pendente:round2Fin(pend.reduce((a,e)=>a+e.valor,0)),data_ultimo_mov:l.reduce((a,e)=>e.data>a?e.data:a,''),dif_saldo:us?round2Fin(us.valor-((c.saldo_inicial||0)+ate)):null}; })); }catch(e){res.status(500).json({error:e.message});} });
 app.post('/api/financeiro/contas', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const r=contaFin(req.body||{}); if(r.erro)return res.status(400).json({error:r.erro}); const x=await tenantCol('financeiro_contas',req).insertOne({...r.d,created_at:now(),updated_at:now()}); res.json({ok:true,id:x.insertedId.toString()}); }catch(e){res.status(500).json({error:e.message});} });
-app.put('/api/financeiro/contas/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}; const r=contaFin(b); if(r.erro)return res.status(400).json({error:r.erro}); const tc=tenantCol('financeiro_contas',req), c=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!c)return res.status(404).json({error:'Conta não encontrada.'});
+app.put('/api/financeiro/contas/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}; const r=contaFin(b); if(r.erro)return res.status(400).json({error:r.erro}); const tc=tenantCol('financeiro_contas',req), c=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!c)return res.status(404).json({error:'Conta nÃ£o encontrada.'});
   let d=r.d;
   if(b.ajustar_saldo_para_banco&&c.ultimo_saldo){ const ex=await tenantCol('financeiro_extrato',req).find({conta_id:req.params.id}).toArray(); d={...d,saldo_inicial:round2Fin(c.ultimo_saldo.valor-ex.filter(e=>e.data<=c.ultimo_saldo.data).reduce((a,e)=>a+e.valor,0))}; }
   await tc.updateOne({_id:c._id},{$set:{...d,updated_at:now()}}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
-app.delete('/api/financeiro/contas/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const tc=tenantCol('financeiro_contas',req), c=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!c)return res.status(404).json({error:'Conta não encontrada.'});
-  if(await tenantCol('financeiro_extrato',req).findOne({conta_id:req.params.id}))return res.status(409).json({error:'Conta com extrato importado não pode ser excluída. Desative-a.'}); await tc.deleteOne({_id:c._id}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
-app.post('/api/financeiro/extrato/importar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}, tcc=tenantCol('financeiro_contas',req), conta=await tcc.findOne({_id:new ObjectId(b.conta_id)}); if(!conta)return res.status(404).json({error:'Escolha a conta que receberá o extrato.'});
+app.delete('/api/financeiro/contas/:id', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const tc=tenantCol('financeiro_contas',req), c=await tc.findOne({_id:new ObjectId(req.params.id)}); if(!c)return res.status(404).json({error:'Conta nÃ£o encontrada.'});
+  if(await tenantCol('financeiro_extrato',req).findOne({conta_id:req.params.id}))return res.status(409).json({error:'Conta com extrato importado nÃ£o pode ser excluÃ­da. Desative-a.'}); await tc.deleteOne({_id:c._id}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
+app.post('/api/financeiro/extrato/importar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const b=req.body||{}, tcc=tenantCol('financeiro_contas',req), conta=await tcc.findOne({_id:new ObjectId(b.conta_id)}); if(!conta)return res.status(404).json({error:'Escolha a conta que receberÃ¡ o extrato.'});
   let ofx; try{ ofx=parseOfxFin(b.conteudo); }catch(e){ return res.status(400).json({error:e.message}); }
   let ex=ofx.length===1?ofx[0]:(ofx.find(x=>conta.ofx_acctid&&x.acctid===conta.ofx_acctid)||ofx[parseInt(b.indice,10)]); if(!ex)return res.status(409).json({codigo:'varias',error:'O arquivo tem mais de uma conta. Escolha qual importar.',contas:ofx.map((x,i)=>({indice:i,acctid:x.acctid,tipo:x.tipo,qtd:x.transacoes.length}))});
-  if(ex.moeda&&ex.moeda!=='BRL'&&!b.confirmar_moeda&&conta.moeda_aceita!==ex.moeda)return res.status(409).json({codigo:'moeda',error:`A moeda deste arquivo é ${ex.moeda}, e não BRL (real). Confirme se deseja importar mesmo assim.`});
-  if(conta.ofx_acctid&&ex.acctid&&conta.ofx_acctid!==ex.acctid&&!b.confirmar_conta)return res.status(409).json({codigo:'conta',error:`Este arquivo é da conta ${ex.acctid}, mas a conta escolhida está vinculada à ${conta.ofx_acctid}. Confirme para importar mesmo assim.`});
+  if(ex.moeda&&ex.moeda!=='BRL'&&!b.confirmar_moeda&&conta.moeda_aceita!==ex.moeda)return res.status(409).json({codigo:'moeda',error:`A moeda deste arquivo Ã© ${ex.moeda}, e nÃ£o BRL (real). Confirme se deseja importar mesmo assim.`});
+  if(conta.ofx_acctid&&ex.acctid&&conta.ofx_acctid!==ex.acctid&&!b.confirmar_conta)return res.status(409).json({codigo:'conta',error:`Este arquivo Ã© da conta ${ex.acctid}, mas a conta escolhida estÃ¡ vinculada Ã  ${conta.ofx_acctid}. Confirme para importar mesmo assim.`});
   const te=tenantCol('financeiro_extrato',req), ja=new Set((await te.find({conta_id:req.body.conta_id,fitid:{$in:ex.transacoes.map(t=>t.fitid)}}).toArray()).map(x=>x.fitid)); let novas=0;
   for(const t of ex.transacoes){ if(ja.has(t.fitid))continue; ja.add(t.fitid); await te.insertOne({conta_id:b.conta_id,fitid:t.fitid,data:t.data,valor:t.valor,tipo:t.tipo,descricao:strFin(t.descricao,200),doc:strFin(t.doc,30),status:'pendente',vinculo:null,created_at:now()}); novas++; }
   const up={updated_at:now()}; if(ex.moeda&&ex.moeda!=='BRL')up.moeda_aceita=ex.moeda; if(!conta.ofx_acctid&&ex.acctid){up.ofx_acctid=ex.acctid;up.ofx_bankid=ex.bankid;} if(ex.saldo!==null&&ex.data_saldo&&(!conta.ultimo_saldo||ex.data_saldo>=conta.ultimo_saldo.data))up.ultimo_saldo={valor:ex.saldo,data:ex.data_saldo};
@@ -1470,36 +1470,36 @@ app.post('/api/financeiro/extrato/importar', requireAuth, requireFinanceiroAcess
   res.json({ok:true,total:ex.transacoes.length,novas,duplicadas:ex.transacoes.length-novas,periodo:[ex.dtini,ex.dtfim],saldo:ex.saldo,moeda:ex.moeda}); }catch(e){res.status(500).json({error:e.message});} });
 app.get('/api/financeiro/extrato', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const q=req.query, f={}; if(q.conta_id)f.conta_id=String(q.conta_id).slice(0,40); if(['pendente','conciliado','lancado','ignorado'].includes(q.status))f.status=q.status; if(dataIsoFin(q.de)||dataIsoFin(q.ate)){f.data={}; if(dataIsoFin(q.de))f.data.$gte=q.de; if(dataIsoFin(q.ate))f.data.$lte=q.ate;}
   const l=await tenantCol('financeiro_extrato',req).find(f).sort({data:-1}).toArray(); res.json({total:l.length,itens:l.slice(0,1000).map(x=>({...x,id:x._id.toString()}))}); }catch(e){res.status(500).json({error:e.message});} });
-// Sugestões: lançamentos de caixa de mesmo valor e tipo (crédito=receita, débito=despesa), até 7 dias de diferença, ainda não ligados a outro item do extrato
+// SugestÃµes: lanÃ§amentos de caixa de mesmo valor e tipo (crÃ©dito=receita, dÃ©bito=despesa), atÃ© 7 dias de diferenÃ§a, ainda nÃ£o ligados a outro item do extrato
 async function sugestoesFin(req,contaId){ const te=tenantCol('financeiro_extrato',req), todos=await te.find({conta_id:contaId}).toArray(), pend=todos.filter(e=>e.status==='pendente'); if(!pend.length)return {};
   const usados=new Set(todos.filter(e=>e.vinculo&&e.vinculo.ref_id).map(e=>e.vinculo.ref_id)), ds=pend.map(e=>e.data).sort(), dia=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
   const l=await col('financeiro').find({$and:[filtroFinanceiroTenant(req),{data:{$gte:dia(ds[0],-7),$lte:dia(ds[ds.length-1],7)}}]}).toArray(), out={};
   for(const e of pend){ const tipo=e.valor>=0?'receita':'despesa', cand=l.filter(x=>x.tipo===tipo&&!usados.has(x._id.toString())&&Math.abs(round2Fin(x.valor)-Math.abs(e.valor))<0.005).map(x=>({id:x._id.toString(),data:x.data,descricao:x.descricao||'',valor:x.valor,origem:x.origem||'',dias:Math.abs(Math.round((Date.parse(x.data+'T00:00:00Z')-Date.parse(e.data+'T00:00:00Z'))/86400000))})).filter(x=>x.dias<=7).sort((a,b)=>a.dias-b.dias).slice(0,4);
     if(cand.length)out[e._id.toString()]={candidatos:cand,auto:cand.length===1&&cand[0].dias<=3}; } return out; }
 app.get('/api/financeiro/extrato/sugestoes', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ res.json({sugestoes:await sugestoesFin(req,String(req.query.conta_id||'').slice(0,40))}); }catch(e){res.status(500).json({error:e.message});} });
-const itemExtratoFin=async(req,res)=>{ const te=tenantCol('financeiro_extrato',req), e=await te.findOne({_id:new ObjectId(req.params.id)}); if(!e){res.status(404).json({error:'Item do extrato não encontrado.'});return null;} return {te,e}; };
+const itemExtratoFin=async(req,res)=>{ const te=tenantCol('financeiro_extrato',req), e=await te.findOne({_id:new ObjectId(req.params.id)}); if(!e){res.status(404).json({error:'Item do extrato nÃ£o encontrado.'});return null;} return {te,e}; };
 async function vincularFin(req,te,e,ref_id,status){ const u=await te.updateOne({_id:e._id,status:'pendente'},{$set:{status,vinculo:{tipo:'lancamento',ref_id},conciliado_em:now(),updated_at:now()}}); return u.modifiedCount>0; }
-app.post('/api/financeiro/extrato/:id/conciliar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const it=await itemExtratoFin(req,res); if(!it)return; const {te,e}=it; if(e.status!=='pendente')return res.status(409).json({error:'Este item já foi tratado.'});
-  const ref=strFin((req.body||{}).ref_id,40), l=await col('financeiro').findOne({$and:[filtroFinanceiroTenant(req),{_id:new ObjectId(ref)}]}); if(!l)return res.status(404).json({error:'Lançamento não encontrado.'});
-  if((l.tipo==='receita')!==(e.valor>=0)||Math.abs(round2Fin(l.valor)-Math.abs(e.valor))>=0.005)return res.status(400).json({error:'O lançamento não tem o mesmo tipo e valor do item do extrato.'});
-  if(await te.findOne({'vinculo.ref_id':ref}))return res.status(409).json({error:'Este lançamento já está conciliado com outro item do extrato.'});
-  if(!(await vincularFin(req,te,e,ref,'conciliado')))return res.status(409).json({error:'Este item já foi tratado.'}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
-app.post('/api/financeiro/extrato/:id/lancar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const it=await itemExtratoFin(req,res); if(!it)return; const {te,e}=it, b=req.body||{}; if(e.status!=='pendente')return res.status(409).json({error:'Este item já foi tratado.'});
-  const d=strFin(b.descricao,200)||e.descricao; const r=await tenantCol('financeiro',req).insertOne({tipo:e.valor>=0?'receita':'despesa',data:e.data,categoria:strFin(b.categoria,40)||'Outros',descricao:d,valor:Math.abs(e.valor),cliente_id:strFin(b.cliente_id,40),ref:'Extrato '+e.fitid.slice(0,30),forma:'Transferência',obs:'Lançado a partir do extrato bancário',origem:'extrato',origem_id:req.params.id,created_at:now(),updated_at:now()});
-  if(!(await vincularFin(req,te,e,r.insertedId.toString(),'lancado'))){ await tenantCol('financeiro',req).deleteOne({_id:r.insertedId}); return res.status(409).json({error:'Este item já foi tratado.'}); } res.json({ok:true,id:r.insertedId.toString()}); }catch(e){res.status(500).json({error:e.message});} });
-app.post('/api/financeiro/extrato/:id/ignorar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const it=await itemExtratoFin(req,res); if(!it)return; const {te,e}=it; if(e.status!=='pendente')return res.status(409).json({error:'Este item já foi tratado.'});
+app.post('/api/financeiro/extrato/:id/conciliar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const it=await itemExtratoFin(req,res); if(!it)return; const {te,e}=it; if(e.status!=='pendente')return res.status(409).json({error:'Este item jÃ¡ foi tratado.'});
+  const ref=strFin((req.body||{}).ref_id,40), l=await col('financeiro').findOne({$and:[filtroFinanceiroTenant(req),{_id:new ObjectId(ref)}]}); if(!l)return res.status(404).json({error:'LanÃ§amento nÃ£o encontrado.'});
+  if((l.tipo==='receita')!==(e.valor>=0)||Math.abs(round2Fin(l.valor)-Math.abs(e.valor))>=0.005)return res.status(400).json({error:'O lanÃ§amento nÃ£o tem o mesmo tipo e valor do item do extrato.'});
+  if(await te.findOne({'vinculo.ref_id':ref}))return res.status(409).json({error:'Este lanÃ§amento jÃ¡ estÃ¡ conciliado com outro item do extrato.'});
+  if(!(await vincularFin(req,te,e,ref,'conciliado')))return res.status(409).json({error:'Este item jÃ¡ foi tratado.'}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
+app.post('/api/financeiro/extrato/:id/lancar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const it=await itemExtratoFin(req,res); if(!it)return; const {te,e}=it, b=req.body||{}; if(e.status!=='pendente')return res.status(409).json({error:'Este item jÃ¡ foi tratado.'});
+  const d=strFin(b.descricao,200)||e.descricao; const r=await tenantCol('financeiro',req).insertOne({tipo:e.valor>=0?'receita':'despesa',data:e.data,categoria:strFin(b.categoria,40)||'Outros',descricao:d,valor:Math.abs(e.valor),cliente_id:strFin(b.cliente_id,40),ref:'Extrato '+e.fitid.slice(0,30),forma:'TransferÃªncia',obs:'LanÃ§ado a partir do extrato bancÃ¡rio',origem:'extrato',origem_id:req.params.id,created_at:now(),updated_at:now()});
+  if(!(await vincularFin(req,te,e,r.insertedId.toString(),'lancado'))){ await tenantCol('financeiro',req).deleteOne({_id:r.insertedId}); return res.status(409).json({error:'Este item jÃ¡ foi tratado.'}); } res.json({ok:true,id:r.insertedId.toString()}); }catch(e){res.status(500).json({error:e.message});} });
+app.post('/api/financeiro/extrato/:id/ignorar', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const it=await itemExtratoFin(req,res); if(!it)return; const {te,e}=it; if(e.status!=='pendente')return res.status(409).json({error:'Este item jÃ¡ foi tratado.'});
   await te.updateOne({_id:e._id,status:'pendente'},{$set:{status:'ignorado',motivo:strFin((req.body||{}).motivo,200),updated_at:now()}}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
-app.post('/api/financeiro/extrato/:id/desfazer', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const it=await itemExtratoFin(req,res); if(!it)return; const {te,e}=it; if(e.status==='pendente')return res.status(409).json({error:'Este item já está pendente.'});
+app.post('/api/financeiro/extrato/:id/desfazer', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const it=await itemExtratoFin(req,res); if(!it)return; const {te,e}=it; if(e.status==='pendente')return res.status(409).json({error:'Este item jÃ¡ estÃ¡ pendente.'});
   if(e.status==='lancado'&&e.vinculo&&e.vinculo.ref_id){ const fc=tenantCol('financeiro',req), l=await fc.findOne({_id:new ObjectId(e.vinculo.ref_id)}); if(l&&l.origem==='extrato')await fc.deleteOne({_id:l._id}); }
   await te.updateOne({_id:e._id},{$set:{status:'pendente',vinculo:null,motivo:'',updated_at:now()}}); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message});} });
 app.post('/api/financeiro/extrato/conciliar-sugeridos', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const cid=String((req.body||{}).conta_id||'').slice(0,40), sg=await sugestoesFin(req,cid), te=tenantCol('financeiro_extrato',req), usados=new Set(); let n=0;
   for(const [id,s] of Object.entries(sg)){ if(!s.auto||usados.has(s.candidatos[0].id))continue; const e=await te.findOne({_id:new ObjectId(id)}); if(e&&await vincularFin(req,te,e,s.candidatos[0].id,'conciliado')){usados.add(s.candidatos[0].id);n++;} } res.json({ok:true,conciliados:n}); }catch(e){res.status(500).json({error:e.message});} });
 
-app.post('/api/financeiro/extrato/remover-pendentes', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const cid=strFin((req.body||{}).conta_id,40), tcc=tenantCol('financeiro_contas',req), conta=await tcc.findOne({_id:new ObjectId(cid)}); if(!conta)return res.status(404).json({error:'Conta não encontrada.'});
+app.post('/api/financeiro/extrato/remover-pendentes', requireAuth, requireFinanceiroAcesso, async (req,res) => { try{ const cid=strFin((req.body||{}).conta_id,40), tcc=tenantCol('financeiro_contas',req), conta=await tcc.findOne({_id:new ObjectId(cid)}); if(!conta)return res.status(404).json({error:'Conta nÃ£o encontrada.'});
   const te=tenantCol('financeiro_extrato',req), l=await te.find({conta_id:cid}).toArray(), pend=l.filter(e=>e.status==='pendente'); for(const e of pend)await te.deleteOne({_id:e._id});
   if(l.length&&pend.length===l.length)await tcc.updateOne({_id:conta._id},{$set:{ultimo_saldo:null,updated_at:now()}}); res.json({ok:true,removidos:pend.length,mantidos:l.length-pend.length}); }catch(e){res.status(500).json({error:e.message});} });
 
-// LANÇAMENTOS MANUAIS (histórico sem OS)
+// LANÃ‡AMENTOS MANUAIS (histÃ³rico sem OS)
 app.get('/api/lancamentos', requireAuth, async (req,res) => {
   const d=await col('lancamentos').find().sort({data:-1}).toArray();
   res.json(d.map(x=>({...x,id:x._id.toString()})));
@@ -1508,12 +1508,12 @@ app.post('/api/lancamentos', requireAuth, async (req,res) => {
   try {
     const b=req.body;
     const r=await col('lancamentos').insertOne({
-      data:b.data||'', tipo:b.tipo||'Visita Técnica',
+      data:b.data||'', tipo:b.tipo||'Visita TÃ©cnica',
       cliente_id:b.cliente_id||'', cliente_nome:b.cliente_nome||'',
       tecnico_id:b.tecnico_id||'', tecnico_nome:b.tecnico_nome||'',
       equipamento:b.equipamento||'', nserie:b.nserie||'',
       descricao:b.descricao||'', procedimento:b.procedimento||'',
-      custo:+(b.custo||0), status:b.status||'Concluído',
+      custo:+(b.custo||0), status:b.status||'ConcluÃ­do',
       obs:b.obs||'', created_at:now()
     });
     res.json({ok:true,id:r.insertedId.toString()});
@@ -1523,12 +1523,12 @@ app.put('/api/lancamentos/:id', requireAuth, async (req,res) => {
   try {
     const b=req.body;
     await col('lancamentos').updateOne({_id:new ObjectId(req.params.id)},{$set:{
-      data:b.data||'', tipo:b.tipo||'Visita Técnica',
+      data:b.data||'', tipo:b.tipo||'Visita TÃ©cnica',
       cliente_id:b.cliente_id||'', cliente_nome:b.cliente_nome||'',
       tecnico_id:b.tecnico_id||'', tecnico_nome:b.tecnico_nome||'',
       equipamento:b.equipamento||'', nserie:b.nserie||'',
       descricao:b.descricao||'', procedimento:b.procedimento||'',
-      custo:+(b.custo||0), status:b.status||'Concluído', obs:b.obs||''
+      custo:+(b.custo||0), status:b.status||'ConcluÃ­do', obs:b.obs||''
     }});
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message});}
@@ -1539,8 +1539,8 @@ app.delete('/api/lancamentos/:id', requireAuth, async (req,res) => {
 });
 
 // RESET DE SENHA
-// ─── RECUPERAÇÃO DE SENHA ────────────────────────────────────────────────────
-// Gera código de 6 dígitos numéricos (mais amigável que token hex)
+// â”€â”€â”€ RECUPERAÃ‡ÃƒO DE SENHA â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Gera cÃ³digo de 6 dÃ­gitos numÃ©ricos (mais amigÃ¡vel que token hex)
 function gerarCodigo() {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
@@ -1549,8 +1549,8 @@ function gerarCodigo() {
 async function enviarEmail(destinatario, nome, codigo) {
   const nodemailer = require('nodemailer');
   const smtpUser = process.env.SMTP_USER || 'clairtonalves@yahoo.com.br';
-  const smtpPass = process.env.SMTP_PASS; // Senha de app Yahoo em variável de ambiente
-  if (!smtpPass) throw new Error('SMTP_PASS não configurado nas variáveis de ambiente.');
+  const smtpPass = process.env.SMTP_PASS; // Senha de app Yahoo em variÃ¡vel de ambiente
+  if (!smtpPass) throw new Error('SMTP_PASS nÃ£o configurado nas variÃ¡veis de ambiente.');
   const transporter = nodemailer.createTransport({
     host: 'smtp.mail.yahoo.com',
     port: 587,
@@ -1561,7 +1561,7 @@ async function enviarEmail(destinatario, nome, codigo) {
   await transporter.sendMail({
     from: `"Orion Print" <${smtpUser}>`,
     to: destinatario,
-    subject: '🔐 Código de Recuperação — Orion Print',
+    subject: 'ðŸ” CÃ³digo de RecuperaÃ§Ã£o â€” Orion Print',
     html: `
       <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #ddd;border-radius:10px">
         <div style="text-align:center;margin-bottom:20px">
@@ -1569,29 +1569,29 @@ async function enviarEmail(destinatario, nome, codigo) {
             <span style="color:#e07818;font-size:20px;font-weight:800;letter-spacing:2px">ORION PRINT</span>
           </div>
         </div>
-        <p style="color:#333;font-size:15px">Olá, <b>${nome}</b>!</p>
-        <p style="color:#555;font-size:14px">Recebemos uma solicitação para redefinir sua senha. Use o código abaixo:</p>
+        <p style="color:#333;font-size:15px">OlÃ¡, <b>${nome}</b>!</p>
+        <p style="color:#555;font-size:14px">Recebemos uma solicitaÃ§Ã£o para redefinir sua senha. Use o cÃ³digo abaixo:</p>
         <div style="background:#f4f6fb;border:2px dashed #1e4080;border-radius:10px;text-align:center;padding:24px;margin:20px 0">
           <span style="font-size:40px;font-weight:900;letter-spacing:10px;color:#0d1f3c">${codigo}</span>
         </div>
-        <p style="color:#888;font-size:12px">⏱ Este código expira em <b>15 minutos</b>.</p>
-        <p style="color:#888;font-size:12px">Se você não solicitou isso, ignore este email.</p>
+        <p style="color:#888;font-size:12px">â± Este cÃ³digo expira em <b>15 minutos</b>.</p>
+        <p style="color:#888;font-size:12px">Se vocÃª nÃ£o solicitou isso, ignore este email.</p>
         <hr style="border:none;border-top:1px solid #eee;margin:20px 0">
-        <p style="color:#aaa;font-size:11px;text-align:center">Orion Soluções — Sistema de Assistência Técnica</p>
+        <p style="color:#aaa;font-size:11px;text-align:center">Orion SoluÃ§Ãµes â€” Sistema de AssistÃªncia TÃ©cnica</p>
       </div>
     `
   });
 }
 
 // Envia mensagem via Telegram Bot API
-// Setup: criar bot via @BotFather → obter TOKEN → usuário inicia conversa com o bot → obter CHAT_ID via /api/telegram-updates
+// Setup: criar bot via @BotFather â†’ obter TOKEN â†’ usuÃ¡rio inicia conversa com o bot â†’ obter CHAT_ID via /api/telegram-updates
 async function enviarTelegram(chatId, nome, codigo) {
   const https = require('https');
   const token = process.env.TELEGRAM_BOT_TOKEN || '';
-  if (!token) throw new Error('TELEGRAM_BOT_TOKEN não configurado. Crie um bot via @BotFather no Telegram e adicione o token nas variáveis de ambiente do Railway.');
-  if (!chatId) throw new Error('Chat ID do Telegram não cadastrado para este usuário.');
+  if (!token) throw new Error('TELEGRAM_BOT_TOKEN nÃ£o configurado. Crie um bot via @BotFather no Telegram e adicione o token nas variÃ¡veis de ambiente do Railway.');
+  if (!chatId) throw new Error('Chat ID do Telegram nÃ£o cadastrado para este usuÃ¡rio.');
   const text = encodeURIComponent(
-    `🔐 Orion Print — Recuperação de Senha\n\nOlá, ${nome}!\n\nSeu código de verificação é:\n\n${codigo}\n\n⏱ Expira em 15 minutos.\n\nSe não foi você, ignore esta mensagem.`
+    `ðŸ” Orion Print â€” RecuperaÃ§Ã£o de Senha\n\nOlÃ¡, ${nome}!\n\nSeu cÃ³digo de verificaÃ§Ã£o Ã©:\n\n${codigo}\n\nâ± Expira em 15 minutos.\n\nSe nÃ£o foi vocÃª, ignore esta mensagem.`
   );
   const url = `https://api.telegram.org/bot${token}/sendMessage?chat_id=${chatId}&text=${text}`;
   return new Promise((resolve, reject) => {
@@ -1603,17 +1603,17 @@ async function enviarTelegram(chatId, nome, codigo) {
           const json = JSON.parse(data);
           if (json.ok) resolve(json);
           else reject(new Error(`Telegram API: ${json.description || 'Erro desconhecido'}`));
-        } catch(e) { reject(new Error('Resposta inválida do Telegram: ' + data)); }
+        } catch(e) { reject(new Error('Resposta invÃ¡lida do Telegram: ' + data)); }
       });
     }).on('error', reject);
   });
 }
 
-// Endpoint auxiliar: lista os últimos contatos do bot (para obter chat_id dos usuários)
+// Endpoint auxiliar: lista os Ãºltimos contatos do bot (para obter chat_id dos usuÃ¡rios)
 app.get('/api/telegram-updates', requireAuth, requireAdmin, async (req, res) => {
   const https = require('https');
   const token = process.env.TELEGRAM_BOT_TOKEN || '';
-  if (!token) return res.status(400).json({ error: 'TELEGRAM_BOT_TOKEN não configurado.' });
+  if (!token) return res.status(400).json({ error: 'TELEGRAM_BOT_TOKEN nÃ£o configurado.' });
   const url = `https://api.telegram.org/bot${token}/getUpdates?limit=20`;
   https.get(url, (r) => {
     let data = '';
@@ -1630,7 +1630,7 @@ app.get('/api/telegram-updates', requireAuth, requireAdmin, async (req, res) => 
           data: u.message?.date ? new Date(u.message.date * 1000).toLocaleString('pt-BR') : ''
         })).filter(u => u.chat_id);
         res.json(updates);
-      } catch(e) { res.status(500).json({ error: 'Resposta inválida do Telegram.' }); }
+      } catch(e) { res.status(500).json({ error: 'Resposta invÃ¡lida do Telegram.' }); }
     });
   }).on('error', e => res.status(500).json({ error: e.message }));
 });
@@ -1640,8 +1640,8 @@ app.post('/api/forgot-password', rlLogin, async (req, res) => {
     const { login, canal } = req.body; // canal: 'email' | 'whatsapp'
     if (!login) return res.status(400).json({ error: 'Informe o login ou email.' });
     const user = await col('users').findOne({ $or: [{ login }, { email: login }] });
-    // Segurança: não revelar se usuário existe
-    if (!user) return res.json({ ok: true, msg: 'Se o cadastro for encontrado, o código será enviado.' });
+    // SeguranÃ§a: nÃ£o revelar se usuÃ¡rio existe
+    if (!user) return res.json({ ok: true, msg: 'Se o cadastro for encontrado, o cÃ³digo serÃ¡ enviado.' });
 
     const codigo = gerarCodigo();
     const expiry = Date.now() + 15 * 60 * 1000; // 15 min
@@ -1652,25 +1652,25 @@ app.post('/api/forgot-password', rlLogin, async (req, res) => {
 
     if (canal === 'telegram') {
       const chatId = user.telegram_chat_id || '';
-      if (!chatId) return res.status(400).json({ error: 'Este usuário não tem Telegram cadastrado no sistema. Tente pelo email.' });
+      if (!chatId) return res.status(400).json({ error: 'Este usuÃ¡rio nÃ£o tem Telegram cadastrado no sistema. Tente pelo email.' });
       try {
         await enviarTelegram(chatId, user.nome, codigo);
         const chatMask = String(chatId).slice(-4);
-        return res.json({ ok: true, msg: `Código enviado via Telegram (conta com final ...${chatMask}). Verifique o app!` });
+        return res.json({ ok: true, msg: `CÃ³digo enviado via Telegram (conta com final ...${chatMask}). Verifique o app!` });
       } catch(e) {
         console.error('Telegram error:', e.message);
         return res.status(500).json({ error: 'Erro ao enviar via Telegram: ' + e.message });
       }
     } else {
-      // Canal email (padrão)
+      // Canal email (padrÃ£o)
       const emailDest = user.email || '';
-      if (!emailDest) return res.status(400).json({ error: 'Este usuário não tem email cadastrado. Tente pelo WhatsApp.' });
+      if (!emailDest) return res.status(400).json({ error: 'Este usuÃ¡rio nÃ£o tem email cadastrado. Tente pelo WhatsApp.' });
       try {
         await enviarEmail(emailDest, user.nome, codigo);
         // Mascarar email: c***@yahoo.com.br
         const [eu, ed] = emailDest.split('@');
         const emailMask = eu[0] + '***@' + ed;
-        return res.json({ ok: true, msg: `Código enviado para ${emailMask}. Verifique sua caixa de entrada!` });
+        return res.json({ ok: true, msg: `CÃ³digo enviado para ${emailMask}. Verifique sua caixa de entrada!` });
       } catch(e) {
         console.error('Email error:', e.message);
         return res.status(500).json({ error: 'Erro ao enviar email: ' + e.message });
@@ -1685,22 +1685,22 @@ app.post('/api/reset-password', rlLogin, async (req, res) => {
     if (!login || !codigo || !nova_senha) return res.status(400).json({ error: 'Dados incompletos.' });
     if (nova_senha.length < 4) return res.status(400).json({ error: 'A senha deve ter ao menos 4 caracteres.' });
     const user = await col('users').findOne({ $or: [{ login }, { email: login }] });
-    if (!user) return res.status(400).json({ error: 'Usuário não encontrado.' });
-    // Verificar expiração
+    if (!user) return res.status(400).json({ error: 'UsuÃ¡rio nÃ£o encontrado.' });
+    // Verificar expiraÃ§Ã£o
     if (!user.reset_codigo || !user.reset_expiry || Date.now() > user.reset_expiry) {
-      return res.status(400).json({ error: 'Código expirado. Solicite um novo.' });
+      return res.status(400).json({ error: 'CÃ³digo expirado. Solicite um novo.' });
     }
-    // Limitar tentativas (máx 5)
+    // Limitar tentativas (mÃ¡x 5)
     const tentativas = (user.reset_tentativas || 0) + 1;
     if (tentativas > 5) {
       await col('users').updateOne({ _id: user._id }, { $unset: { reset_codigo: '', reset_expiry: '', reset_tentativas: '' } });
-      return res.status(400).json({ error: 'Muitas tentativas. Solicite um novo código.' });
+      return res.status(400).json({ error: 'Muitas tentativas. Solicite um novo cÃ³digo.' });
     }
     if (user.reset_codigo !== String(codigo).trim()) {
       await col('users').updateOne({ _id: user._id }, { $set: { reset_tentativas: tentativas } });
-      return res.status(400).json({ error: `Código incorreto. Tentativa ${tentativas}/5.` });
+      return res.status(400).json({ error: `CÃ³digo incorreto. Tentativa ${tentativas}/5.` });
     }
-    // Código correto — atualiza senha e limpa campos de reset
+    // CÃ³digo correto â€” atualiza senha e limpa campos de reset
     await col('users').updateOne(
       { _id: user._id },
       {
@@ -1708,7 +1708,7 @@ app.post('/api/reset-password', rlLogin, async (req, res) => {
         $unset: { reset_codigo: '', reset_expiry: '', reset_tentativas: '' }
       }
     );
-    res.json({ ok: true, msg: 'Senha redefinida com sucesso! Você já pode fazer login.' });
+    res.json({ ok: true, msg: 'Senha redefinida com sucesso! VocÃª jÃ¡ pode fazer login.' });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1722,13 +1722,13 @@ app.post('/api/test-telegram', requireAuth, requireAdmin, async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-// ─── AGENDA / CALENDÁRIO ────────────────────────────────────────────────────
+// â”€â”€â”€ AGENDA / CALENDÃRIO â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.get('/api/agenda', requireAuth, async (req,res) => {
   try {
     const { mes, ano } = req.query;
     let filter = {};
     if (mes && ano) {
-      // Filtra pelo mês/ano
+      // Filtra pelo mÃªs/ano
       const prefixo = `${ano}-${String(mes).padStart(2,'0')}`;
       filter = { $or: [
         { data_inicio: { $regex: '^' + prefixo } },
@@ -1745,7 +1745,7 @@ app.post('/api/agenda', requireAuth, async (req,res) => {
     const b = req.body;
     const r = await col('agenda').insertOne({
       titulo: b.titulo || '',
-      tipo: b.tipo || 'Visita', // Visita, OS, Preventiva, Reunião, Outros
+      tipo: b.tipo || 'Visita', // Visita, OS, Preventiva, ReuniÃ£o, Outros
       data_inicio: b.data_inicio || '',
       hora_inicio: b.hora_inicio || '',
       data_fim: b.data_fim || b.data_inicio || '',
@@ -1758,7 +1758,7 @@ app.post('/api/agenda', requireAuth, async (req,res) => {
       os_num: b.os_num || '',
       descricao: b.descricao || '',
       local: b.local || '',
-      status: b.status || 'Agendado', // Agendado, Confirmado, Concluído, Cancelado
+      status: b.status || 'Agendado', // Agendado, Confirmado, ConcluÃ­do, Cancelado
       cor: b.cor || '',
       criado_por: req.session.user?.nome || '',
       created_at: now()
@@ -1797,17 +1797,17 @@ app.delete('/api/agenda/:id', requireAuth, async (req,res) => {
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-// ─── RESET DO SISTEMA ────────────────────────────────────────────────────────
-// Apaga TODOS os dados, preservando APENAS o usuário master (coringa)
+// â”€â”€â”€ RESET DO SISTEMA â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Apaga TODOS os dados, preservando APENAS o usuÃ¡rio master (coringa)
 app.post('/api/reset-system', requireAuth, async (req, res) => {
   try {
     const u = req.session.user;
     if (!u?.isMaster && u?.login !== 'master') {
-      return res.status(403).json({ error: 'Acesso negado. Apenas o usuário master pode executar esta operação.' });
+      return res.status(403).json({ error: 'Acesso negado. Apenas o usuÃ¡rio master pode executar esta operaÃ§Ã£o.' });
     }
     const { confirmacao } = req.body;
     if (confirmacao !== 'APAGAR TUDO') {
-      return res.status(400).json({ error: 'Confirmação inválida. Digite exatamente: APAGAR TUDO' });
+      return res.status(400).json({ error: 'ConfirmaÃ§Ã£o invÃ¡lida. Digite exatamente: APAGAR TUDO' });
     }
     const colecoes = [
       'users','tecnicos','clientes','equipamentos',
@@ -1827,7 +1827,7 @@ app.post('/api/reset-system', requireAuth, async (req, res) => {
       } catch(e) { resultados[nome] = `erro: ${e.message}`; }
     }
 
-    // Recriar apenas o usuário master (coringa) e o counter de OS
+    // Recriar apenas o usuÃ¡rio master (coringa) e o counter de OS
     const masterPass = process.env.MASTER_PASSWORD || process.env.ADMIN_PASSWORD || 'admin123';
     await db.collection('users').insertOne({
       login: u.login, nome: u.nome || 'Master',
@@ -1837,17 +1837,17 @@ app.post('/api/reset-system', requireAuth, async (req, res) => {
     });
     await db.collection('counter').insertOne({ _id: 'os', valor: 0 });
 
-    // Destruir sessão atual (todas as outras já foram apagadas da collection)
+    // Destruir sessÃ£o atual (todas as outras jÃ¡ foram apagadas da collection)
     req.session.destroy(() => {});
-    res.json({ ok: true, msg: 'Sistema zerado. Todos os dados foram apagados. Faça login novamente.', resultados });
+    res.json({ ok: true, msg: 'Sistema zerado. Todos os dados foram apagados. FaÃ§a login novamente.', resultados });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-// ─── PORTAL DO CLIENTE ──────────────────────────────────────────────────────
+// â”€â”€â”€ PORTAL DO CLIENTE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function requirePortal(req,res,next){
   if(req.session.portal_cliente) return next();
-  res.status(401).json({error:'Não autenticado no portal'});
+  res.status(401).json({error:'NÃ£o autenticado no portal'});
 }
 
 // Servir portal.html em /portal e /portal/*
@@ -1860,10 +1860,10 @@ app.post('/api/portal/login', rlPortal, async (req,res) => {
     const { login, senha } = req.body;
     if (!login || !senha) return res.status(400).json({error:'Informe login e senha.'});
     const cliente = await col('clientes').findOne({ portal_login: login });
-    if (!cliente) return res.status(401).json({error:'Usuário ou senha inválidos.'});
+    if (!cliente) return res.status(401).json({error:'UsuÃ¡rio ou senha invÃ¡lidos.'});
     if (!cliente.portal_ativo) return res.status(403).json({error:'Acesso ao portal desativado. Contate o suporte.'});
     const ok = await bcrypt.compare(senha, cliente.portal_senha_hash||'');
-    if (!ok) return res.status(401).json({error:'Usuário ou senha inválidos.'});
+    if (!ok) return res.status(401).json({error:'UsuÃ¡rio ou senha invÃ¡lidos.'});
     await col('clientes').updateOne({_id:cliente._id},{$set:{portal_ultimo_acesso:now()}});
     req.session.portal_cliente = { id: cliente._id.toString(), nome: cliente.nome, email: cliente.email||'' };
     res.json({ ok:true, nome: cliente.nome });
@@ -1876,9 +1876,9 @@ app.post('/api/portal/logout', (req,res) => {
   res.json({ok:true});
 });
 
-// Sessão atual do portal
+// SessÃ£o atual do portal
 app.get('/api/portal/me', (req,res) => {
-  if (!req.session.portal_cliente) return res.status(401).json({error:'Não autenticado'});
+  if (!req.session.portal_cliente) return res.status(401).json({error:'NÃ£o autenticado'});
   res.json(req.session.portal_cliente);
 });
 
@@ -1898,7 +1898,7 @@ app.get('/api/portal/ordens', requirePortal, async (req,res) => {
       defeito: o.defeito||'',
       status: o.status,
       sla_deadline: o.sla_deadline||null,
-      tecnico_nome: tecnicos.find(t=>t._id.toString()===o.tecnico_id)?.nome||'Em definição',
+      tecnico_nome: tecnicos.find(t=>t._id.toString()===o.tecnico_id)?.nome||'Em definiÃ§Ã£o',
       tipo: o.tipo||'',
       procedimento: o.procedimento||'',
       pecas: o.pecas||'',
@@ -1914,7 +1914,7 @@ app.post('/api/portal/chamado', requirePortal, async (req,res) => {
     const cid = req.session.portal_cliente.id;
     const b = req.body;
     const cliente = await col('clientes').findOne({_id: new ObjectId(cid)});
-    if (!cliente) return res.status(404).json({error:'Cliente não encontrado.'});
+    if (!cliente) return res.status(404).json({error:'Cliente nÃ£o encontrado.'});
     const ctr = await col('counter').findOneAndUpdate({_id:'os'},{$inc:{valor:1}},{upsert:true,returnDocument:'after'});
     const num = `OS-${new Date().getFullYear()}-${String(ctr.valor).padStart(4,'0')}`;
     await col('ordens').insertOne({
@@ -1934,7 +1934,7 @@ app.post('/api/portal/chamado', requirePortal, async (req,res) => {
       sla_prazo: b.sla_prazo||'24h',
       sla_deadline: null,
       origem: 'portal',
-      // Sem o tenant_id a OS ficava no banco mas não aparecia na lista de OS do sistema (que filtra por empresa)
+      // Sem o tenant_id a OS ficava no banco mas nÃ£o aparecia na lista de OS do sistema (que filtra por empresa)
       tenant_id: cliente.tenant_id || TENANT_PADRAO,
       created_at: now()
     });
@@ -1951,12 +1951,12 @@ app.get('/api/portal/equipamentos', requirePortal, async (req,res) => {
   } catch(e) { res.status(500).json({error:e.message}); }
 });
 
-// PDF de uma OS específica (somente do cliente logado)
+// PDF de uma OS especÃ­fica (somente do cliente logado)
 app.get('/api/portal/ordens/:id/pdf', requirePortal, async (req,res) => {
   try {
     const cid = req.session.portal_cliente.id;
     const ordem = await col('ordens').findOne({_id: new ObjectId(req.params.id), cliente_id: cid});
-    if (!ordem) return res.status(404).json({error:'OS não encontrada.'});
+    if (!ordem) return res.status(404).json({error:'OS nÃ£o encontrada.'});
     const cliente = await col('clientes').findOne({_id: new ObjectId(cid)});
     const tecnico = ordem.tecnico_id ? await col('tecnicos').findOne({_id: new ObjectId(ordem.tecnico_id)}) : null;
     const cfg = await col('configuracoes').findOne({}) || {};
@@ -1965,13 +1965,13 @@ app.get('/api/portal/ordens/:id/pdf', requirePortal, async (req,res) => {
       ordem: {...ordem, id:ordem._id.toString()},
       cliente: {...cliente, id:cliente._id.toString()},
       tecnico: tecnico ? {...tecnico, id:tecnico._id.toString()} : null,
-      empresa: { nome: cfg.nome||'Orion Soluções', cnpj: cfg.cnpj||'', tel: cfg.tel||'', email: cfg.email_empresa||'' }
+      empresa: { nome: cfg.nome||'Orion SoluÃ§Ãµes', cnpj: cfg.cnpj||'', tel: cfg.tel||'', email: cfg.email_empresa||'' }
     });
   } catch(e) { res.status(500).json({error:e.message}); }
 });
 
-// ─── PORTAL: Acompanhamento em tempo real das OS (SSE) ──────────────────────
-// Mapa de clientes conectados via SSE: clienteId → [res, ...]
+// â”€â”€â”€ PORTAL: Acompanhamento em tempo real das OS (SSE) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Mapa de clientes conectados via SSE: clienteId â†’ [res, ...]
 const _sseClientes = new Map();
 
 app.get('/api/portal/ordens/stream', requirePortal, (req, res) => {
@@ -1986,7 +1986,7 @@ app.get('/api/portal/ordens/stream', requirePortal, (req, res) => {
   if (!_sseClientes.has(cid)) _sseClientes.set(cid, []);
   _sseClientes.get(cid).push(res);
 
-  // Heartbeat a cada 25s para manter conexão viva
+  // Heartbeat a cada 25s para manter conexÃ£o viva
   const hb = setInterval(() => { try { res.write(':heartbeat\n\n'); } catch(_){} }, 25000);
 
   req.on('close', () => {
@@ -1997,7 +1997,7 @@ app.get('/api/portal/ordens/stream', requirePortal, (req, res) => {
   });
 });
 
-// Função auxiliar: notifica cliente via SSE quando uma OS muda
+// FunÃ§Ã£o auxiliar: notifica cliente via SSE quando uma OS muda
 function notificarPortalCliente(clienteId, evento, dados) {
   const arr = _sseClientes.get(clienteId);
   if (!arr || !arr.length) return;
@@ -2005,15 +2005,15 @@ function notificarPortalCliente(clienteId, evento, dados) {
   arr.forEach(res => { try { res.write(msg); } catch(_){} });
 }
 
-// ─── ADMIN: Gerenciar acesso portal dos clientes ────────────────────────────
+// â”€â”€â”€ ADMIN: Gerenciar acesso portal dos clientes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Criar/atualizar credenciais do portal para um cliente
 app.post('/api/clientes/:id/portal-acesso', requireAuth, requireAdmin, async (req,res) => {
   try {
     const { login, senha, ativo } = req.body;
-    if (!login || !senha) return res.status(400).json({error:'Login e senha são obrigatórios.'});
-    // Verifica se login já existe em outro cliente
+    if (!login || !senha) return res.status(400).json({error:'Login e senha sÃ£o obrigatÃ³rios.'});
+    // Verifica se login jÃ¡ existe em outro cliente
     const existe = await col('clientes').findOne({portal_login: login, _id:{$ne: new ObjectId(req.params.id)}});
-    if (existe) return res.status(400).json({error:'Este login já está em uso por outro cliente.'});
+    if (existe) return res.status(400).json({error:'Este login jÃ¡ estÃ¡ em uso por outro cliente.'});
     const hash = await bcrypt.hash(senha, 10);
     await col('clientes').updateOne({_id: new ObjectId(req.params.id)},{$set:{
       portal_login: login,
@@ -2029,11 +2029,11 @@ app.post('/api/clientes/:id/portal-acesso', requireAuth, requireAdmin, async (re
 app.post('/api/clientes/:id/portal-enviar-email', requireAuth, requireAdmin, async (req,res) => {
   try {
     const cliente = await col('clientes').findOne({_id: new ObjectId(req.params.id)});
-    if (!cliente) return res.status(404).json({error:'Cliente não encontrado.'});
-    if (!cliente.email) return res.status(400).json({error:'Cliente não tem email cadastrado.'});
-    if (!cliente.portal_login) return res.status(400).json({error:'Cliente não tem acesso ao portal configurado.'});
+    if (!cliente) return res.status(404).json({error:'Cliente nÃ£o encontrado.'});
+    if (!cliente.email) return res.status(400).json({error:'Cliente nÃ£o tem email cadastrado.'});
+    if (!cliente.portal_login) return res.status(400).json({error:'Cliente nÃ£o tem acesso ao portal configurado.'});
     const cfg = await col('configuracoes').findOne({}) || {};
-    const empresa = cfg.nome || 'Orion Soluções';
+    const empresa = cfg.nome || 'Orion SoluÃ§Ãµes';
     const url = req.body.url || `${req.protocol}://${req.get('host')}/portal`;
     await enviarEmailPortal(cliente.email, cliente.nome, cliente.portal_login, req.body.senha_temp||'', url, empresa);
     res.json({ok:true, msg:`Email enviado para ${cliente.email}`});
@@ -2044,7 +2044,7 @@ async function enviarEmailPortal(dest, nome, login, senha, url, empresa) {
   const nodemailer = require('nodemailer');
   const smtpUser = process.env.SMTP_USER || 'clairtonalves@yahoo.com.br';
   const smtpPass = process.env.SMTP_PASS;
-  if (!smtpPass) throw new Error('SMTP_PASS não configurado.');
+  if (!smtpPass) throw new Error('SMTP_PASS nÃ£o configurado.');
   const transporter = nodemailer.createTransport({
     host:'smtp.mail.yahoo.com', port:587, secure:false,
     auth:{ user:smtpUser, pass:smtpPass },
@@ -2053,7 +2053,7 @@ async function enviarEmailPortal(dest, nome, login, senha, url, empresa) {
   await transporter.sendMail({
     from:`"${empresa}" <${smtpUser}>`,
     to: dest,
-    subject:`🔑 Seu acesso ao Portal do Cliente — ${empresa}`,
+    subject:`ðŸ”‘ Seu acesso ao Portal do Cliente â€” ${empresa}`,
     html:`
       <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #ddd;border-radius:10px">
         <div style="text-align:center;margin-bottom:24px">
@@ -2061,18 +2061,18 @@ async function enviarEmailPortal(dest, nome, login, senha, url, empresa) {
             <span style="color:#e07818;font-size:20px;font-weight:800;letter-spacing:2px">${empresa.toUpperCase()}</span>
           </div>
         </div>
-        <p style="color:#333;font-size:15px">Olá, <b>${nome}</b>!</p>
+        <p style="color:#333;font-size:15px">OlÃ¡, <b>${nome}</b>!</p>
         <p style="color:#555;font-size:14px">Seu acesso ao <b>Portal do Cliente</b> foi criado. Use as credenciais abaixo para acompanhar seus chamados:</p>
         <div style="background:#f4f6fb;border:1.5px solid #d0d8ee;border-radius:10px;padding:20px;margin:20px 0">
           <table style="width:100%;font-size:14px;color:#333">
-            <tr><td style="padding:6px 0;color:#666">🔗 Link de acesso:</td><td><a href="${url}" style="color:#1e4080;font-weight:700">${url}</a></td></tr>
-            <tr><td style="padding:6px 0;color:#666">👤 Usuário:</td><td><b style="font-family:monospace;font-size:15px">${login}</b></td></tr>
-            ${senha?`<tr><td style="padding:6px 0;color:#666">🔐 Senha:</td><td><b style="font-family:monospace;font-size:15px">${senha}</b></td></tr>`:''}
+            <tr><td style="padding:6px 0;color:#666">ðŸ”— Link de acesso:</td><td><a href="${url}" style="color:#1e4080;font-weight:700">${url}</a></td></tr>
+            <tr><td style="padding:6px 0;color:#666">ðŸ‘¤ UsuÃ¡rio:</td><td><b style="font-family:monospace;font-size:15px">${login}</b></td></tr>
+            ${senha?`<tr><td style="padding:6px 0;color:#666">ðŸ” Senha:</td><td><b style="font-family:monospace;font-size:15px">${senha}</b></td></tr>`:''}
           </table>
         </div>
-        <p style="color:#888;font-size:12px">Recomendamos que você altere sua senha após o primeiro acesso.</p>
+        <p style="color:#888;font-size:12px">Recomendamos que vocÃª altere sua senha apÃ³s o primeiro acesso.</p>
         <hr style="border:none;border-top:1px solid #eee;margin:20px 0">
-        <p style="color:#aaa;font-size:11px;text-align:center">${empresa} — Portal do Cliente</p>
+        <p style="color:#aaa;font-size:11px;text-align:center">${empresa} â€” Portal do Cliente</p>
       </div>`
   });
 }
@@ -2091,11 +2091,11 @@ app.get('/api/portal/clientes-acesso', requireAuth, requireAdmin, async (req,res
   } catch(e) { res.status(500).json({error:e.message}); }
 });
 
-// ─── DOWNLOAD DO AGENTE ─────────────────────────────────────────────────────
+// â”€â”€â”€ DOWNLOAD DO AGENTE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-// ─── DOWNLOAD PACOTE AGENTE (agente + config personalizado em ZIP) ────────────
+// â”€â”€â”€ DOWNLOAD PACOTE AGENTE (agente + config personalizado em ZIP) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-// Gerador de ZIP mínimo sem dependência externa
+// Gerador de ZIP mÃ­nimo sem dependÃªncia externa
 function gerarZip(arquivos) {
   // arquivos = [{ nome, conteudo: Buffer }]
   const partes = [];
@@ -2156,7 +2156,7 @@ function gerarZip(arquivos) {
 
 
 
-// Consulta se já existe um OrionAgente.exe enviado, e quando.
+// Consulta se jÃ¡ existe um OrionAgente.exe enviado, e quando.
 app.get('/api/monitor/exe-info', requireAuth, requireAdmin, async (req, res) => {
   try {
     const cfg = await col('configuracoes').findOne({ chave: 'agente_exe_url' });
@@ -2165,12 +2165,12 @@ app.get('/api/monitor/exe-info', requireAuth, requireAdmin, async (req, res) => 
 });
 
 // Recebe o OrionAgente.exe compilado (via pkg) e publica como asset de uma
-// Release fixa no GitHub — é esse arquivo que /download/pacote-agente/:clienteId
+// Release fixa no GitHub â€” Ã© esse arquivo que /download/pacote-agente/:clienteId
 // empacota pros clientes baixarem.
-// Publica o OrionAgente.exe como asset de uma Release fixa no GitHub — sem
-// limite de 10MB (GitHub aceita até 2GB por asset), sem custo, sem cartão.
-// Precisa de GITHUB_TOKEN (fine-grained PAT, permissão Contents: Read and write)
-// e GITHUB_REPO (formato "owner/repo") nas variáveis de ambiente.
+// Publica o OrionAgente.exe como asset de uma Release fixa no GitHub â€” sem
+// limite de 10MB (GitHub aceita atÃ© 2GB por asset), sem custo, sem cartÃ£o.
+// Precisa de GITHUB_TOKEN (fine-grained PAT, permissÃ£o Contents: Read and write)
+// e GITHUB_REPO (formato "owner/repo") nas variÃ¡veis de ambiente.
 const GITHUB_REPO  = process.env.GITHUB_REPO  || 'clalves13/ORIONS-BELT';
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 const GITHUB_RELEASE_TAG = 'agente-exe';
@@ -2196,10 +2196,10 @@ app.post('/api/monitor/upload-exe', requireAuth, requireAdmin, uploadExe.single(
       return res.status(400).json({ error: 'O arquivo precisa ser um .exe' });
     }
     if (!GITHUB_TOKEN) {
-      return res.status(400).json({ error: 'GITHUB_TOKEN não configurado nas variáveis de ambiente do servidor.' });
+      return res.status(400).json({ error: 'GITHUB_TOKEN nÃ£o configurado nas variÃ¡veis de ambiente do servidor.' });
     }
 
-    // 1. Acha (ou cria) a release fixa que sempre guarda a versão mais recente
+    // 1. Acha (ou cria) a release fixa que sempre guarda a versÃ£o mais recente
     let releaseRes = await ghApi(`/repos/${GITHUB_REPO}/releases/tags/${GITHUB_RELEASE_TAG}`);
     let release;
     if (releaseRes.status === 404) {
@@ -2207,8 +2207,8 @@ app.post('/api/monitor/upload-exe', requireAuth, requireAdmin, uploadExe.single(
         method: 'POST',
         body: JSON.stringify({
           tag_name: GITHUB_RELEASE_TAG,
-          name: 'OrionAgente.exe (versão atual)',
-          body: 'Release fixa — sempre contém a versão mais recente do OrionAgente.exe. Gerenciada automaticamente pelo sistema.',
+          name: 'OrionAgente.exe (versÃ£o atual)',
+          body: 'Release fixa â€” sempre contÃ©m a versÃ£o mais recente do OrionAgente.exe. Gerenciada automaticamente pelo sistema.',
           draft: false,
           prerelease: false,
         }),
@@ -2224,7 +2224,7 @@ app.post('/api/monitor/upload-exe', requireAuth, requireAdmin, uploadExe.single(
       throw new Error(`Falha ao consultar release no GitHub: ${releaseRes.status}`);
     }
 
-    // 2. Se já existe um asset com esse nome, apaga antes (GitHub não deixa
+    // 2. Se jÃ¡ existe um asset com esse nome, apaga antes (GitHub nÃ£o deixa
     // reenviar com o mesmo nome sem apagar o anterior primeiro)
     const existente = (release.assets || []).find(a => a.name === 'OrionAgente.exe');
     if (existente) {
@@ -2265,21 +2265,21 @@ app.post('/api/monitor/upload-exe', requireAuth, requireAdmin, uploadExe.single(
 app.get('/download/pacote-agente/:clienteId', requireAuth, async (req, res) => {
   try {
     const cliente = await col('clientes').findOne({ _id: new ObjectId(req.params.clienteId) });
-    if (!cliente) return res.status(404).json({ error: 'Cliente não encontrado' });
-    if (!cliente.monitor_key) return res.status(400).json({ error: 'Este cliente não possui chave de monitoramento. Gere a chave primeiro.' });
+    if (!cliente) return res.status(404).json({ error: 'Cliente nÃ£o encontrado' });
+    if (!cliente.monitor_key) return res.status(400).json({ error: 'Este cliente nÃ£o possui chave de monitoramento. Gere a chave primeiro.' });
 
     // Busca URL do .exe no Cloudinary
     const exeCfg = await col('configuracoes').findOne({ chave: 'agente_exe_url' });
     if (!exeCfg?.valor) {
       return res.status(400).json({
-        error: 'O executável OrionAgente.exe ainda não foi enviado ao servidor. ' +
-               'Compile o agente e faça o upload em: Configurações → Monitor → Enviar Executável.'
+        error: 'O executÃ¡vel OrionAgente.exe ainda nÃ£o foi enviado ao servidor. ' +
+               'Compile o agente e faÃ§a o upload em: ConfiguraÃ§Ãµes â†’ Monitor â†’ Enviar ExecutÃ¡vel.'
       });
     }
 
     const nomeSeguro = (cliente.nome || 'cliente').toLowerCase().replace(/[^a-z0-9]/g, '_');
-    // Deriva a URL do próprio request, em vez de hardcode — evita quebrar de novo
-    // numa próxima migração de host (já quebrou indo de Railway pro Render).
+    // Deriva a URL do prÃ³prio request, em vez de hardcode â€” evita quebrar de novo
+    // numa prÃ³xima migraÃ§Ã£o de host (jÃ¡ quebrou indo de Railway pro Render).
     const baseUrl = `${req.protocol}://${req.get('host')}`;
 
     const config = {
@@ -2294,8 +2294,8 @@ app.get('/download/pacote-agente/:clienteId', requireAuth, async (req, res) => {
       snmpCommunity: 'public',
     };
 
-    // Baixa o .exe do GitHub Releases (em memória) — segue redirecionamento,
-    // já que o browser_download_url do GitHub redireciona (302) pra CDN.
+    // Baixa o .exe do GitHub Releases (em memÃ³ria) â€” segue redirecionamento,
+    // jÃ¡ que o browser_download_url do GitHub redireciona (302) pra CDN.
     function baixarComRedirect(url, tentativas = 5) {
       return new Promise((resolve, reject) => {
         if (tentativas <= 0) return reject(new Error('Muitos redirecionamentos ao baixar o .exe'));
@@ -2314,28 +2314,28 @@ app.get('/download/pacote-agente/:clienteId', requireAuth, async (req, res) => {
     const exeBuffer = await baixarComRedirect(exeCfg.valor);
 
     const LEIA_ME =
-`Orion Agente — Pacote de Instalação
+`Orion Agente â€” Pacote de InstalaÃ§Ã£o
 Cliente: ${cliente.nome}
 Gerado em: ${new Date().toLocaleString('pt-BR')}
 
-INSTALAÇÃO (apenas 2 passos):
+INSTALAÃ‡ÃƒO (apenas 2 passos):
   1. Extraia esta pasta para qualquer lugar do PC (mantenha OrionAgente.exe e config.json juntos)
-  2. Clique com o botão direito em "OrionAgente.exe" → Executar como administrador
-     → se o Windows avisar, clique em "Mais informações" → "Executar assim mesmo"
+  2. Clique com o botÃ£o direito em "OrionAgente.exe" â†’ Executar como administrador
+     â†’ se o Windows avisar, clique em "Mais informaÃ§Ãµes" â†’ "Executar assim mesmo"
 
   O instalador faz automaticamente:
-    • Copia os arquivos para C:\\OrionAgente
-    • Agenda o agente como tarefa do Windows (conta SYSTEM, sem janela), iniciando junto com o PC
-    • Inicia o agente imediatamente
-    • Substitui qualquer versão anterior do agente
+    â€¢ Copia os arquivos para C:\\OrionAgente
+    â€¢ Agenda o agente como tarefa do Windows (conta SYSTEM, sem janela), iniciando junto com o PC
+    â€¢ Inicia o agente imediatamente
+    â€¢ Substitui qualquer versÃ£o anterior do agente
   O registro de atividade fica em C:\\OrionAgente\\agente.log
 
-COMANDOS ÚTEIS (prompt como Administrador):
-  schtasks /Query /TN OrionAgente   — mostra se a tarefa existe
-  schtasks /Run   /TN OrionAgente   — inicia
-  schtasks /End   /TN OrionAgente   — para
+COMANDOS ÃšTEIS (prompt como Administrador):
+  schtasks /Query /TN OrionAgente   â€” mostra se a tarefa existe
+  schtasks /Run   /TN OrionAgente   â€” inicia
+  schtasks /End   /TN OrionAgente   â€” para
 
-DESINSTALAÇÃO:
+DESINSTALAÃ‡ÃƒO:
   OrionAgente.exe --desinstalar   (como Administrador)
 
 PARA TESTAR SEM INSTALAR:
@@ -2343,13 +2343,13 @@ PARA TESTAR SEM INSTALAR:
 
 AJUSTES OPCIONAIS (edite C:\\OrionAgente\\config.json e reinicie a tarefa):
   "subnets": ["192.168.5", "192.168.6"]
-      Redes a varrer. Vazio = automático (todas as redes privadas reais do PC).
+      Redes a varrer. Vazio = automÃ¡tico (todas as redes privadas reais do PC).
   "snmpCommunity": "..."
-      Se a impressora não responde com a community padrão "public".
+      Se a impressora nÃ£o responde com a community padrÃ£o "public".
   "snmpV3": { "user": "...", "level": "authPriv", "authProtocol": "sha", "authKey": "...", "privProtocol": "aes", "privKey": "..." }
-      Para impressoras que só aceitam SNMP v3. Sem este campo, o agente usa SNMP v2c.
+      Para impressoras que sÃ³ aceitam SNMP v3. Sem este campo, o agente usa SNMP v2c.
 
-Suporte: Orion Soluções — ${baseUrl}
+Suporte: Orion SoluÃ§Ãµes â€” ${baseUrl}
 `;
 
     const arquivos = [
@@ -2369,7 +2369,7 @@ Suporte: Orion Soluções — ${baseUrl}
 });
 
 
-// Rota legada mantida por compatibilidade (redireciona para explicação)
+// Rota legada mantida por compatibilidade (redireciona para explicaÃ§Ã£o)
 app.get('/download/agente/:clienteId?', requireAuth, async (req, res) => {
   try {
 
@@ -2377,7 +2377,7 @@ app.get('/download/agente/:clienteId?', requireAuth, async (req, res) => {
 
     if (!clienteId) {
       return res.status(400).json({
-        error: 'Cliente ID obrigatório.'
+        error: 'Cliente ID obrigatÃ³rio.'
       });
     }
 
@@ -2388,14 +2388,14 @@ app.get('/download/agente/:clienteId?', requireAuth, async (req, res) => {
   }
 });
 
-// ─── MONITORAMENTO DE IMPRESSORAS ───────────────────────────────────────────
+// â”€â”€â”€ MONITORAMENTO DE IMPRESSORAS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 app.post('/api/monitor/registrar-agente', rlAgente, async (req,res) => {
   try {
     const { clientKey, hostname, agente_ver } = req.body;
-    if (!clientKey) return res.status(400).json({ error: 'Chave obrigatória' });
+    if (!clientKey) return res.status(400).json({ error: 'Chave obrigatÃ³ria' });
     const cliente = await col('clientes').findOne({ monitor_key: clientKey });
-    if (!cliente) return res.status(403).json({ error: 'Chave inválida' });
+    if (!cliente) return res.status(403).json({ error: 'Chave invÃ¡lida' });
     await col('clientes').updateOne({ _id: cliente._id }, { $set: { monitor_ativo: true, monitor_hostname: hostname||'', monitor_agente_ver: agente_ver||'', monitor_ultimo_registro: now() } });
     res.json({ ok: true, clientId: cliente._id.toString(), clientNome: cliente.nome });
   } catch(e) { res.status(500).json({ error: e.message }); }
@@ -2406,7 +2406,7 @@ app.get('/api/monitor/ping', (req,res) => {
   res.json({ status: 'ok', timestamp: now(), key_recebida: !!key });
 });
 
-// Sem contato do agente por mais que isso = impressora tratada como OFFLINE (intervalo padrão do agente: 15 min).
+// Sem contato do agente por mais que isso = impressora tratada como OFFLINE (intervalo padrÃ£o do agente: 15 min).
 const MON_LIMITE_MS = 45*60*1000;
 const monOnline = i => i.online !== false && !!i.ultimo_contato && (Date.now() - new Date(i.ultimo_contato).getTime()) < MON_LIMITE_MS;
 app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
@@ -2414,21 +2414,21 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
     const { clientKey, clientId, hostname, platform, agente_ver, timestamp, impressoras } = req.body;
     if (!clientKey) return res.status(401).json({ error: 'Chave ausente.' });
     const cliente = await col('clientes').findOne({ monitor_key: clientKey });
-    if (!cliente) return res.status(403).json({ error: 'Chave inválida.' });
+    if (!cliente) return res.status(403).json({ error: 'Chave invÃ¡lida.' });
     const cid = cliente._id.toString();
-    // Agentes 1.0.1 mandavam 0 em P&B e Color quando a impressora não informa a divisão: 0 + 0 com total > 0 = "não informado"
+    // Agentes 1.0.1 mandavam 0 em P&B e Color quando a impressora nÃ£o informa a divisÃ£o: 0 + 0 com total > 0 = "nÃ£o informado"
     for (const i of (impressoras||[])) {
       if (i && Number(i.paginas_total) > 0 && !Number(i.paginas_pb) && !Number(i.paginas_color)) { i.paginas_pb = null; i.paginas_color = null; }
     }
     await col('monitor_telemetria').insertOne({ cliente_id:cid, cliente_nome:cliente.nome, monitor_key:clientKey, hostname:hostname||'', platform:platform||'', agente_ver:agente_ver||'', timestamp:timestamp||now(), impressoras:impressoras||[], created_at:now() });
     for (const imp of (impressoras||[])) {
-      // Identidade do card: rede = IP; USB = tipo + nome (USB não tem IP; antes o filtro usava o nome mas o
-      // documento gravava ip:null, então a cada rodada era criado um card novo).
+      // Identidade do card: rede = IP; USB = tipo + nome (USB nÃ£o tem IP; antes o filtro usava o nome mas o
+      // documento gravava ip:null, entÃ£o a cada rodada era criado um card novo).
       const ehUsb = imp.tipo === 'usb';
       let filtro = ehUsb ? { cliente_id:cid, tipo:'usb', nome: imp.nome||'' } : { cliente_id:cid, ip: imp.ip||imp.nome||'' };
       const serie = String(imp.serial||'').trim();
       if (!ehUsb && serie.length >= 5) {
-        // O dado real substitui o card simulado do mesmo equipamento (mesmo nº de série)
+        // O dado real substitui o card simulado do mesmo equipamento (mesmo nÂº de sÃ©rie)
         await col('monitor_impressoras').deleteMany({ cliente_id:cid, serial:serie, _sim:true });
         // Mesmo equipamento com IP novo: atualiza o card existente em vez de criar outro
         if (!(await col('monitor_impressoras').findOne(filtro))) {
@@ -2438,14 +2438,14 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
       }
       const anterior = await col('monitor_impressoras').findOne(filtro); // leitura da rodada passada, ANTES de sobrescrever
       await col('monitor_impressoras').updateOne(filtro, { $set:{ ...imp, cliente_id:cid, cliente_nome:cliente.nome, monitor_key:clientKey, ultimo_contato:now(), online:true }}, { upsert:true });
-      if (ehUsb) { // limpa duplicados antigos da mesma impressora USB (mantém o mais recente)
+      if (ehUsb) { // limpa duplicados antigos da mesma impressora USB (mantÃ©m o mais recente)
         const dup = await col('monitor_impressoras').find(filtro).sort({ ultimo_contato:-1 }).toArray();
         if (dup.length > 1) await col('monitor_impressoras').deleteMany({ _id:{ $in: dup.slice(1).map(d=>d._id) } });
       }
 
-      // ── Detecção automática de troca de toner (consumo real, não lançamento manual) ──
-      // Sinal: nível estava baixo (<=15%) na leitura anterior e subiu muito (+40 pontos) agora.
-      // Esse salto só acontece em um cenário real: alguém trocou o cartucho.
+      // â”€â”€ DetecÃ§Ã£o automÃ¡tica de troca de toner (consumo real, nÃ£o lanÃ§amento manual) â”€â”€
+      // Sinal: nÃ­vel estava baixo (<=15%) na leitura anterior e subiu muito (+40 pontos) agora.
+      // Esse salto sÃ³ acontece em um cenÃ¡rio real: alguÃ©m trocou o cartucho.
       if (anterior && anterior.toner) {
         const CORES = [
           { chave:'preto',   item:'toner_preto'   },
@@ -2463,19 +2463,19 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
           const horario = timestamp || now();
           const contTotal = Number(imp.paginas_total) || null;
           const serie = String(imp.serial || '');
-          // Estoque do cliente: baixa 1 unidade (mesma lógica da saída manual)
+          // Estoque do cliente: baixa 1 unidade (mesma lÃ³gica da saÃ­da manual)
           let row = await col('supr_cli').findOne({ cliente_id: cid });
           if (!row) { await col('supr_cli').insertOne({ cliente_id:cid, toner_preto:0, toner_magenta:0, toner_ciano:0, toner_amarelo:0, grampos:0 }); row = await col('supr_cli').findOne({ cliente_id:cid }); }
           const estAntes = row[item] || 0;
           const upd = {}; upd[item] = Math.max(0, estAntes - 1);
           await col('supr_cli').updateOne({ cliente_id: cid }, { $set: upd });
-          // Rendimento do cartucho anterior: páginas impressas desde a troca anterior desta cor nesta impressora
+          // Rendimento do cartucho anterior: pÃ¡ginas impressas desde a troca anterior desta cor nesta impressora
           const fPrev = { cliente_id:cid, item, origem:'agente_auto' };
           if (serie) fPrev.serie = serie; else fPrev.ip = imp.ip || '';
           const prev = (await col('supr_movs').find(fPrev).sort({ created_at:-1 }).limit(1).toArray())[0];
           const rendimento = (prev && prev.contador_total && contTotal && contTotal > prev.contador_total)
             ? { paginas: contTotal - prev.contador_total, desde: prev.detectado_em || prev.created_at } : null;
-          // Registros próximos (só fatos encontrados nos dados; não provam quem trocou o cartucho)
+          // Registros prÃ³ximos (sÃ³ fatos encontrados nos dados; nÃ£o provam quem trocou o cartucho)
           const d3 = new Date(Date.now() - 3*864e5).toISOString().slice(0,10);
           const relacionados = [];
           (await col('supr_movs').find({ cliente_id:cid, item, tipo:'saida', origem:{ $ne:'agente_auto' }, data:{ $gte:d3 } }).toArray())
@@ -2489,8 +2489,8 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
           await col('supr_movs').insertOne({
             cliente_id: cid, tipo:'saida', item, quantidade:1,
             data: String(horario).slice(0,10),
-            tecnico_id:'', tecnico_nome:'Detecção automática (Agente SNMP)',
-            obs:`Troca automática do toner ${chave} — ${modelo}${serie?` (série ${serie})`:''}${imp.ip?` · IP ${imp.ip}`:''}. Nível ${antes}% → ${agoraN}%.`,
+            tecnico_id:'', tecnico_nome:'DetecÃ§Ã£o automÃ¡tica (Agente SNMP)',
+            obs:`Troca automÃ¡tica do toner ${chave} â€” ${modelo}${serie?` (sÃ©rie ${serie})`:''}${imp.ip?` Â· IP ${imp.ip}`:''}. NÃ­vel ${antes}% â†’ ${agoraN}%.`,
             origem:'agente_auto', cor:chave, nivel_antes:antes, nivel_depois:agoraN,
             impressora:modelo, fabricante:imp.fabricante||'', ip:imp.ip||'', serie,
             contador_total:contTotal, contador_pb:Number(imp.paginas_pb)||null, contador_cor:Number(imp.paginas_color)||null,
@@ -2498,14 +2498,14 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
             created_at: now()
           });
           await col('notificacoes').insertOne({
-            tipo:'info', modulo:'monitor', titulo:`Troca de toner detectada — ${cliente.nome}`,
-            msg:`${modelo}: toner ${chave} de ${antes}% para ${agoraN}%. Saída automática lançada (estoque do cliente: ${estAntes} → ${upd[item]}).`,
+            tipo:'info', modulo:'monitor', titulo:`Troca de toner detectada â€” ${cliente.nome}`,
+            msg:`${modelo}: toner ${chave} de ${antes}% para ${agoraN}%. SaÃ­da automÃ¡tica lanÃ§ada (estoque do cliente: ${estAntes} â†’ ${upd[item]}).`,
             cliente_id: cid, lida:false, created_at: now()
           });
         }
       }
 
-      // Atualiza contador do equipamento cadastrado pelo número de série
+      // Atualiza contador do equipamento cadastrado pelo nÃºmero de sÃ©rie
       if (imp.serial && imp.paginas_total) {
         await col('equipamentos').updateOne(
           { cliente_id: cid, nserie: imp.serial },
@@ -2513,7 +2513,7 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
         );
       }
 
-      // Equipamento ligado manualmente (série ausente ou diferente): também recebe o contador
+      // Equipamento ligado manualmente (sÃ©rie ausente ou diferente): tambÃ©m recebe o contador
       if (imp.paginas_total) {
         try {
           const regLig = await col('monitor_impressoras').findOne(imp.serial ? { cliente_id:cid, serial:imp.serial } : { cliente_id:cid, ip:imp.ip });
@@ -2521,12 +2521,12 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
         } catch (e) {}
       }
 
-      // Notificação interna
+      // NotificaÃ§Ã£o interna
       if (imp.toner?.preto !== null && imp.toner?.preto < 10) {
-        await col('notificacoes').insertOne({ tipo:'critico', modulo:'monitor', titulo:`Toner crítico — ${cliente.nome}`, msg:`Impressora ${imp.ip||imp.nome} com toner preto em ${imp.toner.preto}%`, cliente_id:cid, lida:false, created_at:now() });
+        await col('notificacoes').insertOne({ tipo:'critico', modulo:'monitor', titulo:`Toner crÃ­tico â€” ${cliente.nome}`, msg:`Impressora ${imp.ip||imp.nome} com toner preto em ${imp.toner.preto}%`, cliente_id:cid, lida:false, created_at:now() });
       }
       if (imp.erros?.length > 0) {
-        await col('notificacoes').insertOne({ tipo:'aviso', modulo:'monitor', titulo:`Erro na impressora — ${cliente.nome}`, msg:`${imp.ip||imp.nome}: ${imp.erros.join(', ')}`, cliente_id:cid, lida:false, created_at:now() });
+        await col('notificacoes').insertOne({ tipo:'aviso', modulo:'monitor', titulo:`Erro na impressora â€” ${cliente.nome}`, msg:`${imp.ip||imp.nome}: ${imp.erros.join(', ')}`, cliente_id:cid, lida:false, created_at:now() });
       }
 
       // Alertas por e-mail (anti-spam: 1 alerta por impressora a cada 4h)
@@ -2534,29 +2534,29 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
       const _impId = `${cid}:${imp.ip||imp.serial||''}`;
       if (imp.toner?.preto !== null && imp.toner?.preto < 10 && _podeAlertar(`toner:${_impId}`)) {
         enviarAlertaMonitor(_emailDest, cliente.nome,
-          `⚠ Toner crítico — ${imp.descricao||imp.ip}`,
-          `<p style="color:#c00;font-size:14px">🖨 <b>${imp.descricao||imp.ip}</b> (${imp.ip})</p>
-           <p>Toner preto em <b style="color:#c00">${imp.toner.preto}%</b> — necessita reposição urgente.</p>`
+          `âš  Toner crÃ­tico â€” ${imp.descricao||imp.ip}`,
+          `<p style="color:#c00;font-size:14px">ðŸ–¨ <b>${imp.descricao||imp.ip}</b> (${imp.ip})</p>
+           <p>Toner preto em <b style="color:#c00">${imp.toner.preto}%</b> â€” necessita reposiÃ§Ã£o urgente.</p>`
         ).catch(()=>{});
       }
       if (!imp.online && _podeAlertar(`offline:${_impId}`)) {
         enviarAlertaMonitor(_emailDest, cliente.nome,
-          `🔴 Impressora offline — ${imp.descricao||imp.ip}`,
-          `<p style="color:#c00;font-size:14px">🖨 <b>${imp.descricao||imp.ip}</b> (${imp.ip})</p>
-           <p>A impressora está <b>offline</b> e não está respondendo na rede.</p>`
+          `ðŸ”´ Impressora offline â€” ${imp.descricao||imp.ip}`,
+          `<p style="color:#c00;font-size:14px">ðŸ–¨ <b>${imp.descricao||imp.ip}</b> (${imp.ip})</p>
+           <p>A impressora estÃ¡ <b>offline</b> e nÃ£o estÃ¡ respondendo na rede.</p>`
         ).catch(()=>{});
       }
       if (imp.erros?.includes('sem-papel') && _podeAlertar(`papel:${_impId}`)) {
         enviarAlertaMonitor(_emailDest, cliente.nome,
-          `📄 Sem papel — ${imp.descricao||imp.ip}`,
-          `<p style="color:#c06000;font-size:14px">🖨 <b>${imp.descricao||imp.ip}</b> (${imp.ip})</p>
-           <p>A impressora está <b>sem papel</b>.</p>`
+          `ðŸ“„ Sem papel â€” ${imp.descricao||imp.ip}`,
+          `<p style="color:#c06000;font-size:14px">ðŸ–¨ <b>${imp.descricao||imp.ip}</b> (${imp.ip})</p>
+           <p>A impressora estÃ¡ <b>sem papel</b>.</p>`
         ).catch(()=>{});
       }
     }
     const limite = new Date(Date.now() - MON_LIMITE_MS).toISOString();
     await col('monitor_impressoras').updateMany({ cliente_id:cid, ultimo_contato:{ $lt:limite } }, { $set:{ online:false } });
-    _monClienteCache = null; // invalida cache de integração
+    _monClienteCache = null; // invalida cache de integraÃ§Ã£o
     res.json({ ok:true, recebido:(impressoras||[]).length });
   } catch(e) { res.status(500).json({ error:e.message }); }
 });
@@ -2569,8 +2569,8 @@ app.post('/api/clientes/:id/monitor-key', requireAuth, requireAdmin, async (req,
   } catch(e) { res.status(500).json({ error:e.message }); }
 });
 
-// ── INTEGRAÇÃO ORION VIEW ↔ ORION PRINT ──────────────────────────────────────
-// Cache leve de clientes (monitor_key → { id, nome }) para evitar N+1 queries
+// â”€â”€ INTEGRAÃ‡ÃƒO ORION VIEW â†” ORION PRINT â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Cache leve de clientes (monitor_key â†’ { id, nome }) para evitar N+1 queries
 let _monClienteCache = null;
 let _monClienteCacheAt = 0;
 async function getMonClienteMap() {
@@ -2586,12 +2586,12 @@ async function enrichImps(imps) {
   return imps.map(i => {
     const cli = i.monitor_key ? map.get(i.monitor_key) : null;
     if (cli) return { ...i, cliente_id: cli.id, cliente_nome: cli.nome };
-    return { ...i, cliente_nome: i.cliente_nome || '(cliente não cadastrado)' };
+    return { ...i, cliente_nome: i.cliente_nome || '(cliente nÃ£o cadastrado)' };
   });
 }
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-// ═════════ CONCILIAÇÃO: monitor × cadastro de equipamentos × contratos ═════════
+// â•â•â•â•â•â•â•â•â• CONCILIAÃ‡ÃƒO: monitor Ã— cadastro de equipamentos Ã— contratos â•â•â•â•â•â•â•â•â•
 const _nSerie = s => String(s||'').toUpperCase().replace(/[\s\-_.]/g,'');
 const _nTxt = s => String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const _modeloMon = i => String(i.descricao||i.nome||'').split(';')[0].trim();
@@ -2604,7 +2604,7 @@ function _eqResumo(e,nomes){
   return { id:String(e._id), nome:e.nome||'', marca:e.marca||'', modelo:e.modelo||'', nserie:e.nserie||'', cliente_id:e.cliente_id||'',
     cliente_nome:(nomes&&nomes[e.cliente_id])||'', status:e.localizacao_status||e.status||'No cliente' };
 }
-// Liga cada impressora do monitor a um equipamento do cadastro: 1º vínculo manual (equipamento_id), 2º mesmo cliente + mesma série.
+// Liga cada impressora do monitor a um equipamento do cadastro: 1Âº vÃ­nculo manual (equipamento_id), 2Âº mesmo cliente + mesma sÃ©rie.
 function concLigar(eqs, imps){
   const porId = new Map(eqs.map(e=>[String(e._id),e]));
   const porSerie = new Map();
@@ -2627,16 +2627,16 @@ function concCalcular({eqs, imps, clientes, contratos}){
   const parecidos = (a,b)=>{ const x=_nTxt(a), y=_nTxt(b); return !!x && !!y && (x.includes(y)||y.includes(x)); };
   pares.forEach(({imp,eq,via})=>{
     const dv=[]; const mm=_modeloMon(imp);
-    if(mm && (eq.modelo||eq.nome) && !parecidos(mm, eq.modelo||eq.nome)) dv.push('Modelo diferente: cadastro "'+(eq.modelo||eq.nome)+'" × monitor "'+mm+'"');
+    if(mm && (eq.modelo||eq.nome) && !parecidos(mm, eq.modelo||eq.nome)) dv.push('Modelo diferente: cadastro "'+(eq.modelo||eq.nome)+'" Ã— monitor "'+mm+'"');
     if(String(eq.cliente_id||'')!==String(imp.cliente_id||'')) dv.push('Cliente diferente entre o cadastro e o monitor');
-    if(st(eq)!=='No cliente') dv.push('Cadastrado como "'+st(eq)+'", mas está respondendo no monitor do cliente');
-    if(!_nSerie(eq.nserie) && imp.serial) dv.push('Cadastro sem nº de série (o monitor informa '+imp.serial+')');
+    if(st(eq)!=='No cliente') dv.push('Cadastrado como "'+st(eq)+'", mas estÃ¡ respondendo no monitor do cliente');
+    if(!_nSerie(eq.nserie) && imp.serial) dv.push('Cadastro sem nÂº de sÃ©rie (o monitor informa '+imp.serial+')');
     out.ligados.push({ imp:_impResumo(imp), eq:_eqResumo(eq,nomes), via, divergencias:dv, cliente_nome:nomes[imp.cliente_id]||'' });
   });
   semPar.forEach(i=>{
     const s=_nSerie(i.serial); const outro = s ? eqPorSerie.get(s) : null;
     if(outro && !usados.has(String(outro._id)) && String(outro.cliente_id)!==String(i.cliente_id)){
-      out.conflitos.push({ imp:_impResumo(i), eq:_eqResumo(outro,nomes), cliente_nome:nomes[i.cliente_id]||'', motivo:'Série cadastrada em outro cliente ('+(nomes[outro.cliente_id]||'sem cliente')+')' });
+      out.conflitos.push({ imp:_impResumo(i), eq:_eqResumo(outro,nomes), cliente_nome:nomes[i.cliente_id]||'', motivo:'SÃ©rie cadastrada em outro cliente ('+(nomes[outro.cliente_id]||'sem cliente')+')' });
       return;
     }
     const mm=_modeloMon(i);
@@ -2648,7 +2648,7 @@ function concCalcular({eqs, imps, clientes, contratos}){
     out.cadastro_sem_monitor.push({ eq:_eqResumo(e,nomes), cliente_nome:nomes[e.cliente_id]||'',
       candidatos: semPar.filter(i=>String(i.cliente_id)===String(e.cliente_id)).map(_impResumo) });
   });
-  // contratos ativos × cadastro × monitor
+  // contratos ativos Ã— cadastro Ã— monitor
   const porId = new Map(eqs.map(e=>[String(e._id),e]));
   const parPorEq = new Map(pares.map(p=>[String(p.eq._id),p]));
   const ativos = contratos.filter(c=>nomes[c.cliente_id]!==undefined && ['Ativo','Suspenso'].includes(c.status));
@@ -2657,10 +2657,10 @@ function concCalcular({eqs, imps, clientes, contratos}){
     (Array.isArray(c.itens)?c.itens:[]).forEach(it=>{
       let e = it.equipamento_id ? porId.get(String(it.equipamento_id)) : null;
       if(!e && it.serie){ const s=_nSerie(it.serie); e = eqs.find(x=>String(x.cliente_id)===String(c.cliente_id) && _nSerie(x.nserie)===s) || null; }
-      const base = { contrato_id:String(c._id), cliente_nome:nomes[c.cliente_id]||'', item:[it.marca,it.modelo,it.serie].filter(Boolean).join(' · ')||'item sem descrição' };
-      if(!e){ out.contrato.push({...base, tipo:'sem_cadastro', texto:'Item do contrato não encontrado no cadastro de equipamentos'}); return; }
+      const base = { contrato_id:String(c._id), cliente_nome:nomes[c.cliente_id]||'', item:[it.marca,it.modelo,it.serie].filter(Boolean).join(' Â· ')||'item sem descriÃ§Ã£o' };
+      if(!e){ out.contrato.push({...base, tipo:'sem_cadastro', texto:'Item do contrato nÃ£o encontrado no cadastro de equipamentos'}); return; }
       noContrato.add(String(e._id));
-      if(st(e)!=='No cliente') out.contrato.push({...base, tipo:'situacao', texto:'O contrato ativo prevê o equipamento no cliente, mas o cadastro mostra "'+st(e)+'"'});
+      if(st(e)!=='No cliente') out.contrato.push({...base, tipo:'situacao', texto:'O contrato ativo prevÃª o equipamento no cliente, mas o cadastro mostra "'+st(e)+'"'});
       const p = parPorEq.get(String(e._id));
       if(!p) out.contrato.push({...base, tipo:'sem_monitor', texto:'Equipamento do contrato sem monitor ligado'});
       else if(!monOnline(p.imp)) out.contrato.push({...base, tipo:'offline', texto:'Equipamento do contrato sem contato com o monitor'});
@@ -2669,13 +2669,13 @@ function concCalcular({eqs, imps, clientes, contratos}){
   pares.forEach(p=>{
     if(noContrato.has(String(p.eq._id))) return;
     if(!ativos.some(c=>String(c.cliente_id)===String(p.imp.cliente_id))) return;
-    out.contrato.push({ contrato_id:'', cliente_nome:nomes[p.imp.cliente_id]||'', item:[p.eq.marca,p.eq.modelo,p.eq.nserie].filter(Boolean).join(' · '), tipo:'fora_contrato', texto:'Monitorado e ligado ao cliente, mas fora dos contratos ativos' });
+    out.contrato.push({ contrato_id:'', cliente_nome:nomes[p.imp.cliente_id]||'', item:[p.eq.marca,p.eq.modelo,p.eq.nserie].filter(Boolean).join(' Â· '), tipo:'fora_contrato', texto:'Monitorado e ligado ao cliente, mas fora dos contratos ativos' });
   });
   out.resumo = { ligados:out.ligados.length, divergencias:out.ligados.filter(l=>l.divergencias.length).length, monitor_sem_cadastro:out.monitor_sem_cadastro.length,
                  cadastro_sem_monitor:out.cadastro_sem_monitor.length, conflitos:out.conflitos.length, contrato:out.contrato.length };
   return out;
 }
-// Dados vivos do monitor para cada equipamento do cadastro (ligação por vínculo manual ou por série)
+// Dados vivos do monitor para cada equipamento do cadastro (ligaÃ§Ã£o por vÃ­nculo manual ou por sÃ©rie)
 async function eqMonitorMap(eqs){
   try{
     const cids=[...new Set(eqs.map(e=>e.cliente_id).filter(Boolean))];
@@ -2701,9 +2701,9 @@ app.post('/api/monitor/vincular', requireAuth, async (req,res) => {
     const { imp_id, equipamento_id, preencher_serie } = req.body||{};
     const imp=await col('monitor_impressoras').findOne({_id:new ObjectId(imp_id)});
     const eq=await tenantCol('equipamentos',req).findOne({_id:new ObjectId(equipamento_id)});
-    if(!imp||!eq) return res.status(404).json({error:'Impressora ou equipamento não encontrado.'});
+    if(!imp||!eq) return res.status(404).json({error:'Impressora ou equipamento nÃ£o encontrado.'});
     const cli=await tenantCol('clientes',req).findOne({_id:new ObjectId(imp.cliente_id)});
-    if(!cli) return res.status(403).json({error:'O cliente desta impressora não pertence a esta empresa.'});
+    if(!cli) return res.status(403).json({error:'O cliente desta impressora nÃ£o pertence a esta empresa.'});
     if(String(eq.cliente_id)!==String(imp.cliente_id)) return res.status(400).json({error:'O equipamento pertence a outro cliente. Ajuste o cliente no cadastro antes de ligar.'});
     await col('monitor_impressoras').updateMany({equipamento_id:String(eq._id),_id:{$ne:imp._id}},{$unset:{equipamento_id:''}});
     await col('monitor_impressoras').updateOne({_id:imp._id},{$set:{equipamento_id:String(eq._id)}});
@@ -2715,9 +2715,9 @@ app.post('/api/monitor/vincular', requireAuth, async (req,res) => {
 app.post('/api/monitor/cadastrar', requireAuth, async (req,res) => {
   try{
     const imp=await col('monitor_impressoras').findOne({_id:new ObjectId((req.body||{}).imp_id)});
-    if(!imp) return res.status(404).json({error:'Impressora não encontrada.'});
+    if(!imp) return res.status(404).json({error:'Impressora nÃ£o encontrada.'});
     const cli=await tenantCol('clientes',req).findOne({_id:new ObjectId(imp.cliente_id)});
-    if(!cli) return res.status(403).json({error:'O cliente desta impressora não pertence a esta empresa.'});
+    if(!cli) return res.status(403).json({error:'O cliente desta impressora nÃ£o pertence a esta empresa.'});
     const modelo=_modeloMon(imp)||imp.ip||'Impressora';
     const r=await tenantCol('equipamentos',req).insertOne({cliente_id:imp.cliente_id,nome:modelo,marca:imp.fabricante||'',modelo,nserie:imp.serial||'',contador:imp.paginas_total||0,data_inst:'',contrato_ate:'',localizacao:'',localizacao_status:'No cliente',status:'No cliente',obs:'Cadastrado a partir do monitor',created_at:now()});
     await col('monitor_impressoras').updateOne({_id:imp._id},{$set:{equipamento_id:r.insertedId.toString()}});
@@ -2731,45 +2731,45 @@ app.get('/api/monitor/impressoras', requireAuth, async (req,res) => {
     const filtro = cliente_id ? { cliente_id } : {};
     if (ocultas !== '1') filtro.oculta = { $ne:true };
     const imps = await col('monitor_impressoras').find(filtro).sort({ ultimo_contato:-1 }).toArray();
-    // ── Integração: resolve nomes reais do cadastro de clientes ──
+    // â”€â”€ IntegraÃ§Ã£o: resolve nomes reais do cadastro de clientes â”€â”€
     const enriched = await enrichImps(imps);
     res.json(enriched.map(i => {
       const { mib_amostra, ...resto } = i;
-      // online é calculado pelo tempo desde o último contato (o agente parado/PC desligado não envia nada)
+      // online Ã© calculado pelo tempo desde o Ãºltimo contato (o agente parado/PC desligado nÃ£o envia nada)
       return { ...resto, id:i._id.toString(), online: monOnline(i), tem_diagnostico: !!mib_amostra,
                sem_contato_min: i.ultimo_contato ? Math.round((Date.now()-new Date(i.ultimo_contato).getTime())/60000) : null };
     }));
   } catch(e) { res.status(500).json({ error:e.message }); }
 });
 
-// Excluir card: o agente continua enviando, mas o card fica oculto (não é recriado). Dá para restaurar.
+// Excluir card: o agente continua enviando, mas o card fica oculto (nÃ£o Ã© recriado). DÃ¡ para restaurar.
 app.delete('/api/monitor/impressoras/:id', requireAuth, requireAdmin, async (req,res) => {
   try {
     const u = req.session.user || {};
     const r = await col('monitor_impressoras').updateOne({ _id:new ObjectId(req.params.id) }, { $set:{ oculta:true, oculta_em:now(), oculta_por:u.nome||u.login||'' } });
-    if (!r.matchedCount) return res.status(404).json({ error:'Impressora não encontrada.' });
+    if (!r.matchedCount) return res.status(404).json({ error:'Impressora nÃ£o encontrada.' });
     res.json({ ok:true });
   } catch(e) { res.status(500).json({ error:e.message }); }
 });
 app.post('/api/monitor/impressoras/:id/restaurar', requireAuth, requireAdmin, async (req,res) => {
   try {
     const r = await col('monitor_impressoras').updateOne({ _id:new ObjectId(req.params.id) }, { $set:{ oculta:false } });
-    if (!r.matchedCount) return res.status(404).json({ error:'Impressora não encontrada.' });
+    if (!r.matchedCount) return res.status(404).json({ error:'Impressora nÃ£o encontrada.' });
     res.json({ ok:true });
   } catch(e) { res.status(500).json({ error:e.message }); }
 });
-// Amostra SNMP bruta (diagnóstico de contadores P&B/Color) enviada pelo agente na primeira rodada
+// Amostra SNMP bruta (diagnÃ³stico de contadores P&B/Color) enviada pelo agente na primeira rodada
 app.get('/api/monitor/impressoras/:id/mib', requireAuth, requireAdmin, async (req,res) => {
   try {
     const i = await col('monitor_impressoras').findOne({ _id:new ObjectId(req.params.id) });
-    if (!i) return res.status(404).type('text/plain').send('Impressora não encontrada.');
-    res.type('text/plain; charset=utf-8').send(i.mib_amostra || 'Sem amostra SNMP ainda. O agente 1.0.2 envia a amostra na primeira rodada após ser iniciado.');
+    if (!i) return res.status(404).type('text/plain').send('Impressora nÃ£o encontrada.');
+    res.type('text/plain; charset=utf-8').send(i.mib_amostra || 'Sem amostra SNMP ainda. O agente 1.0.2 envia a amostra na primeira rodada apÃ³s ser iniciado.');
   } catch(e) { res.status(500).type('text/plain').send(e.message); }
 });
 
-// ═════════ CONSUMO DIÁRIO DE PÁGINAS POR IMPRESSORA (a partir dos contadores gravados pelo monitor) ═════════
-// Usa só os contadores reais (nunca estima P&B × cor pelo toner). Dia sem leitura vira média, marcada como estimativa;
-// contador que diminui (troca/zeragem) é sinalizado; valor muito acima do normal é marcado como suspeito.
+// â•â•â•â•â•â•â•â•â• CONSUMO DIÃRIO DE PÃGINAS POR IMPRESSORA (a partir dos contadores gravados pelo monitor) â•â•â•â•â•â•â•â•â•
+// Usa sÃ³ os contadores reais (nunca estima P&B Ã— cor pelo toner). Dia sem leitura vira mÃ©dia, marcada como estimativa;
+// contador que diminui (troca/zeragem) Ã© sinalizado; valor muito acima do normal Ã© marcado como suspeito.
 function monConsumoDiario(leituras, tz, hojeIso){
   tz = tz || 'America/Sao_Paulo';
   const diaDe = t => new Date(t).toLocaleDateString('en-CA',{timeZone:tz});
@@ -2777,9 +2777,9 @@ function monConsumoDiario(leituras, tz, hojeIso){
   const porDia = new Map();
   (leituras||[]).forEach(l=>{
     let pb=num(l.pb), cor=num(l.cor); const tot=num(l.tot);
-    if(tot>0 && !pb && !cor){ pb=null; cor=null; }           // impressora sem divisão P&B/cor: só o total vale
+    if(tot>0 && !pb && !cor){ pb=null; cor=null; }           // impressora sem divisÃ£o P&B/cor: sÃ³ o total vale
     if(tot===null && pb===null && cor===null) return;
-    porDia.set(diaDe(l.t),{pb,cor,tot});                        // a última leitura do dia (horário de Brasília) é a do dia
+    porDia.set(diaDe(l.t),{pb,cor,tot});                        // a Ãºltima leitura do dia (horÃ¡rio de BrasÃ­lia) Ã© a do dia
   });
   const dias=[...porDia.keys()].sort(), out=[];
   const entre=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/864e5);
@@ -2794,7 +2794,7 @@ function monConsumoDiario(leituras, tz, hojeIso){
       const dia=mais(dias[i-1],k), parcial=(gap===1 && dia===hojeIso);
       out.push({ dia, pb:temDiv?Math.round(dpb/gap):null, cor:temDiv?Math.round(dcor/gap):null, total:dtot===null?null:Math.round(dtot/gap),
         base: gap>1?'media':(parcial?'parcial':'real'), lacuna: gap>1?gap:0,
-        aviso: gap>1?('média de '+gap+' dias sem leitura'):(parcial?'dia em andamento':'') });
+        aviso: gap>1?('mÃ©dia de '+gap+' dias sem leitura'):(parcial?'dia em andamento':'') });
     }
   }
   const pos=out.map(x=>x.total).filter(v=>v>0).sort((a,b)=>a-b), med=pos.length?pos[Math.floor(pos.length/2)]:0, lim=Math.max(3000,med*8);
@@ -2804,7 +2804,7 @@ function monConsumoDiario(leituras, tz, hojeIso){
 app.get('/api/monitor/consumo-diario', requireAuth, async (req,res) => { try{
   const { cliente_id, ip, serial } = req.query, dias=Math.min(90,Math.max(2,parseInt(req.query.dias)||30));
   if(!cliente_id || (!ip && !serial)) return res.status(400).json({error:'Informe o cliente e a impressora.'});
-  const cli=await tenantCol('clientes',req).findOne({_id:new ObjectId(cliente_id)}); if(!cli) return res.status(404).json({error:'Cliente não encontrado.'});
+  const cli=await tenantCol('clientes',req).findOne({_id:new ObjectId(cliente_id)}); if(!cli) return res.status(404).json({error:'Cliente nÃ£o encontrado.'});
   if(!_telIdx){ _telIdx=true; try{ await col('monitor_telemetria').createIndex({cliente_id:1,created_at:1}); }catch(e){} }
   const desde=new Date(Date.now()-(dias+2)*864e5).toISOString(), crit=serial?{serial:String(serial)}:{ip:String(ip)};
   const docs=await col('monitor_telemetria').find({cliente_id:String(cliente_id),created_at:{$gte:desde},impressoras:{$elemMatch:crit}},{projection:{created_at:1,impressoras:{$elemMatch:crit}}}).sort({created_at:1}).toArray();
@@ -2831,14 +2831,14 @@ app.get('/api/monitor/dashboard', requireAuth, async (req,res) => {
     const online = todas.filter(monOnline).length;
     const tonerCrit = todas.filter(i => i.toner && i.toner.preto !== null && i.toner.preto !== undefined && i.toner.preto < 10).length;
     const comErro = todas.filter(i => Array.isArray(i.erros) && i.erros.length > 0).length;
-    // ── Integração: conta clientes REAIS cadastrados com pelo menos 1 impressora ──
+    // â”€â”€ IntegraÃ§Ã£o: conta clientes REAIS cadastrados com pelo menos 1 impressora â”€â”€
     const keysAtivas = [...new Set(todas.map(i => i.monitor_key).filter(Boolean))];
     const clientesReais = await tenantCol('clientes', req).countDocuments({ monitor_key: { $in: keysAtivas } });
     res.json({ total, online, offline: total-online, toner_critico:tonerCrit, com_erro:comErro, clientes_monitorados:clientesReais });
   } catch(e) { res.status(500).json({ error:e.message }); }
 });
 
-// ── NOVO: diagnóstico da integração ──────────────────────────────────────────
+// â”€â”€ NOVO: diagnÃ³stico da integraÃ§Ã£o â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.get('/api/monitor/status-integracao', requireAuth, async (req,res) => {
   try {
     const imps = await col('monitor_impressoras').find({}, { projection:{ monitor_key:1, cliente_nome:1, ip:1 } }).toArray();
@@ -2847,7 +2847,7 @@ app.get('/api/monitor/status-integracao', requireAuth, async (req,res) => {
     const keysCadastradas = new Set(clientesCadastrados.map(c => c.monitor_key));
     const semCadastro = keysAgentes.filter(k => !keysCadastradas.has(k)).map(k => ({
       monitor_key: k,
-      cliente_nome: imps.find(i => i.monitor_key === k)?.cliente_nome || '—',
+      cliente_nome: imps.find(i => i.monitor_key === k)?.cliente_nome || 'â€”',
       impressoras: imps.filter(i => i.monitor_key === k).map(i => i.ip)
     }));
     const totalComChave = await tenantCol('clientes', req).countDocuments({ monitor_key:{ $exists:true, $ne:'' } });
@@ -2857,15 +2857,15 @@ app.get('/api/monitor/status-integracao', requireAuth, async (req,res) => {
       agentes_integrados: clientesCadastrados.length,
       agentes_sem_cadastro: semCadastro,
       mensagem: semCadastro.length === 0
-        ? '✅ Todos os agentes estão vinculados a clientes cadastrados.'
-        : `⚠ ${semCadastro.length} agente(s) com chave não encontrada no cadastro.`
+        ? 'âœ… Todos os agentes estÃ£o vinculados a clientes cadastrados.'
+        : `âš  ${semCadastro.length} agente(s) com chave nÃ£o encontrada no cadastro.`
     });
   } catch(e) { res.status(500).json({ error:e.message }); }
 });
 
 
-// ─── ALERTAS DE MONITOR ──────────────────────────────────────────────────────
-// Controle anti-spam: só envia 1 alerta por impressora a cada 4 horas
+// â”€â”€â”€ ALERTAS DE MONITOR â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Controle anti-spam: sÃ³ envia 1 alerta por impressora a cada 4 horas
 const _alertCache = new Map();
 function _podeAlertar(key) {
   const last = _alertCache.get(key)||0;
@@ -2879,7 +2879,7 @@ async function enviarAlertaMonitor(destinatario, nomeCliente, assunto, corpo) {
   const nodemailer = require('nodemailer');
   const smtpUser = process.env.SMTP_USER || 'clairtonalves@yahoo.com.br';
   const smtpPass = process.env.SMTP_PASS;
-  if (!smtpPass) return; // silencioso se não configurado
+  if (!smtpPass) return; // silencioso se nÃ£o configurado
   const transporter = nodemailer.createTransport({
     host:'smtp.mail.yahoo.com', port:587, secure:false,
     auth:{ user:smtpUser, pass:smtpPass },
@@ -2898,14 +2898,14 @@ async function enviarAlertaMonitor(destinatario, nomeCliente, assunto, corpo) {
         <p style="color:#333;font-size:14px">Cliente: <b>${nomeCliente}</b></p>
         ${corpo}
         <hr style="border:none;border-top:1px solid #eee;margin:20px 0">
-        <p style="color:#aaa;font-size:11px;text-align:center">Orion Soluções — Monitoramento de Impressoras</p>
+        <p style="color:#aaa;font-size:11px;text-align:center">Orion SoluÃ§Ãµes â€” Monitoramento de Impressoras</p>
       </div>`
   });
 }
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-// ─── SIMULADOR DE IMPRESSORAS ────────────────────────────────────────────────
-// Diagnóstico do isolamento (só master): documentos sem tenant_id e contagem por tenant, em cada coleção
+// â”€â”€â”€ SIMULADOR DE IMPRESSORAS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// DiagnÃ³stico do isolamento (sÃ³ master): documentos sem tenant_id e contagem por tenant, em cada coleÃ§Ã£o
 app.get('/api/master/isolamento', requireAuth, requireMaster, async (req,res) => {
   try {
     const nomes=(await db.listCollections().toArray()).map(x=>x.name).filter(n=>!SEM_ISOLAMENTO.has(n)&&!n.startsWith('system.'));
@@ -2933,7 +2933,7 @@ app.post('/api/monitor/simular', requireAuth, requireMaster, async (req,res) => 
       projection:{ _id:1, cliente_id:1, modelo:1, nserie:1, fabricante:1, contador:1 }
     }).toArray();
 
-    // Mapeamento de fabricante → dados SNMP simulados realistas
+    // Mapeamento de fabricante â†’ dados SNMP simulados realistas
     const FAB_DATA = {
       'HP':      { toner:{ preto:72, ciano:null,  magenta:null,  amarelo:null }, drum_pct:65, cor:false },
       'KYOCERA': { toner:{ preto:48, ciano:null,  magenta:null,  amarelo:null }, drum_pct:38, cor:false },
@@ -2999,7 +2999,7 @@ app.post('/api/monitor/simular', requireAuth, requireMaster, async (req,res) => 
           { upsert:true }
         );
 
-        // Histórico simulado (8 leituras de 15 em 15 min)
+        // HistÃ³rico simulado (8 leituras de 15 em 15 min)
         for (let h=0; h<8; h++) {
           const ts = new Date(Date.now() - h*15*60*1000).toISOString();
           await col('monitor_telemetria').insertOne({
@@ -3036,7 +3036,7 @@ app.delete('/api/monitor/simular', requireAuth, requireMaster, async (req,res) =
 });
 
 
-// ── MIGRAÇÃO: enriquece registros antigos do histórico sem cliente_id ─────────
+// â”€â”€ MIGRAÃ‡ÃƒO: enriquece registros antigos do histÃ³rico sem cliente_id â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.post('/api/admin/migrar-historico', requireAuth, requireAdmin, async (req,res) => {
   try {
     const semCliId = await col('historico').find({ cliente_id:{ $exists:false } }).toArray();
@@ -3076,7 +3076,7 @@ app.post('/api/admin/migrar-historico', requireAuth, requireAdmin, async (req,re
 app.get('/monitor', (req,res) => res.sendFile(path.join(__dirname,'public','monitor.html')));
 app.get('/monitor/*', (req,res) => res.sendFile(path.join(__dirname,'public','monitor.html')));
 
-// ─── ANEXOS DE OS (Cloudinary) ───────────────────────────────────────────────
+// â”€â”€â”€ ANEXOS DE OS (Cloudinary) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 // Upload de foto/documento para uma OS
 app.post('/api/ordens/:id/anexos', requireAuth, upload.single('arquivo'), async (req, res) => {
@@ -3084,7 +3084,7 @@ app.post('/api/ordens/:id/anexos', requireAuth, upload.single('arquivo'), async 
     if (!req.file) return res.status(400).json({ error: 'Nenhum arquivo enviado' });
     const osId = req.params.id;
     const os = await tenantCol('ordens', req).findOne({ _id: new ObjectId(osId) });
-    if (!os) return res.status(404).json({ error: 'OS não encontrada' });
+    if (!os) return res.status(404).json({ error: 'OS nÃ£o encontrada' });
 
     // Comprime imagem se for foto (reduz para max 1200px, qualidade 80)
     const isImage = req.file.mimetype.startsWith('image/');
@@ -3132,7 +3132,7 @@ app.post('/api/ordens/:id/anexos', requireAuth, upload.single('arquivo'), async 
 app.get('/api/ordens/:id/anexos', requireAuth, async (req, res) => {
   try {
     const os = await tenantCol('ordens', req).findOne({ _id: new ObjectId(req.params.id) }, { projection: { anexos: 1, num: 1 } });
-    if (!os) return res.status(404).json({ error: 'OS não encontrada' });
+    if (!os) return res.status(404).json({ error: 'OS nÃ£o encontrada' });
     res.json(os.anexos || []);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -3153,30 +3153,17 @@ app.delete('/api/ordens/:id/anexos/:public_id', requireAuth, async (req, res) =>
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// Buscar OS por número com anexos
+// Buscar OS por nÃºmero com anexos
 app.get('/api/ordens/buscar/:num', requireAuth, async (req, res) => {
   try {
     const os = await tenantCol('ordens', req).findOne({ num: req.params.num.toUpperCase() });
-    if (!os) return res.status(404).json({ error: 'OS não encontrada' });
+    if (!os) return res.status(404).json({ error: 'OS nÃ£o encontrada' });
     res.json({ ...os, id: os._id.toString() });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ─── ROTAS FINAIS ────────────────────────────────────────────────────────────
-app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
-
-connectDB().then(async()=>{
-  // Correção única: OS abertas pelo portal antes do ajuste ficaram sem tenant_id e sumiam da lista do sistema
-  try {
-    const orfas = await col('ordens').find({ origem:'portal', tenant_id:{ $exists:false } }).toArray();
-    for (const o of orfas) {
-      let t = TENANT_PADRAO;
-      try { const c = await col('clientes').findOne({ _id:new ObjectId(o.cliente_id) }); if (c && c.tenant_id) t = c.tenant_id; } catch(e) {}
-      await col('ordens').updateOne({ _id:o._id }, { $set:{ tenant_id:t } });
-    }
-    if (orfas.length) console.log(`Portal: ${orfas.length} OS sem tenant_id corrigida(s).`);
-  } catch(e) { console.error('Ajuste de OS do portal:', e.message); }
-  // ===== ETAPA 1 FINANCEIRO =====
+// â”€â”€â”€ ROTAS FINAIS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ===== ETAPA 1 FINANCEIRO =====
 app.get('/api/dashboard/financeiro/kpis', requireAuth, requireFinanceiroAcesso, async (req,res) => {
   try {
     const mes = String(req.query.mes||'').slice(0,7);
@@ -3224,9 +3211,24 @@ app.get('/api/dashboard/financeiro/resumo', requireAuth, requireFinanceiroAcesso
     const cats = all.filter(l=>(l.data||'').slice(0,7)===mes && l.tipo==='despesa').reduce((o,l)=>{ const k=l.categoria||'Outros'; o[k]=(o[k]||0)+(+l.valor||0); return o; },{});
     const maior = Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
     res.json({ mes, receita:rec, despesa:des, resultado:rec-des, varReceita:vr, maiorCategoria:maior||null,
-      frase: rec>0 ? ('Em '+mes+': receita '+rec.toFixed(2)+', despesa '+des.toFixed(2)+', resultado '+(rec-des).toFixed(2)+(vr!==null?' ('+vr+'% vs mês anterior)':'')).replace(/\./g,',') : 'Sem receita em '+mes });
+      frase: rec>0 ? ('Em '+mes+': receita '+rec.toFixed(2)+', despesa '+des.toFixed(2)+', resultado '+(rec-des).toFixed(2)+(vr!==null?' ('+vr+'% vs mÃªs anterior)':'')).replace(/\./g,',') : 'Sem receita em '+mes });
   } catch(e){ res.status(500).json({ error:e.message }); }
 });
 // ===== FIM ETAPA 1 FINANCEIRO =====
+
+app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
+
+connectDB().then(async()=>{
+  // CorreÃ§Ã£o Ãºnica: OS abertas pelo portal antes do ajuste ficaram sem tenant_id e sumiam da lista do sistema
+  try {
+    const orfas = await col('ordens').find({ origem:'portal', tenant_id:{ $exists:false } }).toArray();
+    for (const o of orfas) {
+      let t = TENANT_PADRAO;
+      try { const c = await col('clientes').findOne({ _id:new ObjectId(o.cliente_id) }); if (c && c.tenant_id) t = c.tenant_id; } catch(e) {}
+      await col('ordens').updateOne({ _id:o._id }, { $set:{ tenant_id:t } });
+    }
+    if (orfas.length) console.log(`Portal: ${orfas.length} OS sem tenant_id corrigida(s).`);
+  } catch(e) { console.error('Ajuste de OS do portal:', e.message); }
+  
   app.listen(PORT,()=>console.log(`Orion Print v4 MongoDB porta ${PORT}`));
 }).catch(e=>{console.error('Erro DB:',e);process.exit(1);});
