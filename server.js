@@ -2421,7 +2421,7 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
       if (i && Number(i.paginas_total) > 0 && !Number(i.paginas_pb) && !Number(i.paginas_color)) { i.paginas_pb = null; i.paginas_color = null; }
     }
     await col('monitor_telemetria').insertOne({ cliente_id:cid, cliente_nome:cliente.nome, monitor_key:clientKey, hostname:hostname||'', platform:platform||'', agente_ver:agente_ver||'', timestamp:timestamp||now(), impressoras:impressoras||[], created_at:now() });
-    for (const imp of (impressoras||[])) {
+    for (const imp of (_autorizadas||[])) {
       // Identidade do card: rede = IP; USB = tipo + nome (USB nÃ£o tem IP; antes o filtro usava o nome mas o
       // documento gravava ip:null, entÃ£o a cada rodada era criado um card novo).
       const ehUsb = imp.tipo === 'usb';
@@ -3216,9 +3216,111 @@ app.get('/api/dashboard/financeiro/resumo', requireAuth, requireFinanceiroAcesso
 });
 // ===== FIM ETAPA 1 FINANCEIRO =====
 
-app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
+
+// ===== P0 ISOLAMENTO DO MONITORAMENTO =====
+const _p0Norm = s => String(s||'').toUpperCase().replace(/[\s\-_.]/g,'');
+
+async function _p0EquipamentosSerie(tenantId) {
+  const eqs = await col('equipamentos').find({ tenant_id: tenantId }).toArray();
+  const m = new Map();
+  for (const e of eqs) { const s = _p0Norm(e.nserie); if (s) m.set(s, String(e._id)); }
+  return m;
+}
+
+async function _p0Autorizadas(tenantId) {
+  const mapa = await _p0EquipamentosSerie(tenantId);
+  return { mapa, seriais: new Set(mapa.keys()) };
+}
+
+async function _p0RegistrarDetectada(tenantId, clienteId, clienteNome, imp) {
+  try {
+    const serial = _p0Norm(imp.serial);
+    if (!serial) return;
+    const chave = serial + '|' + (imp.ip || '');
+    await col('monitor_detectadas').updateOne(
+      { tenant_id: tenantId, chave },
+      { $set: {
+          tenant_id: tenantId, chave, cliente_id: clienteId, cliente_nome: clienteNome,
+          serial: imp.serial || '', serial_norm: serial, ip: imp.ip || '',
+          descricao: String(imp.descricao || imp.nome || '').split(';')[0].trim(),
+          fabricante: imp.fabricante || '', ultimo_contato: now(), ultima_leitura: imp,
+          status: 'detectada', updated_at: now()
+        },
+        $setOnInsert: { created_at: now() } },
+      { upsert: true }
+    );
+  } catch (e) {}
+}
+
+async function _p0Classificar(tenantId, clienteId, clienteNome, impressoras) {
+  const { mapa, seriais } = await _p0Autorizadas(tenantId);
+  const autorizadas = [], detectadas = [];
+  for (const imp of (impressoras || [])) {
+    const s = _p0Norm(imp.serial);
+    if (s && seriais.has(s)) { imp._p0_equipamento_id = mapa.get(s); autorizadas.push(imp); }
+    else detectadas.push(imp);
+  }
+  for (const d of detectadas) await _p0RegistrarDetectada(tenantId, clienteId, clienteNome, d);
+  return { autorizadas, detectadas };
+}
+
+app.get('/api/monitor/detectadas', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const tid = req.session.user.tenant_id || TENANT_PADRAO;
+    const l = await col('monitor_detectadas').find({ tenant_id: tid }).sort({ ultimo_contato: -1 }).toArray();
+    res.json(l.map(x => ({ ...x, id: x._id.toString() })));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/monitor/detectadas/:id/autorizar', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const tid = req.session.user.tenant_id || TENANT_PADRAO;
+    const d = await col('monitor_detectadas').findOne({ _id: new ObjectId(req.params.id), tenant_id: tid });
+    if (!d) return res.status(404).json({ error: 'Impressora detectada nao encontrada.' });
+    const eq = await col('equipamentos').findOne({ _id: new ObjectId((req.body || {}).equipamento_id), tenant_id: tid });
+    if (!eq) return res.status(404).json({ error: 'Equipamento do cadastro nao encontrado.' });
+    if (!_p0Norm(eq.nserie) && d.serial) await col('equipamentos').updateOne({ _id: eq._id }, { $set: { nserie: d.serial } });
+    await col('monitor_detectadas').deleteOne({ _id: d._id });
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/monitor/detectadas/:id/ignorar', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const tid = req.session.user.tenant_id || TENANT_PADRAO;
+    const d = await col('monitor_detectadas').findOne({ _id: new ObjectId(req.params.id), tenant_id: tid });
+    if (!d) return res.status(404).json({ error: 'Impressora detectada nao encontrada.' });
+    await col('monitor_detectadas').updateOne({ _id: d._id }, { $set: { status: 'ignorada', ignorada_em: now(), ignorada_por: req.session.user.nome || req.session.user.login || '' } });
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// ===== FIM P0 ISOLAMENTO DO MONITORAMENTO =====
+
+// ===== P0 MIGRACAO DETECTADAS =====
+async function _p0MigrarDetectadas() {
+  try {
+    const imps = await col('monitor_impressoras').find({ _sim: { $ne: true }, oculta: { $ne: true } }).toArray();
+    if (!imps.length) return 0;
+    const eqs = await col('equipamentos').find().toArray();
+    const porSerie = new Map();
+    for (const e of eqs) { const s = _p0Norm(e.nserie); if (s) porSerie.set(s, e); }
+    let movidas = 0;
+    for (const imp of imps) {
+      const s = _p0Norm(imp.serial);
+      const vinculada = imp.equipamento_id || (s && porSerie.has(s));
+      if (!vinculada) {
+        await _p0RegistrarDetectada(imp.tenant_id || TENANT_PADRAO, imp.cliente_id, imp.cliente_nome || '', imp);
+        await col('monitor_impressoras').deleteOne({ _id: imp._id });
+        movidas++;
+      }
+    }
+    return movidas;
+  } catch (e) { console.error('P0 migracao:', e.message); return 0; }
+}
+// ===== FIM P0 MIGRACAO DETECTADAS =====app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 
 connectDB().then(async()=>{
+  await _p0MigrarDetectadas();
   // CorreÃ§Ã£o Ãºnica: OS abertas pelo portal antes do ajuste ficaram sem tenant_id e sumiam da lista do sistema
   try {
     const orfas = await col('ordens').find({ origem:'portal', tenant_id:{ $exists:false } }).toArray();
