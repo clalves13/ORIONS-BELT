@@ -1384,7 +1384,9 @@ function copResumirCliente(prop, ct){
   const pb = linhas.reduce((s,l)=>s+l.pg_pb,0), cor = linhas.reduce((s,l)=>s+l.pg_cor,0);
   const temFranquia = !!(ct && ct.tipo!=='Fixo Mensal');
   let c = null; if (L && temFranquia) c = calcFechFin(ct,'somada',L,0);
-  return { pg_pb:pb, pg_cor:cor, pg_total:pb+cor, impressoras:linhas, avisos:prop.avisos||[],
+  const _fpb = temFranquia ? numFin(ct.franq_pb) : 0, _fcor = temFranquia ? numFin(ct.franq_cor) : 0;
+  const _pctInt = (u,f)=> f>0 ? (u/f*100>6 ? Math.ceil(u/f*100) : Math.floor(u/f*100)) : null;
+  return { pg_pb:pb, pg_cor:cor, pg_total:pb+cor, franq_pb_pag:_fpb, franq_cor_pag:_fcor, pct_pb:_pctInt(pb,_fpb), pct_cor:_pctInt(cor,_fcor), impressoras:linhas, avisos:prop.avisos||[],
     contrato_id: ct ? String(ct._id) : '', tem_contrato:!!ct, franq_pb: temFranquia ? numFin(ct.franq_pb) : 0, franq_cor: temFranquia ? numFin(ct.franq_cor) : 0,
     exc_pb_qtd: c ? c.exc_pb_qtd : 0, exc_cor_qtd: c ? c.exc_cor_qtd : 0, excedente: c ? c.excedente : 0 };
 }
@@ -2727,7 +2729,8 @@ app.post('/api/monitor/cadastrar', requireAuth, async (req,res) => {
 
 app.get('/api/monitor/impressoras', requireAuth, async (req,res) => {
   try {
-    const { cliente_id, ocultas } = req.query;
+    // P1 FILTRO ADMIN
+    const { cliente_id, ocultas } = req.query; const _u1=req.session&&req.session.user; if(cliente_id && !(_u1&&(_u1.role==='admin'||_u1.isMaster))) return res.status(403).json({error:'Acesso negado.'});
     const filtro = cliente_id ? { cliente_id } : {};
     if (ocultas !== '1') filtro.oculta = { $ne:true };
     const imps = await col('monitor_impressoras').find(filtro).sort({ ultimo_contato:-1 }).toArray();
@@ -2826,7 +2829,9 @@ app.get('/api/monitor/historico', requireAuth, async (req,res) => {
 
 app.get('/api/monitor/dashboard', requireAuth, async (req,res) => {
   try {
-    const todas = await col('monitor_impressoras').find({ oculta:{ $ne:true } }).toArray();
+    // P1 DASH FILTRO
+    const _fd = req.query.cliente_id ? { cliente_id:String(req.query.cliente_id) } : {};
+    const todas = await col('monitor_impressoras').find(Object.assign({ oculta:{ $ne:true } }, _fd)).toArray();
     const total = todas.length;
     const online = todas.filter(monOnline).length;
     const tonerCrit = todas.filter(i => i.toner && i.toner.preto !== null && i.toner.preto !== undefined && i.toner.preto < 10).length;
@@ -3073,7 +3078,7 @@ app.post('/api/admin/migrar-historico', requireAuth, requireAdmin, async (req,re
   } catch(e) { res.status(500).json({ error:e.message }); }
 });
 
-app.get('/monitor', (req,res) => res.sendFile(path.join(__dirname,'public','monitor.html')));
+app.get('/monitor', (req,res) => { const u=req.session&&req.session.user; if(!(u&&(u.role==='admin'||u.isMaster))) return res.redirect('/?redirect='+encodeURIComponent('/monitor')); res.sendFile(path.join(__dirname,'public','monitor.html')); });
 app.get('/monitor/*', (req,res) => res.sendFile(path.join(__dirname,'public','monitor.html')));
 
 // â”€â”€â”€ ANEXOS DE OS (Cloudinary) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

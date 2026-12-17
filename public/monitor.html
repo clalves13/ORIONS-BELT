@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Orion View — Monitor de Impressoras</title>
+<title>Orion View â€” Monitor de Impressoras</title>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
@@ -21,9 +21,9 @@ input,select,button{font-family:'Sora',sans-serif;font-size:12px;box-sizing:bord
 ::-webkit-scrollbar{width:5px;height:5px}
 ::-webkit-scrollbar-track{background:#f1f5f9}
 ::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
-/* Esconder login — não é necessário */
+/* Esconder login â€” nÃ£o Ã© necessÃ¡rio */
 #mon-login{display:none !important}
-/* BOTÕES */
+/* BOTÃ•ES */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 14px;height:32px;border-radius:8px;border:none;font-size:11px;font-weight:600;cursor:pointer;transition:all .2s;white-space:nowrap}
 .btn-primary{background:var(--bl);color:#fff}.btn-primary:hover{background:#1d4ed8}
 .btn-ghost{background:#f8fafc;color:var(--tx2);border:1px solid var(--bd)}.btn-ghost:hover{background:#f1f5f9}
@@ -134,7 +134,7 @@ tbody tr{cursor:pointer;transition:background .12s}
 </head>
 <body>
 
-<!-- Login oculto (não necessário para monitor interno) -->
+<!-- Login oculto (nÃ£o necessÃ¡rio para monitor interno) -->
 <div id="mon-login" style="display:none"></div>
 
 <div id="mon-app">
@@ -149,9 +149,9 @@ tbody tr{cursor:pointer;transition:background .12s}
       <div class="mon-status-dot" id="hdr-dot"></div>
       <span class="mon-last" id="hdr-last">Aguardando...</span>
     </div>
-    <button class="btn btn-ghost btn-sm" onclick="atualizar()" style="color:var(--bl);border-color:#bfdbfe">⟳ Atualizar</button>
+    <button class="btn btn-ghost btn-sm" onclick="atualizar()" style="color:var(--bl);border-color:#bfdbfe">âŸ³ Atualizar</button>
     <button class="btn btn-accent btn-sm" id="btn-sim" onclick="toggleSimulador()"> Simulador</button>
-    <a href="/" style="color:var(--tx3);font-size:11px;text-decoration:none;transition:color .15s" onmouseover="this.style.color='#2563eb'" onmouseout="this.style.color='var(--tx3)'">← Sistema</a>
+    <a href="/" style="color:var(--tx3);font-size:11px;text-decoration:none;transition:color .15s" onmouseover="this.style.color='#2563eb'" onmouseout="this.style.color='var(--tx3)'">â† Sistema</a>
   </div>
 </header>
 
@@ -173,20 +173,20 @@ tbody tr{cursor:pointer;transition:background .12s}
         <option>BROTHER</option><option>EPSON</option>
       </select>
       <select class="fsel" id="f-view" onchange="setView(this.value)">
-        <option value="cards">⊞ Cards</option>
-        <option value="lista">≡ Lista</option>
+        <option value="cards">âŠž Cards</option>
+        <option value="lista">â‰¡ Lista</option>
       </select>
-      <label class="fsel" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-ocultas" onchange="MON.ocultas=this.checked;atualizar()"> Mostrar excluídos</label>
+      <label class="fsel" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-ocultas" onchange="MON.ocultas=this.checked;atualizar()"> Mostrar excluÃ­dos</label>
     </div>
   </div>
 
   <div class="kpi-strip">
-    <div class="kpi"><div class="kpi-val" id="kpi-total">—</div><div class="kpi-lbl">Total</div></div>
-    <div class="kpi online"><div class="kpi-val" id="kpi-online">—</div><div class="kpi-lbl">Online</div></div>
-    <div class="kpi offline"><div class="kpi-val" id="kpi-offline">—</div><div class="kpi-lbl">Offline</div></div>
-    <div class="kpi warn"><div class="kpi-val" id="kpi-toner">—</div><div class="kpi-lbl">Toner Crítico</div></div>
-    <div class="kpi crit"><div class="kpi-val" id="kpi-erro">—</div><div class="kpi-lbl">Com Erro</div></div>
-    <div class="kpi"><div class="kpi-val" id="kpi-clientes">—</div><div class="kpi-lbl">Clientes</div></div>
+    <div class="kpi"><div class="kpi-val" id="kpi-total">â€”</div><div class="kpi-lbl">Total</div></div>
+    <div class="kpi online"><div class="kpi-val" id="kpi-online">â€”</div><div class="kpi-lbl">Online</div></div>
+    <div class="kpi offline"><div class="kpi-val" id="kpi-offline">â€”</div><div class="kpi-lbl">Offline</div></div>
+    <div class="kpi warn"><div class="kpi-val" id="kpi-toner">â€”</div><div class="kpi-lbl">Toner CrÃ­tico</div></div>
+    <div class="kpi crit"><div class="kpi-val" id="kpi-erro">â€”</div><div class="kpi-lbl">Com Erro</div></div>
+    <div class="kpi"><div class="kpi-val" id="kpi-clientes">â€”</div><div class="kpi-lbl">Clientes</div></div>
   </div>
 
   <div class="imp-grid" id="imp-grid"></div>
@@ -194,7 +194,7 @@ tbody tr{cursor:pointer;transition:background .12s}
     <div class="twrap"><table>
       <thead><tr>
         <th>Status</th><th>IP</th><th>Nome</th><th>Cliente</th><th>Fabricante</th>
-        <th>Páginas</th><th>Toner P%</th><th>Erros</th><th>Último Contato</th><th></th>
+        <th>PÃ¡ginas</th><th>Toner P%</th><th>Erros</th><th>Ãšltimo Contato</th><th></th>
       </tr></thead>
       <tbody id="imp-lista-tbody"></tbody>
     </table></div>
@@ -210,15 +210,15 @@ tbody tr{cursor:pointer;transition:background .12s}
       <div class="mhd-title" id="m-imp-title">Impressora</div>
       <div style="font-size:10px;color:var(--tx3);font-family:'JetBrains Mono',monospace;margin-top:2px" id="m-imp-sub"></div>
     </div>
-    <button class="btnx" onclick="fecharModal()">×</button>
+    <button class="btnx" onclick="fecharModal()">Ã—</button>
   </div>
   <div class="mbody">
     <div id="m-imp-acoes" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
-    <div class="sec-title">Informações</div>
+    <div class="sec-title">InformaÃ§Ãµes</div>
     <div class="info-grid" id="m-imp-info"></div>
     <div class="sec-title">Suprimentos</div>
     <div id="m-imp-toner" style="margin-bottom:14px"></div>
-    <div class="sec-title">Páginas impressas por dia</div>
+    <div class="sec-title">PÃ¡ginas impressas por dia</div>
     <div class="chart-wrap"><canvas id="chart-paginas"></canvas></div>
     <div id="chart-resumo" style="font-size:11px;color:var(--tx3);margin:6px 0 16px;line-height:1.5"></div>
     <div id="m-imp-erros-wrap">
@@ -230,7 +230,7 @@ tbody tr{cursor:pointer;transition:background .12s}
 </div>
 
 <script>
-const MON = { impressoras:[], view:'cards', chart:null, ocultas:false };
+const MON = { impressoras:[], view:'cards', chart:null, ocultas:false, clienteId: new URLSearchParams(location.search).get('cliente_id') || '' };
 let _authOk = false;
 async function api(method,url,body) {
   // Se aberto como arquivo local (file://), usa URL absoluta do servidor
@@ -240,14 +240,14 @@ async function api(method,url,body) {
   const r=await fetch(base+url,opts);
   const ct = r.headers.get('content-type')||'';
   if(!ct.includes('application/json')) {
-    console.warn(`api ${method} ${url} → resposta não-JSON (${r.status})`);
+    console.warn(`api ${method} ${url} â†’ resposta nÃ£o-JSON (${r.status})`);
     return null;
   }
   if(r.status === 401) {
-    // Sessão caiu/expirou durante o uso do monitor — manda pro login em vez de
-    // continuar tentando renderizar dados sem autenticação.
+    // SessÃ£o caiu/expirou durante o uso do monitor â€” manda pro login em vez de
+    // continuar tentando renderizar dados sem autenticaÃ§Ã£o.
     mostrarLogin();
-    throw new Error('Não autenticado');
+    throw new Error('NÃ£o autenticado');
   }
   if(!r.ok) {
     const err = await r.json().catch(()=>({message:`HTTP ${r.status}`}));
@@ -256,8 +256,8 @@ async function api(method,url,body) {
   return r.json();
 }
 function mostrarLogin() {
-  // Sem sessão válida: manda para a tela de login do sistema principal.
-  // Preserva a URL atual para trazer o usuário de volta ao monitor depois de logar.
+  // Sem sessÃ£o vÃ¡lida: manda para a tela de login do sistema principal.
+  // Preserva a URL atual para trazer o usuÃ¡rio de volta ao monitor depois de logar.
   window.location.href = '/?redirect=' + encodeURIComponent(window.location.pathname);
 }
 
@@ -273,8 +273,8 @@ function toggleSenha(inputId, iconId) {
       : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
   }
 }
-// Checa sessão real antes de liberar o monitor — mesmo endpoint /api/me que o
-// sistema principal (index.html) usa. Sem sessão válida, redireciona pro login
+// Checa sessÃ£o real antes de liberar o monitor â€” mesmo endpoint /api/me que o
+// sistema principal (index.html) usa. Sem sessÃ£o vÃ¡lida, redireciona pro login
 // em vez de mostrar os dados.
 document.addEventListener('DOMContentLoaded', async function() {
   try {
@@ -282,8 +282,8 @@ document.addEventListener('DOMContentLoaded', async function() {
     if (!r.ok) { mostrarLogin(); return; }
     const me = await r.json();
     _authOk = true;
-    // Simulador de dados falsos é ferramenta interna de teste — só o usuário
-    // coringa "master" pode ver/usar, ninguém mais (nem admin comum).
+    // Simulador de dados falsos Ã© ferramenta interna de teste â€” sÃ³ o usuÃ¡rio
+    // coringa "master" pode ver/usar, ninguÃ©m mais (nem admin comum).
     const btnSim = document.getElementById('btn-sim');
     if (btnSim && !me.isMaster) btnSim.style.display = 'none';
   } catch (e) {
@@ -299,8 +299,8 @@ async function atualizar() {
   document.getElementById('hdr-last').textContent = 'Atualizando...';
   try {
     const [imps, dash] = await Promise.all([
-      api('GET', '/api/monitor/impressoras' + (MON.ocultas ? '?ocultas=1' : '')),
-      api('GET', '/api/monitor/dashboard'),
+      api('GET', '/api/monitor/impressoras' + (MON.ocultas ? '?ocultas=1' : '') + (MON.clienteId ? (MON.ocultas?'&':'?')+'cliente_id='+encodeURIComponent(MON.clienteId) : '')),
+      api('GET', '/api/monitor/dashboard' + (MON.clienteId ? '?cliente_id='+encodeURIComponent(MON.clienteId) : '')),
     ]);
     if (!imps) return;
     MON.impressoras = imps;
@@ -344,7 +344,7 @@ function aplicarFiltros() {
   if (fSt === 'offline') lista = lista.filter(i => !i.online);
   if (fSt === 'alerta')  lista = lista.filter(i => temAlerta(i));
   document.getElementById('mon-titulo').textContent =
-    `${lista.length} impressora${lista.length !== 1 ? 's' : ''}${fCli ? ' — ' + fCli : ''}`;
+    `${lista.length} impressora${lista.length !== 1 ? 's' : ''}${fCli ? ' â€” ' + fCli : ''}`;
   if (MON.view === 'cards') renderCards(lista);
   else renderLista(lista);
 }
@@ -380,7 +380,7 @@ function renderCards(lista) {
     grid.innerHTML = `<div class="empty-mon">
       <div class="empty-mon-ico"></div>
       <div class="empty-mon-t">Nenhuma impressora encontrada</div>
-      <div class="empty-mon-s">Instale o agente no PC do cliente para começar a monitorar</div>
+      <div class="empty-mon-s">Instale o agente no PC do cliente para comeÃ§ar a monitorar</div>
     </div>`;
     return;
   }
@@ -397,7 +397,7 @@ function renderCards(lista) {
     const erroTags = (imp.erros||[]).map(e =>
       `<span class="err-tag">${e.replace(/-/g,' ')}</span>`
     ).join('');
-    const rotulo = imp.oculta ? '<span class="imp-pill ex">EXCLUÍDO</span>'
+    const rotulo = imp.oculta ? '<span class="imp-pill ex">EXCLUÃDO</span>'
       : `<span class="imp-pill ${imp.online?'on':'off'}"><span class="imp-status-dot ${dotC}"></span>${imp.online?'ONLINE':'OFFLINE'}</span>`;
     const btnEx = imp.oculta ? `<button class="imp-del" onclick="event.stopPropagation();restaurarImp('${imp.id}')">Restaurar</button>`
       : `<button class="imp-del" title="Excluir card" onclick="event.stopPropagation();excluirImp('${imp.id}')"> Excluir</button>`;
@@ -405,11 +405,11 @@ function renderCards(lista) {
       <div class="imp-card-hd">
         <div>
           <div class="imp-nome">${imp.descricao?.substring(0,35)||imp.nome||imp.nome_rede||imp.ip||'Impressora'}</div>
-          <div class="imp-ip">${imp.ip||('USB'+(imp.porta?' '+imp.porta:''))} · ${imp.cliente_nome||''}</div>
+          <div class="imp-ip">${imp.ip||('USB'+(imp.porta?' '+imp.porta:''))} Â· ${imp.cliente_nome||''}</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
           ${rotulo}
-          <span class="imp-fab">${imp.fabricante||'—'}</span>
+          <span class="imp-fab">${imp.fabricante||'â€”'}</span>
           ${btnEx}
         </div>
       </div>
@@ -421,8 +421,8 @@ function renderCards(lista) {
       <div class="toner-wrap">${tonerRows}</div>
       ${erroTags ? `<div class="imp-erros">${erroTags}</div>` : ''}
       <div class="imp-footer">
-        <span class="imp-contato">Nº Série: ${imp.serial||'—'}</span>
-        <span class="imp-contato">${imp.online ? '<i class="dt on"></i>Atualizado ' + tempoRelativo(imp.ultimo_contato) : '<i class="dt off"></i>Sem contato — último ' + tempoRelativo(imp.ultimo_contato)}</span>
+        <span class="imp-contato">NÂº SÃ©rie: ${imp.serial||'â€”'}</span>
+        <span class="imp-contato">${imp.online ? '<i class="dt on"></i>Atualizado ' + tempoRelativo(imp.ultimo_contato) : '<i class="dt off"></i>Sem contato â€” Ãºltimo ' + tempoRelativo(imp.ultimo_contato)}</span>
       </div>
     </div>`;
   }).join('');
@@ -431,7 +431,7 @@ function renderCards(lista) {
 function renderLista(lista) {
   const tbody = document.getElementById('imp-lista-tbody');
   tbody.innerHTML = lista.map(imp => {
-    const st = imp.oculta ? `<span style="color:var(--tx3);font-size:10px;font-weight:700">EXCLUÍDO</span>`
+    const st = imp.oculta ? `<span style="color:var(--tx3);font-size:10px;font-weight:700">EXCLUÃDO</span>`
       : imp.online
       ? `<span style="color:var(--gn);font-size:10px;font-weight:700"><i class="dt on"></i>ONLINE</span>`
       : `<span style="color:var(--rd);font-size:10px;font-weight:700"><i class="dt off"></i>OFFLINE</span>`;
@@ -439,14 +439,14 @@ function renderLista(lista) {
     return `<tr onclick="verDetalhes('${imp.id||imp.ip}')">
       <td>${st}</td>
       <td style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--cy)">${imp.ip||'USB'}</td>
-      <td style="font-weight:600;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${imp.descricao?.substring(0,40)||imp.nome||'—'}</td>
-      <td style="color:var(--tx2)">${imp.cliente_nome||'—'}</td>
-      <td><span style="font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;background:var(--sf2);color:var(--cy);border:1px solid rgba(34,211,238,.2)">${imp.fabricante||'—'}</span></td>
+      <td style="font-weight:600;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${imp.descricao?.substring(0,40)||imp.nome||'â€”'}</td>
+      <td style="color:var(--tx2)">${imp.cliente_nome||'â€”'}</td>
+      <td><span style="font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;background:var(--sf2);color:var(--cy);border:1px solid rgba(34,211,238,.2)">${imp.fabricante||'â€”'}</span></td>
       <td style="font-weight:700;font-family:'JetBrains Mono',monospace">${fmtC(imp.paginas_total)}</td>
-      <td style="${tp < 10 ? 'color:var(--rd);font-weight:800' : 'color:var(--tx)'};font-family:'JetBrains Mono',monospace">${tp !== null && tp !== undefined ? tp+'%' : '—'}</td>
-      <td>${(imp.erros||[]).length > 0 ? `<span style="color:var(--rd);font-size:10px">${imp.erros.join(', ')}</span>` : '<span style="color:var(--gn)">—</span>'}</td>
+      <td style="${tp < 10 ? 'color:var(--rd);font-weight:800' : 'color:var(--tx)'};font-family:'JetBrains Mono',monospace">${tp !== null && tp !== undefined ? tp+'%' : 'â€”'}</td>
+      <td>${(imp.erros||[]).length > 0 ? `<span style="color:var(--rd);font-size:10px">${imp.erros.join(', ')}</span>` : '<span style="color:var(--gn)">â€”</span>'}</td>
       <td style="font-size:10px;color:var(--tx3);font-family:'JetBrains Mono',monospace">${tempoRelativo(imp.ultimo_contato)}</td>
-      <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();verDetalhes('${imp.id||imp.ip}')">Ver</button> ${imp.oculta ? `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();restaurarImp('${imp.id}')">↩</button>` : `<button class="btn btn-ghost btn-sm" title="Excluir card" onclick="event.stopPropagation();excluirImp('${imp.id}')"></button>`}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();verDetalhes('${imp.id||imp.ip}')">Ver</button> ${imp.oculta ? `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();restaurarImp('${imp.id}')">â†©</button>` : `<button class="btn btn-ghost btn-sm" title="Excluir card" onclick="event.stopPropagation();excluirImp('${imp.id}')"></button>`}</td>
     </tr>`;
   }).join('');
 }
@@ -455,7 +455,7 @@ async function verDetalhes(id) {
   const imp = MON.impressoras.find(i => i.id === id || i.ip === id);
   if (!imp) return;
   document.getElementById('m-imp-title').textContent = imp.descricao?.substring(0,50) || imp.nome || imp.nome_rede || 'Impressora';
-  document.getElementById('m-imp-sub').textContent   = `${imp.ip||'USB'} · ${imp.cliente_nome||''} · ${imp.fabricante||''}`;
+  document.getElementById('m-imp-sub').textContent   = `${imp.ip||'USB'} Â· ${imp.cliente_nome||''} Â· ${imp.fabricante||''}`;
 
   document.getElementById('m-imp-acoes').innerHTML =
     (imp.oculta ? `<button class="btn btn-ghost btn-sm" onclick="restaurarImp('${imp.id}')">Restaurar card</button>`
@@ -463,16 +463,16 @@ async function verDetalhes(id) {
     (imp.tem_diagnostico ? ` <a class="btn btn-ghost btn-sm" href="/api/monitor/impressoras/${imp.id}/mib" target="_blank" rel="noopener"> Amostra SNMP</a>` : '');
   document.getElementById('m-imp-info').innerHTML = [
     { l:'IP / Porta',    v: imp.ip||'USB' },
-    { l:'Número de Série', v: imp.serial||'—' },
-    { l:'Status',        v: imp.oculta ? 'Card excluído' : (imp.online ? '<i class="dt on"></i>Online' : '<i class="dt off"></i>Offline — sem contato do agente') },
-    { l:'Páginas Total', v: fmtC(imp.paginas_total) },
-    { l:'Páginas P&B',   v: fmtC(imp.paginas_pb) },
-    { l:'Páginas Color', v: fmtC(imp.paginas_color) },
-    { l:'Origem P&B/Color', v: ({fabricante:'Lido da impressora', 'fabricante-descr':'Lido da impressora (por descrição)', 'fabricante-mono':'Lido da impressora (monocromática)', 'inferido-mono':'Inferido: monocromática (P&B = total)', marcadores:'Lido (tabela padrão)', generico:'Não verificado'})[imp.contadores_origem] || 'Não informado' },
-    { l:'Último Contato', v: tempoRelativo(imp.ultimo_contato) },
-    { l:'Versão do Agente', v: imp.agente_ver || '—' },
-    { l:'Tambor',        v: imp.drum_pct !== null ? imp.drum_pct+'%' : '—' },
-    { l:'Papel Bandeja', v: imp.papel_nivel !== null ? imp.papel_nivel+'%' : '—' },
+    { l:'NÃºmero de SÃ©rie', v: imp.serial||'â€”' },
+    { l:'Status',        v: imp.oculta ? 'Card excluÃ­do' : (imp.online ? '<i class="dt on"></i>Online' : '<i class="dt off"></i>Offline â€” sem contato do agente') },
+    { l:'PÃ¡ginas Total', v: fmtC(imp.paginas_total) },
+    { l:'PÃ¡ginas P&B',   v: fmtC(imp.paginas_pb) },
+    { l:'PÃ¡ginas Color', v: fmtC(imp.paginas_color) },
+    { l:'Origem P&B/Color', v: ({fabricante:'Lido da impressora', 'fabricante-descr':'Lido da impressora (por descriÃ§Ã£o)', 'fabricante-mono':'Lido da impressora (monocromÃ¡tica)', 'inferido-mono':'Inferido: monocromÃ¡tica (P&B = total)', marcadores:'Lido (tabela padrÃ£o)', generico:'NÃ£o verificado'})[imp.contadores_origem] || 'NÃ£o informado' },
+    { l:'Ãšltimo Contato', v: tempoRelativo(imp.ultimo_contato) },
+    { l:'VersÃ£o do Agente', v: imp.agente_ver || 'â€”' },
+    { l:'Tambor',        v: imp.drum_pct !== null ? imp.drum_pct+'%' : 'â€”' },
+    { l:'Papel Bandeja', v: imp.papel_nivel !== null ? imp.papel_nivel+'%' : 'â€”' },
   ].map(x => `<div class="info-item"><div class="info-label">${x.l}</div><div class="info-val">${x.v}</div></div>`).join('');
 
   const t = imp.toner || {};
@@ -502,20 +502,20 @@ async function carregarGrafico(imp) {
     if (!D.length) {
       ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
       ctx.fillStyle = '#94a3b8'; ctx.font = '11px Sora,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('Ainda não há leituras em dois dias diferentes', ctx.canvas.width/2, ctx.canvas.height/2);
+      ctx.fillText('Ainda nÃ£o hÃ¡ leituras em dois dias diferentes', ctx.canvas.width/2, ctx.canvas.height/2);
       if (rsm) rsm.textContent = '';
       return;
     }
     const modoDiario = true, temDiv = !!rr.tem_divisao;
     const labels = D.map(x => x.dia.slice(8,10)+'/'+x.dia.slice(5,7));
     const consumoPB = D.map(x => temDiv ? x.pb : x.total), consumoCor = D.map(x => x.cor);
-    const rotuloPB = temDiv ? 'Páginas P&B por dia' : 'Total de páginas por dia';
+    const rotuloPB = temDiv ? 'PÃ¡ginas P&B por dia' : 'Total de pÃ¡ginas por dia';
     const avisos = D.map(x => x.aviso || '');
     const pontos = cor => D.map(x => x.suspeito ? '#ef4444' : x.base==='invalido' ? '#94a3b8' : x.base==='media' ? 'rgba(0,0,0,0)' : x.base==='parcial' ? '#f59e0b' : cor);
     const ptsPB = pontos('#3b82f6'), ptsCor = pontos('#f59e0b');
     const soma = f => D.reduce((s,x) => s + (x[f]||0), 0), qtd = f => D.filter(f).length;
-    if (rsm) rsm.innerHTML = `Últimos ${rr.periodo_dias} dias: <b>${fmt(soma('total'))}</b> páginas` + (temDiv ? ` (P&B ${fmt(soma('pb'))} · cor ${fmt(soma('cor'))})` : '') + '. '
-      + `${qtd(x=>x.base==='real'||x.base==='parcial')} dia(s) com leitura` + (qtd(x=>x.base==='media') ? `, ${qtd(x=>x.base==='media')} estimado(s) pela média dos dias sem leitura (ponto vazio)` : '')
+    if (rsm) rsm.innerHTML = `Ãšltimos ${rr.periodo_dias} dias: <b>${fmt(soma('total'))}</b> pÃ¡ginas` + (temDiv ? ` (P&B ${fmt(soma('pb'))} Â· cor ${fmt(soma('cor'))})` : '') + '. '
+      + `${qtd(x=>x.base==='real'||x.base==='parcial')} dia(s) com leitura` + (qtd(x=>x.base==='media') ? `, ${qtd(x=>x.base==='media')} estimado(s) pela mÃ©dia dos dias sem leitura (ponto vazio)` : '')
       + (qtd(x=>x.suspeito) ? `, ${qtd(x=>x.suspeito)} valor(es) suspeito(s) em vermelho` : '') + (qtd(x=>x.base==='invalido') ? `, ${qtd(x=>x.base==='invalido')} dia(s) com contador que diminuiu` : '') + '.';
     if (!labels.length) { return; }
     const temColor = consumoCor.some(v => v > 0);
@@ -527,7 +527,7 @@ async function carregarGrafico(imp) {
           { label: rotuloPB,
             data: consumoPB, borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,.12)',
             tension:0.25, fill:true, pointRadius:4, pointBackgroundColor:ptsPB, pointBorderColor:'#3b82f6', pointBorderWidth:1.5, borderWidth:2 },
-          ...(temColor ? [{ label: 'Páginas coloridas por dia',
+          ...(temColor ? [{ label: 'PÃ¡ginas coloridas por dia',
             data: consumoCor, borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,.10)',
             tension:0.25, fill:false, pointRadius:4, pointBackgroundColor:ptsCor, pointBorderColor:'#f59e0b', pointBorderWidth:1.5, borderWidth:2 }] : [])
         ]
@@ -562,24 +562,24 @@ function setView(v) {
 }
 
 function fmt(n) { return (n||0).toLocaleString('pt-BR'); }
-// Contador que a impressora não informa aparece como "—" (e não como 0)
-function fmtC(n) { return (n===null||n===undefined) ? '—' : Number(n).toLocaleString('pt-BR'); }
+// Contador que a impressora nÃ£o informa aparece como "â€”" (e nÃ£o como 0)
+function fmtC(n) { return (n===null||n===undefined) ? 'â€”' : Number(n).toLocaleString('pt-BR'); }
 async function excluirImp(id) {
   const imp = MON.impressoras.find(i => i.id === id); if (!imp) return;
-  if (!confirm('Excluir este card do monitor?\n\n' + (imp.descricao||imp.nome||imp.ip||'Impressora') + '\n\nO agente continua enviando dados, mas o card não aparece mais. Você pode restaurar marcando "Mostrar excluídos".')) return;
-  try { await api('DELETE', '/api/monitor/impressoras/' + id); fecharModal(); await atualizar(); } catch(e) { alert(e.message || 'Não foi possível excluir.'); }
+  if (!confirm('Excluir este card do monitor?\n\n' + (imp.descricao||imp.nome||imp.ip||'Impressora') + '\n\nO agente continua enviando dados, mas o card nÃ£o aparece mais. VocÃª pode restaurar marcando "Mostrar excluÃ­dos".')) return;
+  try { await api('DELETE', '/api/monitor/impressoras/' + id); fecharModal(); await atualizar(); } catch(e) { alert(e.message || 'NÃ£o foi possÃ­vel excluir.'); }
 }
 async function restaurarImp(id) {
-  try { await api('POST', '/api/monitor/impressoras/' + id + '/restaurar'); fecharModal(); await atualizar(); } catch(e) { alert(e.message || 'Não foi possível restaurar.'); }
+  try { await api('POST', '/api/monitor/impressoras/' + id + '/restaurar'); fecharModal(); await atualizar(); } catch(e) { alert(e.message || 'NÃ£o foi possÃ­vel restaurar.'); }
 }
 
 function tempoRelativo(ts) {
-  if (!ts) return '—';
+  if (!ts) return 'â€”';
   const diff = Math.floor((Date.now() - new Date(ts).getTime()) / 1000);
-  if (diff < 60)  return `${diff}s atrás`;
-  if (diff < 3600) return `${Math.floor(diff/60)}min atrás`;
-  if (diff < 86400) return `${Math.floor(diff/3600)}h atrás`;
-  return `${Math.floor(diff/86400)}d atrás`;
+  if (diff < 60)  return `${diff}s atrÃ¡s`;
+  if (diff < 3600) return `${Math.floor(diff/60)}min atrÃ¡s`;
+  if (diff < 86400) return `${Math.floor(diff/3600)}h atrÃ¡s`;
+  return `${Math.floor(diff/86400)}d atrÃ¡s`;
 }
 
 let _simAtivo = false;
