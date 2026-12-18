@@ -3109,7 +3109,7 @@ app.post('/api/admin/migrar-historico', requireAuth, requireAdmin, async (req,re
   } catch(e) { res.status(500).json({ error:e.message }); }
 });
 
-app.get('/monitor', (req,res) => { const u=req.session&&req.session.user; if(!(u&&(u.role==='admin'||u.isMaster))) return res.redirect('/?redirect='+encodeURIComponent('/monitor')); res.sendFile(path.join(__dirname,'public','monitor.html')); });
+app.get('/monitor', (req,res) => res.sendFile(path.join(__dirname,'public','monitor.html')));
 app.get('/monitor/*', (req,res) => res.sendFile(path.join(__dirname,'public','monitor.html')));
 
 // â”€â”€â”€ ANEXOS DE OS (Cloudinary) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
