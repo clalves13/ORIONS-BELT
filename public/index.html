@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -4313,7 +4313,7 @@ Outros</textarea>
       <div class="fg"><label>Marca</label><input type="text" id="e-marca"></div>
       <div class="fg"><label>Modelo</label><input type="text" id="e-modelo"></div>
       <div class="fg"><label>Nº Série</label><input type="text" id="e-nserie"></div>
-      <div class="fg"><label>Contador</label><input type="number" id="e-cont" value="0"></div>
+      <div class="fg"><label>Contador</label><input type="number" id="e-cont" value="0"></div><div class="fg"><label>Rendimento nominal P&B (paginas a 5%)</label><input type="number" id="e-rend-pb" min="0" step="1" placeholder="Ex.: 5000"></div><div class="fg"><label>Rendimento nominal Color (paginas a 5%)</label><input type="number" id="e-rend-cor" min="0" step="1" placeholder="Ex.: 5000"></div>
       <div class="fg"><label>Data Instalação</label><input type="date" id="e-inst"></div>
       <div class="fg"><label>Contrato até</label><input type="date" id="e-contrato"></div>
       <div class="fg"><label>Localização (endereço/sala)</label><input type="text" id="e-local"></div>
@@ -5106,7 +5106,7 @@ function openEquipPage(id, cliId) {
   document.getElementById('e-marca').value = e?.marca||'';
   document.getElementById('e-modelo').value = e?.modelo||'';
   document.getElementById('e-nserie').value = e?.nserie||'';
-  document.getElementById('e-cont').value = e?.contador||0;
+  document.getElementById('e-cont').value = e?.contador||0; document.getElementById('e-rend-pb').value = e?.rendimento_nominal_pb||''; document.getElementById('e-rend-cor').value = e?.rendimento_nominal_cor||'';
   document.getElementById('e-inst').value = e?.dataInst||e?.data_inst||'';
   document.getElementById('e-contrato').value = e?.contrato||'';
   document.getElementById('e-local').value = e?.localizacao||'';
@@ -7931,11 +7931,11 @@ function tempoRel(ts) {
 // ─── EQUIPAMENTOS ─────────────────────────────────────────
 function openEquip(id,preCli){
   popCli(['e-cli']); document.getElementById('m-eq-title').textContent=id?'Editar Equipamento':'Novo Equipamento';
-  if(id){const e=G.equipamentos.find(x=>x.id===id);if(!e)return;document.getElementById('e-id').value=e.id;document.getElementById('e-cli').value=e.cliente_id||'';document.getElementById('e-nome').value=e.nome||'';document.getElementById('e-marca').value=e.marca||'';document.getElementById('e-modelo').value=e.modelo||'';document.getElementById('e-nserie').value=e.nserie||'';document.getElementById('e-cont').value=e.contador||0;document.getElementById('e-inst').value=e.data_inst||'';document.getElementById('e-contrato').value=e.contrato_ate||'';document.getElementById('e-local').value=e.localizacao||'';document.getElementById('e-status').value=e.localizacao_status||e.status||'No cliente';document.getElementById('e-obs').value=e.obs||'';}
+  if(id){const e=G.equipamentos.find(x=>x.id===id);if(!e)return;document.getElementById('e-id').value=e.id;document.getElementById('e-cli').value=e.cliente_id||'';document.getElementById('e-nome').value=e.nome||'';document.getElementById('e-marca').value=e.marca||'';document.getElementById('e-modelo').value=e.modelo||'';document.getElementById('e-nserie').value=e.nserie||'';document.getElementById('e-cont').value=e.contador||0; document.getElementById('e-rend-pb').value=e.rendimento_nominal_pb||''; document.getElementById('e-rend-cor').value=e.rendimento_nominal_cor||'';document.getElementById('e-inst').value=e.data_inst||'';document.getElementById('e-contrato').value=e.contrato_ate||'';document.getElementById('e-local').value=e.localizacao||'';document.getElementById('e-status').value=e.localizacao_status||e.status||'No cliente';document.getElementById('e-obs').value=e.obs||'';}
   else{['e-id','e-nome','e-marca','e-modelo','e-nserie','e-inst','e-contrato','e-local','e-obs'].forEach(f=>document.getElementById(f).value='');document.getElementById('e-cont').value=0;document.getElementById('e-status').value='No cliente';document.getElementById('e-cli').value=preCli||'';}
   openM('m-eq');
 }
-async function saveEq(){const cid=document.getElementById('e-cli').value;const nome=document.getElementById('e-nome').value.trim();if(!nome){alert('Informe o nome/modelo do equipamento.');return}const eid=document.getElementById('e-id').value;const locStatus=document.getElementById('e-status').value;const body={clienteId:cid,nome,marca:document.getElementById('e-marca').value,modelo:document.getElementById('e-modelo').value,nserie:document.getElementById('e-nserie').value,contador:+document.getElementById('e-cont').value||0,dataInst:document.getElementById('e-inst').value,contrato:document.getElementById('e-contrato').value,local:document.getElementById('e-local').value,localizacao:document.getElementById('e-local').value,localizacao_status:locStatus,status:locStatus,obs:document.getElementById('e-obs').value};try{if(eid)await api('PUT',`/api/equipamentos/${eid}`,body);else await api('POST','/api/equipamentos',body);await loadAll();closeM('m-eq');renderClientes();renderEquipamentos();}catch(e){alert(e.message)}}
+async function saveEq(){const cid=document.getElementById('e-cli').value;const nome=document.getElementById('e-nome').value.trim();if(!nome){alert('Informe o nome/modelo do equipamento.');return}const eid=document.getElementById('e-id').value;const locStatus=document.getElementById('e-status').value;const body={clienteId:cid,nome,marca:document.getElementById('e-marca').value,modelo:document.getElementById('e-modelo').value,nserie:document.getElementById('e-nserie').value,contador:+document.getElementById('e-cont').value||0,rendimento_nominal_pb:+document.getElementById('e-rend-pb').value||0,rendimento_nominal_cor:+document.getElementById('e-rend-cor').value||0,dataInst:document.getElementById('e-inst').value,contrato:document.getElementById('e-contrato').value,local:document.getElementById('e-local').value,localizacao:document.getElementById('e-local').value,localizacao_status:locStatus,status:locStatus,obs:document.getElementById('e-obs').value};try{if(eid)await api('PUT',`/api/equipamentos/${eid}`,body);else await api('POST','/api/equipamentos',body);await loadAll();closeM('m-eq');renderClientes();renderEquipamentos();}catch(e){alert(e.message)}}
 async function delEq(id){if(confirm('Excluir equipamento?')){await api('DELETE',`/api/equipamentos/${id}`);await loadAll();renderClientes()}}
 
 // ─── TÉCNICOS ─────────────────────────────────────────────

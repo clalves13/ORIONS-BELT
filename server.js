@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const multer  = require('multer');
 const cloudinary = require('cloudinary').v2;
 const streamifier = require('streamifier');
@@ -437,7 +437,7 @@ app.post('/api/contratos/:id/encerrar', requireAuth, async (req,res) => {
     res.json({ ok:true, ...r });
   } catch (e) { res.status(500).json({ error:e.message }); }
 });
-app.post('/api/equipamentos', requireAuth, async (req,res) => { const b=req.body; const r=await tenantCol('equipamentos', req).insertOne({cliente_id:b.clienteId,nome:b.nome,marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||0,data_inst:b.dataInst||'',contrato_ate:b.contrato||'',localizacao:b.local||b.localizacao||'',localizacao_status:b.localizacao_status||b.status||'No cliente',status:b.localizacao_status||b.status||'No cliente',obs:b.obs||'',created_at:now()}); res.json({ok:true,id:r.insertedId.toString()}); });
+app.post('/api/equipamentos', requireAuth, async (req,res) => { const b=req.body; const r=await tenantCol('equipamentos', req).insertOne({cliente_id:b.clienteId,nome:b.nome,marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||0,data_inst:b.dataInst||'',contrato_ate:b.contrato||'',localizacao:b.local||b.localizacao||'',localizacao_status:b.localizacao_status||b.status||'No cliente',status:b.localizacao_status||b.status||'No cliente',obs:b.obs||'',rendimento_nominal_pb:+(b.rendimento_nominal_pb||0),rendimento_nominal_cor:+(b.rendimento_nominal_cor||0),created_at:now()}); res.json({ok:true,id:r.insertedId.toString()}); });
 app.put('/api/equipamentos/:id', requireAuth, async (req,res) => { try{const b=req.body; await tenantCol('equipamentos', req).updateOne({_id:new ObjectId(req.params.id)},{$set:{cliente_id:b.clienteId,nome:b.nome,marca:b.marca||'',modelo:b.modelo||'',nserie:b.nserie||'',contador:b.contador||0,data_inst:b.dataInst||'',contrato_ate:b.contrato||'',localizacao:b.local||b.localizacao||'',localizacao_status:b.localizacao_status||b.status||'No cliente',status:b.localizacao_status||b.status||'No cliente',obs:b.obs||''}}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 app.delete('/api/equipamentos/:id', requireAuth, async (req,res) => { try{await tenantCol('equipamentos', req).deleteOne({_id:new ObjectId(req.params.id)}); res.json({ok:true});}catch(e){res.status(500).json({error:e.message});} });
 
@@ -2735,7 +2735,22 @@ app.get('/api/monitor/impressoras', requireAuth, async (req,res) => {
     if (ocultas !== '1') filtro.oculta = { $ne:true };
     const imps = await col('monitor_impressoras').find(filtro).sort({ ultimo_contato:-1 }).toArray();
     // â”€â”€ IntegraÃ§Ã£o: resolve nomes reais do cadastro de clientes â”€â”€
+    // P2 ENRIQUECE
     const enriched = await enrichImps(imps);
+    // Calcula o percentual de gasto de toner por cor para cada impressora, usando o rendimento_anterior
+    // da ultima troca automatica e o rendimento nominal do equipamento vinculado (ou do contrato).
+    for (const imp of enriched) {
+      try {
+        const eq = imp.serial ? await tenantCol('equipamentos', req).findOne({ nserie: imp.serial }) : null;
+        const nominalPB = eq ? (eq.rendimento_nominal_pb || 0) : 0;
+        const nominalCor = eq ? (eq.rendimento_nominal_cor || 0) : 0;
+        const movs = await col('supr_movs').find({ cliente_id: imp.cliente_id, origem: 'agente_auto' }).sort({ created_at: -1 }).limit(8).toArray();
+        const ultPB = movs.find(m => m.cor === 'preto');
+        const ultCor = movs.find(m => m.cor !== 'preto');
+        imp.toner_gasto_pb = (ultPB && ultPB.rendimento_anterior && nominalPB) ? calcTonerGasto(ultPB.rendimento_anterior.paginas, nominalPB) : null;
+        imp.toner_gasto_cor = (ultCor && ultCor.rendimento_anterior && nominalCor) ? calcTonerGasto(ultCor.rendimento_anterior.paginas, nominalCor) : null;
+      } catch (e) { /* silencioso */ }
+    }
     res.json(enriched.map(i => {
       const { mib_amostra, ...resto } = i;
       // online Ã© calculado pelo tempo desde o Ãºltimo contato (o agente parado/PC desligado nÃ£o envia nada)
@@ -2839,7 +2854,23 @@ app.get('/api/monitor/dashboard', requireAuth, async (req,res) => {
     // â”€â”€ IntegraÃ§Ã£o: conta clientes REAIS cadastrados com pelo menos 1 impressora â”€â”€
     const keysAtivas = [...new Set(todas.map(i => i.monitor_key).filter(Boolean))];
     const clientesReais = await tenantCol('clientes', req).countDocuments({ monitor_key: { $in: keysAtivas } });
-    res.json({ total, online, offline: total-online, toner_critico:tonerCrit, com_erro:comErro, clientes_monitorados:clientesReais });
+    // P2 DASH TONER
+    let comAlertaToner = 0;
+    for (const i of todas) {
+      try {
+        if (i.serial) {
+          const eq = await tenantCol('equipamentos', req).findOne({ nserie: i.serial });
+          if (eq && eq.rendimento_nominal_pb) {
+            const mv = await col('supr_movs').findOne({ cliente_id: i.cliente_id, origem: 'agente_auto', cor: 'preto' }, { sort: { created_at: -1 } });
+            if (mv && mv.rendimento_anterior) {
+              const g = calcTonerGasto(mv.rendimento_anterior.paginas, eq.rendimento_nominal_pb);
+              if (g && (g.faixa === 'alto' || g.faixa === 'critico')) comAlertaToner++;
+            }
+          }
+        }
+      } catch (e) {}
+    }
+    res.json({ total, online, offline: total-online, toner_critico:tonerCrit, com_erro:comErro, clientes_monitorados:clientesReais, com_alerta_toner:comAlertaToner });
   } catch(e) { res.status(500).json({ error:e.message }); }
 });
 
@@ -3322,7 +3353,21 @@ async function _p0MigrarDetectadas() {
     return movidas;
   } catch (e) { console.error('P0 migracao:', e.message); return 0; }
 }
-// ===== FIM P0 MIGRACAO DETECTADAS =====app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
+// ===== FIM P0 MIGRACAO DETECTADAS =====
+// ===== P2 TONER GASTO =====
+// Calcula o percentual de gasto de toner por cor comparando o rendimento real do cartucho
+// (paginas impressas entre duas trocas) com o rendimento nominal do equipamento (paginas a 5%).
+// Faixas: ate 25% normal, 26-50% atencao, 51-75% alto, 76-100% critico.
+function calcTonerGasto(rendimentoReal, rendimentoNominal) {
+  if (!rendimentoNominal || rendimentoNominal <= 0 || !rendimentoReal || rendimentoReal <= 0) return null;
+  const pct = Math.round(((rendimentoNominal - rendimentoReal) / rendimentoNominal) * 100);
+  if (pct <= 25) return { pct, faixa: 'normal' };
+  if (pct <= 50) return { pct, faixa: 'atencao' };
+  if (pct <= 75) return { pct, faixa: 'alto' };
+  return { pct, faixa: 'critico' };
+}
+// ===== FIM P2 TONER GASTO =====
+app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 
 connectDB().then(async()=>{
   await _p0MigrarDetectadas();
