@@ -996,7 +996,7 @@ app.get('/api/contratos', requireAuth, async (req,res) => { const d=await col('c
 const contratoExtra = b => ({
   marca:String(b.marca||'').trim().slice(0,60), modelo:String(b.modelo||'').trim().slice(0,80), serie:String(b.serie||'').trim().slice(0,60),
   local:String(b.local||'').trim().slice(0,240), valor_rep:+(b.valor_rep||0)||0,
-  dia_leit:(+b.dia_leit>=1&&+b.dia_leit<=31)?+b.dia_leit:'', dia_pgto:(+b.dia_pgto>=1&&+b.dia_pgto<=31)?+b.dia_pgto:'',
+  dia_leit:(+b.dia_leit>=1&&+b.dia_leit<=31)?+b.dia_leit:'', dia_pgto:(+b.dia_pgto>=1&&+b.dia_pgto<=31)?+b.dia_pgto:'', area_faixa_1:+(b.area_faixa_1||0), area_faixa_2:+(b.area_faixa_2||0), area_faixa_3:+(b.area_faixa_3||0), area_faixa_4:+(b.area_faixa_4||0),
   itens:(Array.isArray(b.itens)?b.itens:[]).slice(0,50).map(x=>({marca:String(x.marca||'').trim().slice(0,60),modelo:String(x.modelo||'').trim().slice(0,80),serie:String(x.serie||'').trim().slice(0,60),equipamento_id:String(x.equipamento_id||'').slice(0,40),local:String(x.local||'').trim().slice(0,240),valor_rep:+x.valor_rep||0,valor_loc:+x.valor_loc||0,franq_pb:+x.franq_pb||0,franq_cor:+x.franq_cor||0}))
 });
 app.post('/api/contratos', requireAuth, async (req,res) => {
@@ -1295,8 +1295,15 @@ function calcFechFin(ct,modo,linhas,mens){
   if(modo==='maquina'){ L.forEach(l=>{l.exc_pb_qtd=Math.max(0,l.pg_pb-numFin(l.franq_pb)); l.exc_cor_qtd=Math.max(0,l.pg_cor-numFin(l.franq_cor)); ep+=l.exc_pb_qtd; ec+=l.exc_cor_qtd;}); }
   else { ep=Math.max(0,tp-numFin(ct.franq_pb)); ec=Math.max(0,tc-numFin(ct.franq_cor)); L.forEach(l=>{l.exc_pb_qtd=tp>0?round2Fin(ep*l.pg_pb/tp):0; l.exc_cor_qtd=tc>0?round2Fin(ec*l.pg_cor/tc):0;}); } // em modo somado o rateio por mÃ¡quina Ã© apenas informativo
   L.forEach(l=>{l.valor_exc=round2Fin(l.exc_pb_qtd*numFin(ct.exc_pb)+l.exc_cor_qtd*numFin(ct.exc_cor));});
+  // P5 AREA COBERTA
   const vp=round2Fin(ep*numFin(ct.exc_pb)), vc=round2Fin(ec*numFin(ct.exc_cor)), exc=round2Fin(vp+vc), m=round2Fin(numFin(mens));
-  return {linhas:L,pg_pb_total:tp,pg_cor_total:tc,exc_pb_qtd:ep,exc_cor_qtd:ec,valor_exc_pb:vp,valor_exc_cor:vc,excedente:exc,mensalidade:m,total:round2Fin(m+exc)};
+  // Area coberta estimada: consumo de toner real (rendimento real) x nominal 5% do equipamento, por cor.
+  // Faixas: 1=5-25%, 2=26-50%, 3=51-75%, 4=76-100%. Se a faixa tiver valor no contrato, soma no total.
+  const _gasto = (typeof _p5GastoArea === 'function') ? _p5GastoArea(ct, linhas) : null;
+  const area_pct = _gasto ? _gasto.pct : null;
+  const area_faixa = area_pct == null ? null : (area_pct <= 25 ? 1 : area_pct <= 50 ? 2 : area_pct <= 75 ? 3 : 4);
+  const area_valor = area_faixa ? numFin(ct['area_faixa_' + area_faixa] || 0) : 0;
+  return {linhas:L,pg_pb_total:tp,pg_cor_total:tc,exc_pb_qtd:ep,exc_cor_qtd:ec,valor_exc_pb:vp,valor_exc_cor:vc,excedente:exc,mensalidade:m,area_coberta_pct:area_pct,area_faixa:area_faixa,area_valor:area_valor,total:round2Fin(m+exc+area_valor)};
 }
 // LÃª do monitoramento (telemetria) o contador de cada impressora do cliente no inÃ­cio e no fim da competÃªncia
 // Nome curto da impressora: o agente grava a descriÃ§Ã£o SNMP inteira ("Xerox WorkCentre 7855 v1; SS 075.040..."),

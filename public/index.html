@@ -4529,7 +4529,7 @@ Outros</textarea>
       <div class="fg"><label>Dia da leitura (1-31)</label><input type="number" id="cont-dia-leit" min="1" max="31"></div>
       <div class="fg"><label>Dia do pagamento (1-31)</label><input type="number" id="cont-dia-pgto" min="1" max="31"></div>
       <!-- Campos Fixo Mensal -->
-      <div class="fg" id="cont-fixo-wrap"><label>Valor Mensal R$</label><input type="number" id="cont-valor-mensal" value="0" step="0.01" min="0"></div>
+      <div class="fg" id="cont-fixo-wrap"><label>Valor Mensal R$</label><input type="number" id="cont-valor-mensal" value="0" step="0.01" min="0"></div><div class="fg"><label>Faixa area coberta 5-25% (R$/mês)</label><input type="number" id="cont-area-faixa-1" value="0" step="0.01" min="0"></div><div class="fg"><label>Faixa area coberta 26-50% (R$/mês)</label><input type="number" id="cont-area-faixa-2" value="0" step="0.01" min="0"></div><div class="fg"><label>Faixa area coberta 51-75% (R$/mês)</label><input type="number" id="cont-area-faixa-3" value="0" step="0.01" min="0"></div><div class="fg"><label>Faixa area coberta 76-100% (R$/mês)</label><input type="number" id="cont-area-faixa-4" value="0" step="0.01" min="0"></div>
       <!-- Campos Franquia -->
       <div class="fg" id="cont-franq-wrap" style="display:none"><label>Franquia P&B (cópias/mês)</label><input type="number" id="cont-franq-pb" value="0"></div>
       <div class="fg" id="cont-franq-wrap2" style="display:none"><label>Valor Excedente P&B R$/cópia</label><input type="number" id="cont-exc-pb" value="0" step="0.001"></div>
@@ -8585,7 +8585,7 @@ function openContrato(id) {
     document.getElementById('cont-cli').value=c.cliente_id||'';
     document.getElementById('cont-tipo').value=c.tipo||'Fixo Mensal';
     document.getElementById('cont-equips').value=c.equipamentos||'';
-    document.getElementById('cont-valor-mensal').value=c.valor_mensal||0;
+    document.getElementById('cont-valor-mensal').value=c.valor_mensal||0;document.getElementById('cont-area-faixa-1').value=c.area_faixa_1||0;document.getElementById('cont-area-faixa-2').value=c.area_faixa_2||0;document.getElementById('cont-area-faixa-3').value=c.area_faixa_3||0;document.getElementById('cont-area-faixa-4').value=c.area_faixa_4||0;
     document.getElementById('cont-franq-pb').value=c.franq_pb||0;
     document.getElementById('cont-exc-pb').value=c.exc_pb||0;
     document.getElementById('cont-franq-cor').value=c.franq_cor||0;
@@ -8617,7 +8617,7 @@ async function saveContrato() {
   const body={
     cliente_id:cid, tipo:document.getElementById('cont-tipo').value,
     equipamentos:document.getElementById('cont-equips').value,
-    valor_mensal:+document.getElementById('cont-valor-mensal').value||0,
+    valor_mensal:+document.getElementById('cont-valor-mensal').value||0,area_faixa_1:+document.getElementById('cont-area-faixa-1').value||0,area_faixa_2:+document.getElementById('cont-area-faixa-2').value||0,area_faixa_3:+document.getElementById('cont-area-faixa-3').value||0,area_faixa_4:+document.getElementById('cont-area-faixa-4').value||0,
     franq_pb:+document.getElementById('cont-franq-pb').value||0,
     exc_pb:+document.getElementById('cont-exc-pb').value||0,
     franq_cor:+document.getElementById('cont-franq-cor').value||0,
