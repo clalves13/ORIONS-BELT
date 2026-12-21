@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -236,7 +236,7 @@ tbody tr{cursor:pointer;transition:background .12s}
         const fg = g.faixa==='normal'?'#15803d':g.faixa==='atencao'?'#b45309':g.faixa==='alto'?'#92400e':'#b91c1c';
         return '<span class="err-tag" style="background:'+bg+';color:'+fg+'">'+rot+': '+g.pct+'% '+g.faixa+'</span>';
       }
-const MON = { impressoras:[], view:'cards', chart:null, ocultas:false };
+const MON = { impressoras:[], view:'cards', chart:null, ocultas:false, clienteId: new URLSearchParams(location.search).get('cliente_id') || '' };
 let _authOk = false;
 async function api(method,url,body) {
   // Se aberto como arquivo local (file://), usa URL absoluta do servidor
@@ -305,8 +305,8 @@ async function atualizar() {
   document.getElementById('hdr-last').textContent = 'Atualizando...';
   try {
     const [imps, dash] = await Promise.all([
-      api('GET', '/api/monitor/impressoras' + (MON.ocultas ? '?ocultas=1' : '')),
-      api('GET', '/api/monitor/dashboard'),
+      api('GET', '/api/monitor/impressoras' + (MON.ocultas ? '?ocultas=1' : '') + (MON.clienteId ? (MON.ocultas?'&':'?')+'cliente_id='+encodeURIComponent(MON.clienteId) : '')),
+      api('GET', '/api/monitor/dashboard' + (MON.clienteId ? '?cliente_id='+encodeURIComponent(MON.clienteId) : '')),
     ]);
     if (!imps) return;
     MON.impressoras = imps;

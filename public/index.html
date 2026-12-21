@@ -7716,6 +7716,9 @@ function mMonConfigAgente(){
   const c=(G.clientes||[]).find(x=>x.nome===t);
   closeM('m-mon-cli');
   if(c) openMonitorCli(c.id);
+}
+function abrirMonitorPortal(cid){
+  window.open('/monitor?cliente_id='+encodeURIComponent(cid),'_blank');
 }async function openMonitorCli(cid) {
   const c = G.clientes.find(x => x.id === cid);
   if (!c) return;

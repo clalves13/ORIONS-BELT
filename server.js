@@ -1337,7 +1337,8 @@ async function leituraMonitorFin(req,cid,comp){
     if(fpb<ipb||fcor<icor){ av.push('contador diminuiu (troca ou zeragem?)'); G.diminuiu.push(nome); }
     if(new Date(fimD)-new Date(r.ultimo.t)>7*86400000){ av.push(`Ãºltima leitura em ${dia(r.ultimo.t)}`); G.defasada.push(`${nome} (${dia(r.ultimo.t)})`); }
     if(!eq){ av.push('fora do cadastro de equipamentos'); G.sem_cadastro.push(nome); }
-    linhas.push({equip_id:eq?eq._id.toString():'',nome,serial:r.imp.serial||'',origem:'monitoramento',ini_pb:ipb,fim_pb:fpb,ini_cor:icor,fim_cor:fcor,franq_pb:0,franq_cor:0,leitura_ini:a.t,leitura_fim:r.ultimo.t,aviso:av.join(' Â· ')});
+    let _rendReal=null; try{ const _mvs=await col('supr_movs').find({ cliente_id:String(cid), origem:'agente_auto' }).sort({ created_at:-1 }).limit(20).toArray(); const _mv=_mvs.find(m=>m.serie&&m.serie===r.imp.serial&&m.rendimento_anterior&&m.rendimento_anterior.paginas); if(_mv) _rendReal=_mv.rendimento_anterior.paginas; }catch(e){}
+    linhas.push({equip_id:eq?eq._id.toString():'',nome,serial:r.imp.serial||'',origem:'monitoramento',rendimento_real_pb:_rendReal,rendimento_nominal_pb:(eq&&eq.rendimento_nominal_pb)||0,ini_pb:ipb,fim_pb:fpb,ini_cor:icor,fim_cor:fcor,franq_pb:0,franq_cor:0,leitura_ini:a.t,leitura_fim:r.ultimo.t,aviso:av.join(' Â· ')});
   }
   // avisos agrupados e curtos (os detalhes por mÃ¡quina ficam na tabela de leituras)
   const q=l=>`${l.length} mÃ¡quina${l.length>1?'s':''}`;
@@ -2737,7 +2738,7 @@ app.post('/api/monitor/cadastrar', requireAuth, async (req,res) => {
 app.get('/api/monitor/impressoras', requireAuth, async (req,res) => {
   try {
     // P1 FILTRO ADMIN
-    const { cliente_id, ocultas } = req.query; const _u1=req.session&&req.session.user; if(cliente_id && !(_u1&&(_u1.role==='admin'||_u1.isMaster))) return res.status(403).json({error:'Acesso negado.'});
+    const { cliente_id, ocultas } = req.query;
     const filtro = cliente_id ? { cliente_id } : {};
     if (ocultas !== '1') filtro.oculta = { $ne:true };
     const imps = await col('monitor_impressoras').find(filtro).sort({ ultimo_contato:-1 }).toArray();
