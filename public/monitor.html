@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -217,7 +217,7 @@ tbody tr{cursor:pointer;transition:background .12s}
     <div class="sec-title">Informações</div>
     <div class="info-grid" id="m-imp-info"></div>
     <div class="sec-title">Suprimentos</div>
-    <div id="m-imp-toner" style="margin-bottom:14px"></div>`n    <div id="m-imp-toner-gasto" style="margin-bottom:14px"></div>
+    <div id="m-imp-toner" style="margin-bottom:14px"></div>
     <div class="sec-title">Páginas impressas por dia</div>
     <div class="chart-wrap"><canvas id="chart-paginas"></canvas></div>
     <div id="chart-resumo" style="font-size:11px;color:var(--tx3);margin:6px 0 16px;line-height:1.5"></div>
@@ -230,12 +230,12 @@ tbody tr{cursor:pointer;transition:background .12s}
 </div>
 
 <script>
-      function p2TonerTag(g, rot){
-        if(!g) return '';
-        const bg = g.faixa==='normal'?'#ecfdf5':g.faixa==='atencao'?'#fffbeb':g.faixa==='alto'?'#fef3c7':'#fee2e2';
-        const fg = g.faixa==='normal'?'#15803d':g.faixa==='atencao'?'#b45309':g.faixa==='alto'?'#92400e':'#b91c1c';
-        return '<span class="err-tag" style="background:'+bg+';color:'+fg+'">'+rot+': '+g.pct+'% '+g.faixa+'</span>';
-      }
+function p2TonerTag(g,rot){
+  if(!g) return '';
+  const bg=g.faixa==='normal'?'#ecfdf5':g.faixa==='atencao'?'#fffbeb':g.faixa==='alto'?'#fef3c7':'#fee2e2';
+  const fg=g.faixa==='normal'?'#15803d':g.faixa==='atencao'?'#b45309':g.faixa==='alto'?'#92400e':'#b91c1c';
+  return '<span class="err-tag" style="background:'+bg+';color:'+fg+'">'+rot+': '+g.pct+'% '+g.faixa+'</span>';
+}
 const MON = { impressoras:[], view:'cards', chart:null, ocultas:false, clienteId: new URLSearchParams(location.search).get('cliente_id') || '' };
 let _authOk = false;
 async function api(method,url,body) {
@@ -424,7 +424,7 @@ function renderCards(lista) {
         <div class="imp-cnt"><div class="imp-cnt-val">${fmtC(imp.paginas_pb)}</div><div class="imp-cnt-lbl">P&B</div></div>
         <div class="imp-cnt"><div class="imp-cnt-val">${fmtC(imp.paginas_color)}</div><div class="imp-cnt-lbl">Color</div></div>
       </div>
-      <div class="toner-wrap">${tonerRows}</div>${(imp.toner_gasto_pb||imp.toner_gasto_cor) ? `<div class="imp-erros" style="margin-top:6px">${p2TonerTag(imp.toner_gasto_pb,"Toner P&B")}${p2TonerTag(imp.toner_gasto_cor,"Toner Cor")}</div>` : ""}
+      <div class="toner-wrap">${tonerRows}</div>${(imp.toner_gasto_pb||imp.toner_gasto_cor)?(`<div class="imp-erros" style="margin-top:6px">${p2TonerTag(imp.toner_gasto_pb,"Toner P&B")}${p2TonerTag(imp.toner_gasto_cor,"Toner Cor")}</div>`):""}
       ${erroTags ? `<div class="imp-erros">${erroTags}</div>` : ''}
       <div class="imp-footer">
         <span class="imp-contato">Nº Série: ${imp.serial||'—'}</span>
@@ -482,7 +482,6 @@ async function verDetalhes(id) {
   ].map(x => `<div class="info-item"><div class="info-label">${x.l}</div><div class="info-val">${x.v}</div></div>`).join('');
 
   const t = imp.toner || {};
-  document.getElementById('m-imp-toner-gasto').innerHTML = (imp.toner_gasto_pb||imp.toner_gasto_cor)?('<div style="font-size:11px;font-weight:700">'+p2TonerTag(imp.toner_gasto_pb,'Gasto de toner P&B')+' '+p2TonerTag(imp.toner_gasto_cor,'Gasto de toner Color')+'</div>'):'';
   document.getElementById('m-imp-toner').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:7px;max-width:400px">
       ${tonerBarHtml('Preto',   t.preto,   '#e4ecf7')}
