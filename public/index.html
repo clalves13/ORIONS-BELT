@@ -3039,6 +3039,7 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
   </div>
   <div class="mbody" id="m-mon-cli-body" style="padding:14px 20px"></div>
   <div class="mfoot">
+    <button class="btn btn-primary" id="m-mon-cli-portal" style="display:none" onclick="mMonAbrirPortal()">Portal monitor</button>
     <button class="btn btn-ghost" id="m-mon-cli-cfg" style="display:none" onclick="mMonConfigAgente()">Configurar agente</button>
     <button class="btn btn-ghost" onclick="closeM('m-mon-cli')">Fechar</button>
   </div>
@@ -7674,13 +7675,13 @@ function togEq(cid){const el=document.getElementById('eq-'+cid);const ar=documen
 // ─── MONITOR DE IMPRESSORAS — CLIENTE ────────────────────────────────────────
 
 
-function abrirMonitorCliente(cid){
+function abrirMonitorCliente(cid, mesSel){
   const c=(G.clientes||[]).find(x=>x.id===cid);
   const eqs=(G.equipamentos||[]).filter(e=>e.cliente_id===cid);
   if(!eqs.length){ alert('Cliente ainda nao possui equipamentos monitorados!'); return; }
   document.getElementById('m-mon-cli-title').textContent='Monitoramento — '+(c?c.nome:'');
   document.getElementById('m-mon-cli-sub').textContent='Consumo do mes, descritiva mes a mes, excedente e gasto de toner';
-  document.getElementById('m-mon-cli-cfg').style.display=(G.user&&(G.user.role==='admin'||G.user.isMaster))?'':'none';
+  document.getElementById('m-mon-cli-cfg').style.display=(G.user&&(G.user.role==='admin'||G.user.isMaster))?'':'none'; var _p=document.getElementById('m-mon-cli-portal'); if(_p)_p.style.display='';
   document.getElementById('m-mon-cli-body').innerHTML='<div style="color:var(--tx3);font-size:12px">Carregando...</div>';
   openM('m-mon-cli');
   const _n=v=>Number(v||0).toLocaleString('pt-BR');
@@ -7716,9 +7717,14 @@ function abrirMonitorCliente(cid){
       document.getElementById('m-mon-cli-body').innerHTML=html;
     }catch(e){ document.getElementById('m-mon-cli-body').innerHTML='<div style="color:var(--rd);font-size:12px">'+e.message+'</div>'; }
   }
-  _carrega(_mesAtual());
+  _carrega(mesSel || _mesAtual());
 }
-function mMonConfigAgente(){
+
+function mMonAbrirPortal(){
+  const t=document.getElementById('m-mon-cli-title').textContent.replace('Monitoramento — ','');
+  const c=(G.clientes||[]).find(x=>x.nome===t);
+  if(c) window.open('/monitor?cliente_id='+encodeURIComponent(c.id),'_blank');
+}function mMonConfigAgente(){
   const t=document.getElementById('m-mon-cli-title').textContent.replace('Monitoramento — ','');
   const c=(G.clientes||[]).find(x=>x.nome===t);
   closeM('m-mon-cli');

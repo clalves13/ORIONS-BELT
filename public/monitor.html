@@ -542,7 +542,7 @@ async function carregarGrafico(imp) {
         responsive:true, maintainAspectRatio:false,
         plugins: {
           legend: { display: temColor, labels:{ font:{size:9}, color:'#5a7ba8', boxWidth:12, padding:10 } },
-          tooltip: { callbacks:{ label: c => ' '+c.dataset.label+': '+(c.parsed.y==null?'sem valor':c.parsed.y), afterBody: it => (avisos[it[0].dataIndex] ? [avisos[it[0].dataIndex]] : []) } }
+          tooltip: { position:'nearest', yAlign:'bottom', caretSize:0, callbacks:{ label: c => ' '+c.dataset.label+': '+(c.parsed.y==null?'sem valor':c.parsed.y), afterBody: it => (avisos[it[0].dataIndex] ? [avisos[it[0].dataIndex]] : []) } }
         },
         scales: {
           x: { ticks:{font:{size:9},color:'#5a7ba8',maxTicksLimit:14}, grid:{color:'rgba(100,140,220,.08)'} },
