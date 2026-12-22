@@ -90,7 +90,7 @@ select.fsel:focus{border-color:var(--bl);box-shadow:0 0 0 2px rgba(37,99,235,.1)
 .imp-cnt-lbl{font-size:8px;color:var(--tx3);text-transform:uppercase;letter-spacing:.5px;margin-top:1px}
 .toner-wrap{display:flex;flex-direction:column;gap:5px;padding-left:8px}
 .toner-row{display:flex;align-items:center;gap:7px}
-.toner-lbl{font-size:9px;font-weight:700;color:var(--tx2);width:14px;text-align:center;font-family:'JetBrains Mono',monospace}
+.toner-lbl{font-size:9px;font-weight:700;color:var(--tx2);width:auto;min-width:14px;text-align:center;font-family:'JetBrains Mono',monospace}
 .toner-bar-bg{flex:1;height:5px;background:#f1f5f9;border-radius:3px;overflow:hidden}
 .toner-bar{height:100%;border-radius:3px;transition:width .5s}
 .toner-pct{font-size:9px;font-weight:700;width:28px;text-align:right;color:var(--tx2);font-family:'JetBrains Mono',monospace}
@@ -395,10 +395,10 @@ function renderCards(lista) {
     const dotC = imp.online ? (temAlerta(imp) ? 'dot-warn' : 'dot-online') : 'dot-offline';
     const t    = imp.toner || {};
     const tonerRows = [
-      tonerBarHtml('P', t.preto,   '#e4ecf7'),
-      t.ciano   !== null ? tonerBarHtml('C', t.ciano,   '#22d3ee') : '',
-      t.magenta !== null ? tonerBarHtml('M', t.magenta, '#f472b6') : '',
-      t.amarelo !== null ? tonerBarHtml('A', t.amarelo, '#f59e0b') : '',
+      tonerBarHtml('P', t.preto,   '#0f172a'),
+      t.ciano   !== null ? tonerBarHtml('C', t.ciano,   '#0e7490') : '',
+      t.magenta !== null ? tonerBarHtml('M', t.magenta, '#9d174d') : '',
+      t.amarelo !== null ? tonerBarHtml('A', t.amarelo, '#a16207') : '',
     ].filter(Boolean).join('');
     const erroTags = (imp.erros||[]).map(e =>
       `<span class="err-tag">${e.replace(/-/g,' ')}</span>`
@@ -484,10 +484,10 @@ async function verDetalhes(id) {
   const t = imp.toner || {};
   document.getElementById('m-imp-toner').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:7px;max-width:400px">
-      ${tonerBarHtml('Preto',   t.preto,   '#e4ecf7')}
-      ${t.ciano   !== null ? tonerBarHtml('Ciano',   t.ciano,   '#22d3ee') : ''}
-      ${t.magenta !== null ? tonerBarHtml('Magenta', t.magenta, '#f472b6') : ''}
-      ${t.amarelo !== null ? tonerBarHtml('Amarelo', t.amarelo, '#f59e0b') : ''}
+      ${tonerBarHtml('Preto',   t.preto,   '#0f172a')}
+      ${t.ciano   !== null ? tonerBarHtml('Ciano',   t.ciano,   '#0e7490') : ''}
+      ${t.magenta !== null ? tonerBarHtml('Magenta', t.magenta, '#9d174d') : ''}
+      ${t.amarelo !== null ? tonerBarHtml('Amarelo', t.amarelo, '#a16207') : ''}
     </div>`;
 
   const erros = imp.erros || [];

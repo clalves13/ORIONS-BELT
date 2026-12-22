@@ -7679,15 +7679,16 @@ function abrirMonitorCliente(cid, mesSel){
   const c=(G.clientes||[]).find(x=>x.id===cid);
   const eqs=(G.equipamentos||[]).filter(e=>e.cliente_id===cid);
   if(!eqs.length){ alert('Cliente ainda nao possui equipamentos monitorados!'); return; }
+  window._monCliId = cid;
   document.getElementById('m-mon-cli-title').textContent='Monitoramento — '+(c?c.nome:'');
   document.getElementById('m-mon-cli-sub').textContent='Consumo do mes, descritiva mes a mes, excedente e gasto de toner';
-  document.getElementById('m-mon-cli-cfg').style.display=(G.user&&(G.user.role==='admin'||G.user.isMaster))?'':'none'; var _p=document.getElementById('m-mon-cli-portal'); if(_p)_p.style.display='';
+  document.getElementById('m-mon-cli-cfg').style.display=(G.user&&(G.user.role==='admin'||G.user.isMaster))?'':'none';
+  var _p=document.getElementById('m-mon-cli-portal'); if(_p)_p.style.display='';
   document.getElementById('m-mon-cli-body').innerHTML='<div style="color:var(--tx3);font-size:12px">Carregando...</div>';
   openM('m-mon-cli');
   const _n=v=>Number(v||0).toLocaleString('pt-BR');
   const _fm=v=>'R$ '+(Number(v||0)).toFixed(2).replace('.',',');
   function _mesAtual(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
-  function _m(i){ const d=new Date(); const m=new Date(d.getFullYear(), d.getMonth()-i, 1); return m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'); }
   async function _carrega(mesSel){
     try{
       const [rImp, rCons] = await Promise.all([
@@ -7696,34 +7697,35 @@ function abrirMonitorCliente(cid, mesSel){
       ]);
       const imps=Array.isArray(rImp)?rImp:[];
       const doCli=(rCons && Array.isArray(rCons.clientes)) ? (rCons.clientes.find(x=>x.cliente_id===cid)||{}) : {};
-      const ctr=(G_contratos||[]).find(x=>x.cliente_id===cid&&x.status==='Ativo')||null;
       const pb=Number(doCli.pg_pb||0), cor=Number(doCli.pg_cor||0), tot=Number(doCli.pg_total||0)||(pb+cor);
       const scan=imps.reduce((s,i)=>s+Number(i.paginas_scan||0),0);
-      const areaPct=doCli.area_coberta_pct, areaFaixa=doCli.area_faixa, areaValor=doCli.area_valor;
-      const franqPB=ctr?Number(ctr.franq_pb||0):0, franqCor=ctr?Number(ctr.franq_cor||0):0;
-      const excPB=Math.max(0,pb-franqPB), excCor=Math.max(0,cor-franqCor);
-      const valExc=(ctr?(excPB*Number(ctr.exc_pb||0)+excCor*Number(ctr.exc_cor||0)):0);
-      const valCheio=ctr?(pb*Number(ctr.exc_pb||0)+cor*Number(ctr.exc_cor||0)):0;
+      const temContr=!!doCli.tem_contrato;
+      const franqPB=Number(doCli.franq_pb||0), franqCor=Number(doCli.franq_cor||0);
+      const excPB=Number(doCli.exc_pb_qtd||0), excCor=Number(doCli.exc_cor_qtd||0);
+      const valExc=Number(doCli.excedente||0);
+      const valCheio=pb*Number(doCli.exc_pb||0)+cor*Number(doCli.exc_cor||0);
+      const areaPct=doCli.area_coberta_pct, areaFaixa=doCli.area_faixa, areaValor=Number(doCli.area_valor||0);
       const faixaTxt=areaFaixa?('Faixa '+areaFaixa+' ('+(areaPct!=null?areaPct+'%':'—')+')'+(areaValor?' + '+_fm(areaValor):'')):'—';
-      const linhasImps=imps.map(i=>'<tr><td style="font-size:12px"><b>'+(i.descricao||i.nome||i.ip||'Impressora')+'</b><div style="font-size:10px;color:var(--tx3)">'+(i.ip||'')+' · '+(i.serial||'')+'</div></td><td style="text-align:right">'+_n(i.paginas_pb)+'</td><td style="text-align:right">'+_n(i.paginas_color)+'</td><td style="text-align:right">'+_n(i.paginas_scan)+'</td><td style="text-align:right;font-weight:700">'+_n(i.paginas_total)+'</td><td>'+(i.online?'Online':'Offline')+'</td></tr>').join('');
+      const linhasImps=imps.map(i=>{
+        const nome=(String(i.descricao||'').split(';')[0]||i.nome_rede||i.nome||i.ip||'Impressora').trim();
+        return '<tr><td style="font-size:12px"><b>'+nome+'</b><div style="font-size:10px;color:var(--tx3)">'+(i.ip||'')+' · '+(i.serial||'')+'</div></td><td style="text-align:right">'+_n(i.paginas_pb)+'</td><td style="text-align:right">'+_n(i.paginas_color)+'</td><td style="text-align:right">'+_n(i.paginas_scan)+'</td><td style="text-align:right;font-weight:700">'+_n(i.paginas_total)+'</td><td>'+(i.online?'Online':'Offline')+'</td></tr>';
+      }).join('');
       let html='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px">'+
         '<div style="background:var(--sf2);border-radius:8px;padding:8px 10px;border-left:3px solid var(--bl2)"><div style="font-size:9px;color:var(--tx3);text-transform:uppercase">Paginas P&amp;B ('+mesSel+')</div><div style="font-size:18px;font-weight:800">'+_n(pb)+'</div></div>'+
         '<div style="background:var(--sf2);border-radius:8px;padding:8px 10px;border-left:3px solid var(--or)"><div style="font-size:9px;color:var(--tx3);text-transform:uppercase">Paginas Cor</div><div style="font-size:18px;font-weight:800">'+_n(cor)+'</div></div>'+
         '<div style="background:var(--sf2);border-radius:8px;padding:8px 10px;border-left:3px solid var(--pu)"><div style="font-size:9px;color:var(--tx3);text-transform:uppercase">Digitalizacoes</div><div style="font-size:18px;font-weight:800">'+_n(scan)+'</div></div>'+
         '<div style="background:var(--sf2);border-radius:8px;padding:8px 10px;border-left:3px solid var(--gn)"><div style="font-size:9px;color:var(--tx3);text-transform:uppercase">Total do mes</div><div style="font-size:18px;font-weight:800">'+_n(tot)+'</div></div></div>';
       html+='<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><label style="font-size:11px;color:var(--tx3)">Mes</label><input type="month" id="m-mon-cli-mes" value="'+(mesSel||_mesAtual())+'" onchange="abrirMonitorCliente('+"'"+cid+"'"+', this.value)" style="height:30px;font-size:12px"><span style="font-size:11px;color:var(--tx3)">Valor cheio pelo contrato: <b>'+_fm(valCheio)+'</b></span></div>';
-      html+=(ctr?'<div style="background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:12px">Franquia P&amp;B: <b>'+_n(franqPB)+'</b> · Franquia Cor: <b>'+_n(franqCor)+'</b> · Excedente P&amp;B: <b>'+_n(excPB)+'</b> · Excedente Cor: <b>'+_n(excCor)+'</b> · Valor excedente: <b>'+_fm(valExc)+'</b> · Area coberta: <b>'+faixaTxt+'</b></div>':'<div style="font-size:12px;color:var(--tx3);margin-bottom:12px">Cliente sem contrato ativo.</div>');
+      html+=(temContr?'<div style="background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:12px">Contrato — Franquia P&amp;B: <b>'+_n(franqPB)+'</b> · Franquia Cor: <b>'+_n(franqCor)+'</b> · Excedente P&amp;B: <b>'+_n(excPB)+'</b> · Excedente Cor: <b>'+_n(excCor)+'</b> · Valor excedente: <b>'+_fm(valExc)+'</b> · Area coberta: <b>'+faixaTxt+'</b></div>':'<div style="font-size:12px;color:var(--tx3);margin-bottom:12px">Cliente sem contrato ativo.</div>');
       html+='<div class="twrap"><table><thead><tr><th>Impressora</th><th style="text-align:right">P&amp;B</th><th style="text-align:right">Cor</th><th style="text-align:right">Digitaliz.</th><th style="text-align:right">Total</th><th>Status</th></tr></thead><tbody>'+(linhasImps||'<tr><td colspan="6" style="text-align:center;color:var(--tx3);padding:16px">Nenhuma impressora monitorada.</td></tr>')+'</tbody></table></div>';
       document.getElementById('m-mon-cli-body').innerHTML=html;
     }catch(e){ document.getElementById('m-mon-cli-body').innerHTML='<div style="color:var(--rd);font-size:12px">'+e.message+'</div>'; }
   }
   _carrega(mesSel || _mesAtual());
 }
-
 function mMonAbrirPortal(){
-  const t=document.getElementById('m-mon-cli-title').textContent.replace('Monitoramento — ','');
-  const c=(G.clientes||[]).find(x=>x.nome===t);
-  if(c) window.open('/monitor?cliente_id='+encodeURIComponent(c.id),'_blank');
+  const cid=window._monCliId;
+  if(cid) window.open('/monitor?cliente_id='+encodeURIComponent(cid),'_blank');
 }function mMonConfigAgente(){
   const t=document.getElementById('m-mon-cli-title').textContent.replace('Monitoramento — ','');
   const c=(G.clientes||[]).find(x=>x.nome===t);
