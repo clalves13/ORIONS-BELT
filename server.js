@@ -1396,7 +1396,7 @@ function copResumirCliente(prop, ct){
   const _pctInt = (u,f)=> f>0 ? (u/f*100>6 ? Math.ceil(u/f*100) : Math.floor(u/f*100)) : null;
   return { pg_pb:pb, pg_cor:cor, pg_total:pb+cor, franq_pb_pag:_fpb, franq_cor_pag:_fcor, pct_pb:_pctInt(pb,_fpb), pct_cor:_pctInt(cor,_fcor), impressoras:linhas, avisos:prop.avisos||[],
     contrato_id: ct ? String(ct._id) : '', tem_contrato:!!ct, franq_pb: temFranquia ? numFin(ct.franq_pb) : 0, franq_cor: temFranquia ? numFin(ct.franq_cor) : 0,
-    exc_pb_qtd: c ? c.exc_pb_qtd : 0, exc_cor_qtd: c ? c.exc_cor_qtd : 0, excedente: c ? c.excedente : 0 };
+    exc_pb_qtd: c ? c.exc_pb_qtd : 0, exc_cor_qtd: c ? c.exc_cor_qtd : 0, excedente: c ? c.excedente : 0, area_coberta_pct: c ? c.area_coberta_pct : null, area_faixa: c ? c.area_faixa : null, area_valor: c ? c.area_valor : 0 };
 }
 const _copCache = new Map();
 let _telIdx = false;
