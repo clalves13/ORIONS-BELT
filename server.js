@@ -3305,7 +3305,8 @@ async function _p0Classificar(tenantId, clienteId, clienteNome, impressoras) {
     else detectadas.push(imp);
   }
   for (const d of detectadas) await _p0RegistrarDetectada(tenantId, clienteId, clienteNome, d);
-  return { autorizadas, detectadas };
+  // P17 P0 DESLIGADO
+  return { autorizadas: impressoras || [], detectadas: [] };
 }
 
 app.get('/api/monitor/detectadas', requireAuth, requireAdmin, async (req, res) => {
