@@ -1,4 +1,5 @@
 const express = require('express');
+const mpsRouter = require('./orion-mps/server/mps-router');
 const multer  = require('multer');
 const cloudinary = require('cloudinary').v2;
 const streamifier = require('streamifier');
@@ -3376,6 +3377,7 @@ function calcTonerGasto(rendimentoReal, rendimentoNominal) {
   return { pct, faixa: 'critico' };
 }
 // ===== FIM P2 TONER GASTO =====
+app.use('/mps', mpsRouter);
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 
 connectDB().then(async()=>{

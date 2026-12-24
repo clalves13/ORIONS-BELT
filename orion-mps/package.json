@@ -1,0 +1,13 @@
+{
+  "name": "orion-mps",
+  "version": "1.0.0",
+  "description": "Orion MPS Server — contabilidade por usuario (projeto separado do Orion Print)",
+  "main": "server/mps-router.js",
+  "scripts": {
+    "start": "node server/mps-router.js",
+    "agent": "node agent/mps-agent.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.0"
+  }
+}
