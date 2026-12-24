@@ -3119,6 +3119,7 @@ app.post('/api/admin/migrar-historico', requireAuth, requireAdmin, async (req,re
 });
 
 app.get('/monitor', (req,res) => res.sendFile(path.join(__dirname,'public','monitor.html')));
+app.get('/accounting', (req,res) => res.sendFile(path.join(__dirname,'public','accounting.html')));
 app.get('/monitor/*', (req,res) => res.sendFile(path.join(__dirname,'public','monitor.html')));
 
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ ANEXOS DE OS (Cloudinary) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
