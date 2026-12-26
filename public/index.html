@@ -5092,8 +5092,8 @@ async function doLogin() {
     const res = await api('POST', '/api/login', { login, senha });
     G.user = res.user;
     console.log('[ORION-USER]', JSON.stringify(res.user));
-    const isMaster = _checkMaster(res.user);
-    _applyMasterClass(isMaster);
+    let isMaster=false; try{ isMaster = _checkMaster(res.user); }catch(e){ console.warn(e); }
+    try{ _applyMasterClass(isMaster); }catch(e){ console.warn(e); }
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('sidebar').style.display = 'flex';
     document.getElementById('mobile-topbar').style.display = '';
@@ -11788,7 +11788,7 @@ function applyPermissoes(user) {
   const perfil = user.perfil || (user.role === 'admin' ? 'admin' : 'tecnico');
   const isAdmin   = user.role === 'admin' || perfil === 'supervisor';
   const isMaster  = _checkMaster(user);
-  _applyMasterClass(isMaster);
+  try{ _applyMasterClass(isMaster); }catch(e){ console.warn(e); }
   document.body.classList.toggle('is-admin', isAdmin || isMaster);
 
   const permitidos = (isMaster || isAdmin) ? TODOS_MODULOS : (PERFIS_MODULOS[perfil] || PERFIS_MODULOS.tecnico);
