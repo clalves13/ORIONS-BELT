@@ -380,3 +380,20 @@
   if(typeof orig === 'function'){ window.switchFinTab = function(tab){ orig(tab); if(tab==='paineis' && document.getElementById('fin-painel-v2')) window.finV2Init(); }; }
 })();
 // ===== FIM ETAPA 2 FINANCEIRO =====
+/* ===== LOGIN_I18N ===== */
+(function(){
+  var D = {
+    pt:{ title:'Gestão completa do seu Outsourcing de Impressão.', sub:'Sistema de Assistência Técnica', user:'Usuário', pass:'Senha', forgot:'Esqueceu a senha?', btn:'Entrar', foot:'© 2026 Orion Print. Todos os direitos reservados.', link:'Termos e privacidade' },
+    en:{ title:'Complete management of your Print Outsourcing.', sub:'Technical Assistance System', user:'User', pass:'Password', forgot:'Forgot your password?', btn:'Login', foot:'© 2026 Orion Print. All rights reserved.', link:'Terms and privacy' },
+    es:{ title:'Gestión completa de su Outsourcing de Impresión.', sub:'Sistema de Asistencia Técnica', user:'Usuario', pass:'Contraseña', forgot:'¿Olvidó su contraseña?', btn:'Entrar', foot:'© 2026 Orion Print. Todos los derechos reservados.', link:'Términos y privacidad' }
+  };
+  function apply(lang){
+    var t=D[lang]||D.pt;
+    var set=function(id,v){ var e=document.getElementById(id); if(e) e.textContent=v; };
+    set('login-title',t.title); set('login-sub',t.sub); set('login-user-lbl',t.user); set('login-pass-lbl',t.pass);
+    set('login-forgot',t.forgot); set('login-btn',t.btn);
+    var f=document.getElementById('login-foot'); if(f) f.innerHTML=t.foot+'<br><a href="/termos" target="_blank" id="login-foot-link">'+t.link+'</a>';
+  }
+  window.setLoginLang=function(lang){ try{ localStorage.setItem('orion_lang',lang); }catch(e){} apply(lang); document.querySelectorAll('.lang-btn').forEach(function(b){ b.style.opacity=(b.getAttribute('data-lang')===lang)?'1':'.5'; }); };
+  document.addEventListener('DOMContentLoaded', function(){ var l='pt'; try{ l=localStorage.getItem('orion_lang')||'pt'; }catch(e){} window.setLoginLang(l); });
+})();
