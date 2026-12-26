@@ -295,3 +295,14 @@
 #login-screen .login-right .orion-universe{ width:100% !important; height:auto !important; aspect-ratio:1/1; max-height:420px; }
 #login-screen .login-right .orion-constellation{ width:100% !important; height:100% !important; }
 @media (max-width:900px){ #login-screen{ flex-direction:column !important; padding:24px !important; } #login-screen .login-right{ max-width:100% !important; } }
+/* ===== LOGIN FUNDO INTEGRADO ===== */
+#login-screen{ position:relative !important; overflow:hidden !important; }
+#login-screen > .orion-universe{
+  position:absolute !important; inset:0 !important; width:100% !important; height:100% !important;
+  border-radius:0 !important; opacity:0.9 !important; z-index:0 !important; pointer-events:none !important;
+  background:transparent !important;
+}
+#login-screen > .orion-universe .orion-constellation{ width:min(70vw,900px) !important; height:100% !important; left:auto !important; right:2vw !important; top:50% !important; transform:translateY(-50%) !important; }
+#login-screen > .orion-universe .orion-vignette{ display:none !important; }
+#login-screen #lbox{ position:relative !important; z-index:2 !important; }
+#login-screen .login-right{ position:relative !important; z-index:2 !important; }
