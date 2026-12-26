@@ -306,3 +306,7 @@
 #login-screen > .orion-universe .orion-vignette{ display:none !important; }
 #login-screen #lbox{ position:relative !important; z-index:2 !important; }
 #login-screen .login-right{ position:relative !important; z-index:2 !important; }
+/* ===== LOGIN FULLSCREEN FIX ===== */
+html, body{ height:100% !important; min-height:100% !important; margin:0 !important; }
+#login-screen{ min-height:100vh !important; height:100vh !important; width:100vw !important; }
+#login-screen > .orion-universe{ position:absolute !important; inset:0 !important; width:100% !important; height:100% !important; min-height:100vh !important; }
