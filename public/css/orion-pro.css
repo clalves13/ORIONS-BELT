@@ -345,3 +345,28 @@ html, body{ height:100% !important; min-height:100% !important; margin:0 !import
 #login-screen .login-langs{ position:absolute !important; right:18px !important; top:18px !important; z-index:5 !important; display:flex !important; gap:6px !important; }
 #login-screen .login-langs .lang-btn{ opacity:.6; }
 #login-screen .login-langs .lang-btn:hover{ opacity:1; }
+/* ===== ALINHAR TITULO RODAPE ===== */
+html body #login-screen #login-title{
+  position:absolute !important;
+  left:6vw !important; right:auto !important;
+  top:24px !important;
+  width:360px !important;
+  margin:0 !important;
+  transform:none !important;
+  text-align:center !important;
+  font-size:21px !important;
+  line-height:1.25 !important;
+  white-space:normal !important;
+}
+html body #login-screen #login-foot{
+  position:absolute !important;
+  left:6vw !important; right:auto !important;
+  bottom:18px !important;
+  width:360px !important;
+  margin:0 !important;
+  transform:none !important;
+  text-align:center !important;
+  font-size:11px !important;
+  color:#94a3b8 !important;
+}
+html body #login-screen #login-foot a{ color:#38bdf8 !important; text-decoration:none !important; }
