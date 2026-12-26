@@ -228,17 +228,31 @@
 .finv2-parque-tabela th{padding:6px;border-bottom:1px solid #e2e8f0;color:#475569;font-weight:600}
 .finv2-parque-tabela td{padding:6px;border-bottom:1px solid #f1f5f9}
 
+
 /* ===== FUNDO LOGIN ===== */
-#login-screen, #login-screen.login-screen, body.login #login-screen {
-  background-color:#0a1428 !important;
-  background-image:
-    radial-gradient(ellipse at 50% 40%, rgba(15,30,61,0) 0%, rgba(5,10,25,.78) 100%),
-    url("data:image/svg+xml;utf8,<svg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20800%20600'><g%20fill='%23dbe7ff'%20stroke='%239fb7e0'%20stroke-width='0.8'%20stroke-dasharray='3%204'%20opacity='0.9'><path%20fill='none'%20d='M120%20420%20L200%20300%20L330%20260%20L470%20250%20L520%20380%20L600%20420%20L520%20380%20L470%20250'/><path%20fill='none'%20d='M520%20380%20L620%20520%20L600%20420'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/></g></svg>") !important;
-  background-size:cover !important;
-  background-position:center !important;
-  background-repeat:no-repeat !important;
+#login-screen{
+  background:linear-gradient(135deg,#0a1428 0%,#050a18 55%,#000 100%) !important;
+  display:flex !important;
+  justify-content:flex-start !important;
+  align-items:center !important;
+  padding-left:6vw !important;
+  gap:6vw;
 }
-#login-screen #lbox{ position:relative; z-index:1 !important; }
+#login-screen #lbox{ position:relative; z-index:2; }
+#login-screen .login-info{
+  position:relative; z-index:1; max-width:520px; color:#e2e8f0;
+  display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px;
+  margin-left:auto; margin-right:6vw;
+}
+#login-screen .li-title{ font-size:20px; font-weight:700; color:#f8fafc; line-height:1.3; }
+#login-screen .li-const svg{ width:min(46vw,420px); height:auto; opacity:.75; }
+#login-screen .li-feats{ font-size:13px; color:#94a3b8; line-height:1.6; }
+#login-screen .li-foot{ font-size:12px; color:#64748b; line-height:1.8; }
+#login-screen .li-foot a{ color:#38bdf8; text-decoration:none; }
 #login-screen .o-logo{ min-width:40px; min-height:40px; }
 #login-screen .o-logo svg{ width:40px !important; height:40px !important; display:block; }
-#login-screen .lbox{ max-width:100%; }
+@media (max-width:860px){
+  #login-screen{ flex-direction:column; padding:24px; }
+  #login-screen .login-info{ margin:0; }
+  #login-screen .li-const{ display:none; }
+}

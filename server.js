@@ -3399,9 +3399,12 @@ app.get('/api/dashboard/financeiro/matriz', requireAuth, requireFinanceiroAcesso
 // ===== FIM ETAPA 2 FINANCEIRO =====
 
 // ===== PARQUE DE IMPRESSAO (franquia x consumo) =====
+const _parqCache = new Map();
 app.get('/api/dashboard/financeiro/parque', requireAuth, requireFinanceiroAcesso, async (req,res) => {
   try {
     const comp = String(req.query.mes||'').slice(0,7);
+    const _u=(req.session&&req.session.user)||{}, _chaveP=String(_u.tenant_id||_u.tenantId||'')+'|'+comp, _agP=_parqCache.get(_chaveP);
+    if(!req.query.refresh && _agP && Date.now()-_agP.t<5*60*1000) return res.json(_agP.v);
     if(!compFin(comp)) return res.status(400).json({error:'Competencia invalida.'});
     const ant = new Date(comp+'-01'); ant.setMonth(ant.getMonth()-1);
     const compAnt = ant.toISOString().slice(0,7);
@@ -3430,10 +3433,12 @@ app.get('/api/dashboard/financeiro/parque', requireAuth, requireFinanceiroAcesso
     const tot = { pg_pb:out.reduce((s,x)=>s+x.pg_pb,0), pg_cor:out.reduce((s,x)=>s+x.pg_cor,0),
       franq_pb:out.reduce((s,x)=>s+x.franq_pb,0), franq_cor:out.reduce((s,x)=>s+x.franq_cor,0),
       excedente:round2Fin(out.reduce((s,x)=>s+x.excedente,0)) };
-    res.json({ competencia:comp, anterior:compAnt, clientes:out, totais:tot });
+    const _vP={ competencia:comp, anterior:compAnt, clientes:out, totais:tot }; _parqCache.set(_chaveP,{t:Date.now(),v:_vP}); res.json(_vP);
   } catch(e){ res.status(500).json({ error:e.message }); }
 });
 // ===== FIM PARQUE DE IMPRESSAO =====
+app.get('/privacidade', (req,res)=>res.sendFile(require('path').join(__dirname,'public','privacidade.html')));
+app.get('/termos',      (req,res)=>res.sendFile(require('path').join(__dirname,'public','termos.html')));
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 
 connectDB().then(async()=>{
