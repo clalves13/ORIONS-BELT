@@ -245,7 +245,7 @@
     var rec = G.filter(function(l){return l.tipo==='receita';}).reduce(function(s,l){return s+(+l.valor||0);},0);
     var des = G.filter(function(l){return l.tipo==='despesa';}).reduce(function(s,l){return s+(+l.valor||0);},0);
     return { receita: rec, despesa: des, resultado: rec-des,
-      vsMesAnterior: kpi ? kpi.vsMesAnterior : { receita:null, despesa:null },
+      vsMesAnterior: (kpi && kpi.vsMesAnterior) ? { receita:(kpi.vsMesAnterior.receita!==undefined?kpi.vsMesAnterior.receita:null), despesa:(kpi.vsMesAnterior.despesa!==undefined?kpi.vsMesAnterior.despesa:null) } : { receita:null, despesa:null },
       contas: (contas && contas.contas) || [],
       frase: (res && res.frase) || 'Sem dado.',
       fluxo: fluxo || { receitas:{}, despesas:{} } };
@@ -262,8 +262,8 @@
   }
   function _renderKpis(d){
     var h = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:14px">';
-    h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Receita ('+_esc(_mesBR(estado.mes))+')</div><div class="finv2-kpi-v" style="color:#15803d">'+_fmt(d.receita)+'</div><div class="finv2-kpi-s">'+_pct(d.vsMesAnterior.receita)+' vs mes anterior</div></div>';
-    h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Despesa ('+_esc(_mesBR(estado.mes))+')</div><div class="finv2-kpi-v" style="color:#b91c1c">'+_fmt(d.despesa)+'</div><div class="finv2-kpi-s">'+_pct(d.vsMesAnterior.despesa)+' vs mes anterior</div></div>';
+    h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Receita ('+_esc(_mesBR(estado.mes))+')</div><div class="finv2-kpi-v" style="color:#15803d">'+_fmt(d.receita)+'</div><div class="finv2-kpi-s">'+_pct(d.vsMesAnterior && d.vsMesAnterior.receita)+' vs mes anterior</div></div>';
+    h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Despesa ('+_esc(_mesBR(estado.mes))+')</div><div class="finv2-kpi-v" style="color:#b91c1c">'+_fmt(d.despesa)+'</div><div class="finv2-kpi-s">'+_pct(d.vsMesAnterior && d.vsMesAnterior.despesa)+' vs mes anterior</div></div>';
     h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Resultado</div><div class="finv2-kpi-v" style="color:'+(d.resultado>=0?'#15803d':'#b91c1c')+'">'+_fmt(d.resultado)+'</div><div class="finv2-kpi-s">receita - despesa</div></div></div>';
     return h;
   }
@@ -323,6 +323,7 @@
     boxEl.innerHTML = '<div style="color:#64748b;font-size:12px">Carregando painel...</div>';
     try {
       var q = '?mes='+estado.mes;
+      var _pParque = api('GET','/api/dashboard/financeiro/parque?mes='+estado.mes).catch(function(){ return null; });
       var r = await Promise.all([
         api('GET','/api/dashboard/financeiro/parque?mes='+estado.mes),
         api('GET','/api/dashboard/financeiro/kpis'+q),
