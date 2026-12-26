@@ -1338,33 +1338,93 @@ label { font-size: 11px !important; font-weight: 600 !important; color: #475569 
   </button>
 
 
-</div></div>
+
+<div class="login-right">
+  <div class="login-right-title">Gestão e monitoramento para seu outsourcing de impressão.</div>
+
+  <div class="orion-universe">
+    <div class="orion-nebula nebula-one"></div>
+    <div class="orion-nebula nebula-two"></div>
+    <div class="orion-nebula nebula-three"></div>
+    <div class="orion-stars"></div>
+
+    <svg class="orion-constellation" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="orionLine" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#8ccaff"/>
+          <stop offset="50%" stop-color="#d6eaff"/>
+          <stop offset="100%" stop-color="#639fff"/>
+        </linearGradient>
+        <radialGradient id="blueStar">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="20%" stop-color="#e5f5ff"/>
+          <stop offset="55%" stop-color="#7dbdff" stop-opacity=".7"/>
+          <stop offset="100%" stop-color="#438cff" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="orangeStar">
+          <stop offset="0%" stop-color="#fff8e8"/>
+          <stop offset="25%" stop-color="#ffc16b"/>
+          <stop offset="60%" stop-color="#ff8b32" stop-opacity=".65"/>
+          <stop offset="100%" stop-color="#ff7420" stop-opacity="0"/>
+        </radialGradient>
+        <filter id="starGlow">
+          <feGaussianBlur stdDeviation="7" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <g fill="none" stroke="url(#orionLine)" stroke-width="2.2" opacity=".78">
+        <path d="M250 195 L460 105 L570 265 L250 195"/>
+        <path d="M250 195 L365 535 L430 500 L480 455 L570 265"/>
+        <path d="M365 535 L275 835 L700 775"/>
+        <path d="M480 455 L700 775"/>
+        <path d="M570 265 L850 225 L835 135"/>
+        <path d="M850 225 L825 400 L790 455"/>
+      </g>
+      <g class="star-orange" transform="translate(250 195)">
+        <circle r="65" fill="url(#orangeStar)" opacity=".8"/>
+        <circle r="10" fill="#fff4d5" filter="url(#starGlow)"/>
+        <circle r="4" fill="#ffffff"/>
+      </g>
+      <g class="star-blue" filter="url(#starGlow)">
+        <circle cx="700" cy="775" r="58" fill="url(#blueStar)"/><circle cx="700" cy="775" r="8" fill="#fff"/>
+        <circle cx="570" cy="265" r="35" fill="url(#blueStar)"/><circle cx="570" cy="265" r="7" fill="#fff"/>
+        <circle cx="460" cy="105" r="30" fill="url(#blueStar)"/><circle cx="460" cy="105" r="6" fill="#fff"/>
+        <circle cx="365" cy="535" r="30" fill="url(#blueStar)"/><circle cx="365" cy="535" r="6" fill="#fff"/>
+        <circle cx="275" cy="835" r="28" fill="url(#blueStar)"/><circle cx="275" cy="835" r="6" fill="#fff"/>
+      </g>
+      <g class="orion-belt">
+        <circle cx="365" cy="535" r="12" fill="url(#blueStar)"/>
+        <circle cx="430" cy="500" r="12" fill="url(#blueStar)"/>
+        <circle cx="480" cy="455" r="12" fill="url(#blueStar)"/>
+        <circle cx="365" cy="535" r="4" fill="#fff"/><circle cx="430" cy="500" r="4" fill="#fff"/><circle cx="480" cy="455" r="4" fill="#fff"/>
+      </g>
+      <g class="orion-m42" transform="translate(430 620)">
+        <circle r="95" fill="#4c55ff" opacity=".07"/>
+        <circle r="60" fill="#a34cff" opacity=".12"/>
+        <circle r="30" fill="#e39aff" opacity=".18"/>
+        <circle r="8" fill="#e4d7ff" opacity=".9" filter="url(#starGlow)"/>
+      </g>
+      <g fill="#d8eaff">
+        <circle cx="835" cy="135" r="4"/><circle cx="850" cy="225" r="4"/>
+        <circle cx="825" cy="400" r="3"/><circle cx="790" cy="455" r="3"/>
+        <circle cx="700" cy="775" r="4"/><circle cx="460" cy="105" r="3"/>
+      </g>
+    </svg>
+    <div class="orion-vignette"></div>
+  </div>
+
+  <div class="login-right-feats">Cadastros · Monitoramento · Bilhetagem · Financeiro · Controle de ponto RH · Controle de Frota · WhatsApp · Chat · e muito mais.</div>
+  <div class="login-right-foot">© 2026 Orion Print. Todos os direitos reservados.<br>
+    <a href="/privacidade" target="_blank">Política de privacidade</a> ·
+    <a href="/termos" target="_blank">Termos de uso</a>
+  </div>
+</div></div></div>
   <div style="text-align:right;margin:-4px 0 10px">
   <button type="button" onclick="openForgotPassword()" style="background:none;border:none;color:#e07818;font-size:11px;cursor:pointer;text-decoration:underline;padding:0">Esqueceu a senha?</button>
 </div>
 <button class="lbtn" onclick="doLogin()">Entrar</button>
 </div>
-<div class="login-info">
-  <div class="li-title">Gestão e monitoramento para seu outsourcing de impressão.</div>
-  <div class="li-const"><svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <g fill="none" stroke="#9fb7e0" stroke-width="1.2" stroke-dasharray="4 5" opacity=".85">
-      <path d="M120 420 L200 300 L330 260 L470 250 L520 380 L600 420 L520 380 L470 250"/>
-      <path d="M520 380 L620 520 L600 420"/>
-    </g>
-    <g fill="#ffe9a8">
-      <circle cx="120" cy="420" r="6"/><circle cx="200" cy="300" r="5"/>
-      <circle cx="330" cy="260" r="9"/><circle cx="470" cy="250" r="8"/>
-      <circle cx="520" cy="380" r="8"/><circle cx="600" cy="420" r="6"/>
-      <circle cx="620" cy="520" r="5"/><circle cx="330" cy="410" r="6"/>
-      <circle cx="330" cy="380" r="5"/><circle cx="330" cy="440" r="5"/>
-    </g>
-  </svg></div>
-  <div class="li-feats">Cadastros · Monitoramento · Bilhetagem · Financeiro · Controle de ponto RH · Controle de Frota · WhatsApp · Chat · e muito mais.</div>
-  <div class="li-foot">© 2026 Orion Print. Todos os direitos reservados.<br>
-    <a href="/privacidade" target="_blank">Política de privacidade</a> ·
-    <a href="/termos" target="_blank">Termos de uso</a>
-  </div>
-</div>
+
 </div>
 
 <!-- SIDEBAR -->

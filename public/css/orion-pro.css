@@ -229,30 +229,62 @@
 .finv2-parque-tabela td{padding:6px;border-bottom:1px solid #f1f5f9}
 
 
+
 /* ===== FUNDO LOGIN ===== */
 #login-screen{
   background:linear-gradient(135deg,#0a1428 0%,#050a18 55%,#000 100%) !important;
   display:flex !important;
-  justify-content:flex-start !important;
   align-items:center !important;
-  padding-left:6vw !important;
-  gap:6vw;
+  justify-content:space-between !important;
+  padding:0 6vw !important;
+  gap:4vw !important;
+  transition:none !important;
 }
-#login-screen #lbox{ position:relative; z-index:2; }
-#login-screen .login-info{
-  position:relative; z-index:1; max-width:520px; color:#e2e8f0;
-  display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px;
-  margin-left:auto; margin-right:6vw;
+#login-screen #lbox{ position:relative; z-index:2; flex:0 0 auto; }
+#login-screen .login-right{
+  position:relative; z-index:1; flex:1 1 auto; max-width:620px;
+  display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px;
 }
-#login-screen .li-title{ font-size:20px; font-weight:700; color:#f8fafc; line-height:1.3; }
-#login-screen .li-const svg{ width:min(46vw,420px); height:auto; opacity:.75; }
-#login-screen .li-feats{ font-size:13px; color:#94a3b8; line-height:1.6; }
-#login-screen .li-foot{ font-size:12px; color:#64748b; line-height:1.8; }
-#login-screen .li-foot a{ color:#38bdf8; text-decoration:none; }
+#login-screen .login-right-title{ font-size:20px; font-weight:700; color:#f8fafc; line-height:1.3; }
+#login-screen .login-right-feats{ font-size:13px; color:#94a3b8; line-height:1.6; }
+#login-screen .login-right-foot{ font-size:12px; color:#64748b; line-height:1.8; }
+#login-screen .login-right-foot a{ color:#38bdf8; text-decoration:none; }
 #login-screen .o-logo{ min-width:40px; min-height:40px; }
 #login-screen .o-logo svg{ width:40px !important; height:40px !important; display:block; }
-@media (max-width:860px){
-  #login-screen{ flex-direction:column; padding:24px; }
-  #login-screen .login-info{ margin:0; }
-  #login-screen .li-const{ display:none; }
+
+/* universo Orion (constelacao) */
+.orion-universe{ position:relative; width:100%; height:360px; overflow:hidden; isolation:isolate; border-radius:14px;
+  background:radial-gradient(ellipse at 48% 45%, #101c3d 0%, #080f24 45%, #030713 100%); }
+.orion-nebula{ position:absolute; width:70%; height:55%; border-radius:50%; filter:blur(65px); pointer-events:none; animation:nebulaFloat 18s ease-in-out infinite alternate; }
+.nebula-one{ top:25%; left:8%; background:rgba(34,100,210,.16); }
+.nebula-two{ top:42%; right:-5%; background:rgba(93,54,190,.15); animation-delay:-7s; }
+.nebula-three{ bottom:-10%; left:25%; background:rgba(20,110,190,.12); animation-delay:-12s; }
+.orion-stars{ position:absolute; inset:0; opacity:.8;
+  background-image:
+    radial-gradient(1px 1px at 10% 20%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 30% 70%, #a8d5ff 99%, transparent),
+    radial-gradient(2px 2px at 75% 25%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 90% 80%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 50% 15%, #9fcaff 99%, transparent),
+    radial-gradient(2px 2px at 65% 65%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 20% 90%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 85% 50%, #b8d9ff 99%, transparent);
+  background-size:170px 170px,230px 230px,280px 280px,190px 190px,210px 210px,300px 300px,240px 240px,180px 180px;
+  animation:starsDrift 90s linear infinite; }
+.orion-constellation{ position:absolute; width:min(100%,460px); height:100%; left:50%; top:50%; transform:translate(-50%,-50%); overflow:visible; }
+.orion-constellation path{ filter:drop-shadow(0 0 5px rgba(99,165,255,.65)); }
+.star-blue{ animation:starPulse 4s ease-in-out infinite alternate; }
+.star-orange{ animation:orangePulse 5s ease-in-out infinite alternate; transform-origin:250px 195px; }
+.orion-belt{ animation:starPulse 3s ease-in-out infinite alternate; }
+.orion-m42{ animation:nebulaPulse 7s ease-in-out infinite alternate; }
+.orion-vignette{ position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,.35) 100%); }
+@keyframes starPulse{ from{opacity:.7} to{opacity:1} }
+@keyframes orangePulse{ from{opacity:.8} to{opacity:1} }
+@keyframes nebulaPulse{ from{opacity:.45;transform:scale(.9)} to{opacity:1;transform:scale(1.12)} }
+@keyframes nebulaFloat{ from{transform:translate(-3%,-2%) scale(1)} to{transform:translate(4%,3%) scale(1.15)} }
+@keyframes starsDrift{ from{background-position:0 0} to{background-position:500px 300px} }
+@media (max-width:900px){
+  #login-screen{ flex-direction:column; padding:24px !important; }
+  #login-screen .login-right{ max-width:100%; }
+  .orion-universe{ height:260px; }
 }
