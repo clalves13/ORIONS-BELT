@@ -3396,6 +3396,43 @@ app.get('/api/dashboard/financeiro/matriz', requireAuth, requireFinanceiroAcesso
   } catch(e){ res.status(500).json({ error:e.message }); }
 });
 // ===== FIM ETAPA 2 FINANCEIRO =====
+
+// ===== PARQUE DE IMPRESSAO (franquia x consumo) =====
+app.get('/api/dashboard/financeiro/parque', requireAuth, requireFinanceiroAcesso, async (req,res) => {
+  try {
+    const comp = String(req.query.mes||'').slice(0,7);
+    if(!compFin(comp)) return res.status(400).json({error:'Competencia invalida.'});
+    const ant = new Date(comp+'-01'); ant.setMonth(ant.getMonth()-1);
+    const compAnt = ant.toISOString().slice(0,7);
+    if(!_telIdx){ _telIdx=true; try{ await col('monitor_telemetria').createIndex({cliente_id:1,created_at:1}); }catch(e){} }
+    const clientes = await tenantCol('clientes',req).find().toArray();
+    const comMonitor = new Set((await col('monitor_impressoras').distinct('cliente_id',{_sim:{$ne:true}})).map(String));
+    const cts = await col('contratos').find({status:'Ativo'}).toArray();
+    const out = [];
+    for(const cli of clientes){
+      const cid=String(cli._id); if(!comMonitor.has(cid)) continue;
+      const doCli=cts.filter(c=>c.cliente_id===cid), ct=doCli.find(c=>c.tipo!=='Fixo Mensal')||doCli[0]||null;
+      const prop = await leituraMonitorFin(req,cid,comp);
+      const r = copResumirCliente(prop,ct);
+      const propAnt = await leituraMonitorFin(req,cid,compAnt);
+      const rAnt = copResumirCliente(propAnt,ct);
+      const dPb = r.pg_pb - rAnt.pg_pb, dCor = r.pg_cor - rAnt.pg_cor;
+      const varPb = rAnt.pg_pb>0 ? +(dPb/rAnt.pg_pb*100).toFixed(1) : null;
+      const varCor = rAnt.pg_cor>0 ? +(dCor/rAnt.pg_cor*100).toFixed(1) : null;
+      out.push({ cliente_id:cid, cliente:cli.nome||'—', tem_contrato:!!ct,
+        franq_pb:r.franq_pb, franq_cor:r.franq_cor, pg_pb:r.pg_pb, pg_cor:r.pg_cor, pg_total:r.pg_total,
+        pct_pb:r.pct_pb, pct_cor:r.pct_cor, exc_pb_qtd:r.exc_pb_qtd, exc_cor_qtd:r.exc_cor_qtd, excedente:r.excedente,
+        ant_pg_pb:rAnt.pg_pb, ant_pg_cor:rAnt.pg_cor, var_pb:varPb, var_cor:varCor,
+        avisos:r.avisos||[] });
+    }
+    out.sort((a,b)=>b.pg_total-a.pg_total);
+    const tot = { pg_pb:out.reduce((s,x)=>s+x.pg_pb,0), pg_cor:out.reduce((s,x)=>s+x.pg_cor,0),
+      franq_pb:out.reduce((s,x)=>s+x.franq_pb,0), franq_cor:out.reduce((s,x)=>s+x.franq_cor,0),
+      excedente:round2Fin(out.reduce((s,x)=>s+x.excedente,0)) };
+    res.json({ competencia:comp, anterior:compAnt, clientes:out, totais:tot });
+  } catch(e){ res.status(500).json({ error:e.message }); }
+});
+// ===== FIM PARQUE DE IMPRESSAO =====
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 
 connectDB().then(async()=>{

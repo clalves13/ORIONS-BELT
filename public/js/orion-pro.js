@@ -294,6 +294,27 @@
     if(contas && contas.length){ h += '<table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:6px">Conta</th><th style="text-align:right;padding:6px">Recebido</th><th style="text-align:right;padding:6px">Pago</th></tr></thead><tbody>'; contas.forEach(function(c){ h += '<tr><td style="padding:6px">'+_esc(c.nome)+(c.ativa?'':' (inativa)')+'</td><td style="text-align:right;padding:6px;color:#15803d">'+_fmt(c.recebido)+'</td><td style="text-align:right;padding:6px;color:#b91c1c">'+_fmt(c.pago)+'</td></tr>'; }); h += '</tbody></table>'; } else { h += '<div style="color:#64748b;font-size:12px">Nenhuma conta cadastrada.</div>'; }
     h += '</div>'; return h;
   }
+  function _renderParque(parq){
+    if(!parq || !parq.clientes || !parq.clientes.length) return '<div class="finv2-sec"><div class="finv2-sec-t">Parque de impressao</div><div style="color:#64748b;font-size:12px">Nenhum cliente com monitoramento.</div></div>';
+    var h = '<div class="finv2-sec"><div class="finv2-sec-t">Parque de impressao — franquia x consumo ('+_esc(parq.competencia)+')</div>';
+    h += '<table class="finv2-matriz"><thead><tr><th>Cliente</th><th style="text-align:right">Franquia P&B</th><th style="text-align:right">Consumo P&B</th><th style="text-align:right">% P&B</th><th style="text-align:right">Franquia Cor</th><th style="text-align:right">Consumo Cor</th><th style="text-align:right">% Cor</th><th style="text-align:right">Excedente</th><th>vs mes ant.</th></tr></thead><tbody>';
+    parq.clientes.forEach(function(c){
+      var corPb = (c.pct_pb!==null && c.pct_pb>100)?'#b91c1c':'#15803d';
+      var corCor = (c.pct_cor!==null && c.pct_cor>100)?'#b91c1c':'#15803d';
+      var seta = '';
+      if(c.var_pb!==null){ seta += (c.var_pb>0?'&#9650;':'&#9660;') + ' P&B '+Math.abs(c.var_pb)+'% '; }
+      if(c.var_cor!==null){ seta += (c.var_cor>0?'&#9650;':'&#9660;') + ' Cor '+Math.abs(c.var_cor)+'%'; }
+      if(!seta) seta = '—';
+      h += '<tr><td>'+_esc(c.cliente)+(c.tem_contrato?'':' (sem contrato)')+'</td>';
+      h += '<td style="text-align:right">'+(c.franq_pb||0)+'</td><td style="text-align:right">'+c.pg_pb+'</td><td style="text-align:right;color:'+corPb+'">'+(c.pct_pb===null?'—':c.pct_pb+'%')+'</td>';
+      h += '<td style="text-align:right">'+(c.franq_cor||0)+'</td><td style="text-align:right">'+c.pg_cor+'</td><td style="text-align:right;color:'+corCor+'">'+(c.pct_cor===null?'—':c.pct_cor+'%')+'</td>';
+      h += '<td style="text-align:right">'+_fmt(c.excedente)+'</td><td style="font-size:11px">'+seta+'</td></tr>';
+    });
+    h += '</tbody></table>';
+    h += '<div style="font-size:11px;color:#64748b;margin-top:6px">Totais: P&B '+parq.totais.pg_pb+' / '+parq.totais.franq_pb+' &middot; Cor '+parq.totais.pg_cor+' / '+parq.totais.franq_cor+' &middot; Excedente '+_fmt(parq.totais.excedente)+'</div>';
+    h += '</div>';
+    return h;
+  }
   function _renderAcoes(){ return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary btn-sm" onclick="finV2Imprimir()">Imprimir relatorio</button><button class="btn btn-ghost btn-sm" onclick="finV2ExportarCSV()">Exportar CSV</button></div>'; }
   async function _carregar(){
     var boxEl = _el(); if(!boxEl) return;
@@ -302,17 +323,18 @@
     try {
       var q = '?mes='+estado.mes;
       var r = await Promise.all([
+        api('GET','/api/dashboard/financeiro/parque?mes='+estado.mes),
         api('GET','/api/dashboard/financeiro/kpis'+q),
         api('GET','/api/dashboard/financeiro/contas'+q),
         api('GET','/api/dashboard/financeiro/resumo'+q),
         api('GET','/api/dashboard/financeiro/fluxo'+q),
         api('GET','/api/dashboard/financeiro/matriz?meses=12')
       ]);
-      var kpi=r[0], contas=r[1], res=r[2], fluxo=r[3], mtz=r[4];
+      var kpi=r[0], contas=r[1], res=r[2], fluxo=r[3], mtz=r[4], parq=r[5];
       var d = _calc(kpi, contas, res, fluxo);
-      var h = _renderFiltro(contas.contas||[]) + _renderKpis(d) + '<div class="finv2-sec"><div class="finv2-sec-t">Resumo</div><div style="font-size:13px;line-height:1.6">'+_esc(d.frase)+'</div></div>' + _renderCascata(d) + _renderFluxo(d) + _renderContas(d.contas) + _renderMatriz(mtz.meses||[]) + _renderAcoes();
+      var h = _renderFiltro(contas.contas||[]) + _renderKpis(d) + '<div class="finv2-sec"><div class="finv2-sec-t">Resumo</div><div style="font-size:13px;line-height:1.6">'+_esc(d.frase)+'</div></div>' + _renderCascata(d) + _renderFluxo(d) + _renderContas(d.contas) + _renderMatriz(mtz.meses||[]) + _renderParque(parq) + _renderAcoes();
       boxEl.innerHTML = h;
-      window._finV2Dados = d; window._finV2Matriz = mtz.meses||[]; window._finV2Contas = d.contas;
+      window._finV2Dados = d; window._finV2Matriz = mtz.meses||[]; window._finV2Contas = d.contas; window._finV2Parque = parq;
     } catch(e){ boxEl.innerHTML = '<div style="color:#b91c1c;font-size:12px">Erro: '+_esc(e.message||e)+'</div>'; }
   }
   window.finV2Mes = function(delta){ estado.mes = _addMes(estado.mes || _hojeMes(), delta); _carregar(); };

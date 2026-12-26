@@ -223,3 +223,7 @@
 .finv2-matriz th{padding:6px;border-bottom:1px solid #e2e8f0;color:#475569;font-weight:600}
 .finv2-matriz td{padding:6px;border-bottom:1px solid #f1f5f9}
 @media print{ body *{visibility:hidden!important} #fin-painel-v2, #fin-painel-v2 *{visibility:visible!important} #fin-painel-v2{position:absolute;left:0;top:0;width:100%} .finv2-filtro, #fin-painel-v2 button{display:none!important} }
+/* ===== PARQUE DE IMPRESSAO ===== */
+.finv2-parque-tabela{width:100%;font-size:12px;border-collapse:collapse}
+.finv2-parque-tabela th{padding:6px;border-bottom:1px solid #e2e8f0;color:#475569;font-weight:600}
+.finv2-parque-tabela td{padding:6px;border-bottom:1px solid #f1f5f9}
