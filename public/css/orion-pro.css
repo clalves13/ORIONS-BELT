@@ -227,3 +227,15 @@
 .finv2-parque-tabela{width:100%;font-size:12px;border-collapse:collapse}
 .finv2-parque-tabela th{padding:6px;border-bottom:1px solid #e2e8f0;color:#475569;font-weight:600}
 .finv2-parque-tabela td{padding:6px;border-bottom:1px solid #f1f5f9}
+/* ===== FUNDO LOGIN ===== */
+#login-screen{
+  background-color:#0a1428;
+  background-image:
+    radial-gradient(ellipse at 50% 40%, rgba(15,30,61,0) 0%, rgba(5,10,25,.78) 100%),
+    url("data:image/svg+xml;utf8,<svg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20800%20600'><g%20fill='%23dbe7ff'%20stroke='%239fb7e0'%20stroke-width='0.8'%20stroke-dasharray='3%204'%20opacity='0.9'><path%20fill='none'%20d='M120%20420%20L200%20300%20L330%20260%20L470%20250%20L520%20380%20L600%20420%20L520%20380%20L470%20250'/><path%20fill='none'%20d='M520%20380%20L620%20520%20L600%20420'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/><circle%20cx='$($p[0])'%20cy='$($p[1])'%20r='$($p[2])'%20fill='%23ffe9a8'%20stroke='none'/></g></svg>");
+  background-size:cover;
+  background-position:center;
+  background-repeat:no-repeat;
+}
+#login-screen #lbox{ position:relative; z-index:1; }
+#login-screen .o-logo svg{ width:40px; height:40px; }
