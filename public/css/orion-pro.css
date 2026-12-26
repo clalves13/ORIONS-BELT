@@ -320,3 +320,11 @@ html, body{ height:100% !important; min-height:100% !important; margin:0 !import
 #login-screen .lang-btn svg{ width:22px; height:15px; display:block; }
 #login-screen .login-right .orion-universe{ width:100% !important; height:auto !important; aspect-ratio:1/1; max-height:380px; }
 @media (max-width:900px){ #login-screen .login-title{ position:static !important; margin:12px 0; } #login-screen .login-foot{ position:static !important; margin-top:12px; } }
+/* ===== LOGIN FINAL TWEAKS ===== */
+#login-screen .login-right .orion-universe{ width:min(46vw,560px) !important; max-height:340px !important; }
+#login-screen .login-right .orion-constellation{ width:100% !important; height:100% !important; }
+#login-screen .login-title{ left:0 !important; right:auto !important; width:300px !important; margin-left:6vw !important; text-align:center !important; font-size:18px !important; }
+#login-screen .login-foot{ left:0 !important; width:300px !important; margin-left:6vw !important; text-align:center !important; }
+#login-screen .login-langs .lang-btn svg{ width:22px; height:15px; }
+#login-screen .lang-btn{ opacity:.6; }
+#login-screen .lang-btn:hover{ opacity:1; }
