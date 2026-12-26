@@ -393,3 +393,18 @@ html body #login-screen #login-foot a{ color:#38bdf8 !important; text-decoration
 }
 /* FIX LOGIN */
 html body div#login-screen#login-screen[style*="display: none"]{ display:none !important; }
+
+/* ===== CONSTELACAO AJUSTE FINAL ===== */
+html body #login-screen > .orion-universe{
+  width:100% !important; height:100% !important;
+  background:transparent !important;
+}
+html body #login-screen > .orion-universe .orion-constellation{
+  width:min(34vw,420px) !important;
+  height:auto !important;
+  max-height:340px !important;
+  right:4vw !important;
+  top:50% !important;
+  left:auto !important;
+  transform:translateY(-50%) scale(0.9) !important;
+}
