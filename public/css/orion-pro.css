@@ -370,3 +370,24 @@ html body #login-screen #login-foot{
   color:#94a3b8 !important;
 }
 html body #login-screen #login-foot a{ color:#38bdf8 !important; text-decoration:none !important; }
+/* ===== CLICK BLINDADO ===== */
+#login-screen > .orion-universe,
+#login-screen > .orion-universe *,
+#login-screen > .login-title,
+#login-screen > .login-foot,
+#login-screen > .login-langs,
+#login-screen .orion-nebula,
+#login-screen .orion-stars,
+#login-screen .orion-constellation,
+#login-screen .orion-vignette{
+  pointer-events:none !important;
+}
+#login-screen .login-langs .lang-btn{ pointer-events:auto !important; }
+#login-screen .lbox,
+#login-screen .lbox *{ pointer-events:auto !important; }
+#login-screen .lbtn,
+#login-screen #login-btn{
+  position:relative !important;
+  z-index:2147483000 !important;
+  pointer-events:auto !important;
+}
