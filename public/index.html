@@ -9087,6 +9087,7 @@ async function openLancFin(tipo, id) {
   } else {
     ['fin-id','fin-desc','fin-ref','fin-obs'].forEach(f=>document.getElementById(f).value='');
     document.getElementById('fin-data').value=today();
+    document.getElementById('fin-conta').value='';
     document.getElementById('fin-cat').value=tipo==='receita'?'OS / Atendimento':'Outros';
     document.getElementById('fin-valor').value=0;
     document.getElementById('fin-cli').value='';
