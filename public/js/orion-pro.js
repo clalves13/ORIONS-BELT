@@ -224,43 +224,133 @@
 })();
 
 
-// ===== ETAPA 1 FINANCEIRO =====
+// ===== ETAPA 2 FINANCEIRO =====
 (function(){
-  function el(){ return document.getElementById('finv2-conteudo'); }
-  function fmt(v){ return 'R$ ' + (+v||0).toFixed(2).replace('.',','); }
-  function pct(v){ return v===null||v===undefined ? '-' : (v>0?'+':'') + v + '%'; }
-  window.finV2Desligar = function(){ var p=document.getElementById('fin-painel-v2'); if(p) p.style.display='none'; };
-  window.finV2Init = async function(){
-    var box = el(); if(!box) return;
-    var hoje = new Date(); var mes = hoje.getFullYear() + '-' + String(hoje.getMonth()+1).padStart(2,'0');
-    box.innerHTML = '<div style="color:#64748b;font-size:12px">Carregando painel...</div>';
-    try {
-      var r = await Promise.all([
-        api('GET','/api/dashboard/financeiro/kpis?mes='+mes),
-        api('GET','/api/dashboard/financeiro/contas?mes='+mes),
-        api('GET','/api/dashboard/financeiro/resumo?mes='+mes)
-      ]);
-      var kpi=r[0], cts=r[1], res=r[2];
-      var h = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:14px">';
-      h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Receita ('+mes+')</div><div class="finv2-kpi-v" style="color:#15803d">'+fmt(kpi.receita)+'</div><div class="finv2-kpi-s">'+(kpi.vsMesAnterior.receita!==null?pct(kpi.vsMesAnterior.receita)+' vs mes anterior':'sem comparacao')+'</div></div>';
-      h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Despesa ('+mes+')</div><div class="finv2-kpi-v" style="color:#b91c1c">'+fmt(kpi.despesa)+'</div><div class="finv2-kpi-s">'+(kpi.vsMesAnterior.despesa!==null?pct(kpi.vsMesAnterior.despesa)+' vs mes anterior':'sem comparacao')+'</div></div>';
-      h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Resultado</div><div class="finv2-kpi-v" style="color:'+(kpi.resultado>=0?'#15803d':'#b91c1c')+'">'+fmt(kpi.resultado)+'</div><div class="finv2-kpi-s">receita - despesa</div></div>';
-      h += '</div>';
-      h += '<div class="finv2-sec"><div class="finv2-sec-t">Resumo</div><div style="font-size:13px;line-height:1.6">'+(res.frase||'Sem dado.')+'</div></div>';
-      h += '<div class="finv2-sec"><div class="finv2-sec-t">Contas</div>';
-      if(cts.contas.length){
-        h += '<table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:6px">Conta</th><th style="text-align:right;padding:6px">Recebido</th><th style="text-align:right;padding:6px">Pago</th></tr></thead><tbody>';
-        cts.contas.forEach(function(c){ h += '<tr><td style="padding:6px">'+c.nome+(c.ativa?'':' (inativa)')+'</td><td style="text-align:right;padding:6px;color:#15803d">'+fmt(c.recebido)+'</td><td style="text-align:right;padding:6px;color:#b91c1c">'+fmt(c.pago)+'</td></tr>'; });
-        h += '</tbody></table>';
-      } else { h += '<div style="color:#64748b;font-size:12px">Nenhuma conta cadastrada.</div>'; }
-      h += '</div>';
-      box.innerHTML = h;
-    } catch(e){ box.innerHTML = '<div style="color:#b91c1c;font-size:12px">Erro: '+e.message+'</div>'; }
-  };
-  document.addEventListener('DOMContentLoaded', function(){ if(document.getElementById('fin-painel-v2')) finV2Init(); });
-  var orig = window.switchFinTab;
-  if(typeof orig === 'function'){
-    window.switchFinTab = function(tab){ orig(tab); if(tab==='paineis' && document.getElementById('fin-painel-v2')) finV2Init(); };
+  var estado = { mes:'', conta:'', situacao:'todos' };
+  function _el(){ return document.getElementById('finv2-conteudo'); }
+  function _fmt(v){ return 'R$ ' + (+v||0).toFixed(2).replace('.',','); }
+  function _pct(v){ return (v===null||v===undefined) ? '-' : (v>0?'+':'') + v + '%'; }
+  function _hojeMes(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+  function _addMes(iso,n){ var p=iso.split('-').map(Number); var d=new Date(p[0],p[1]-1+n,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+  function _esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function _filtroBase(){ var G = (window.G && window.G.financeiro) || window.G_financeiro || []; return Array.isArray(G)?G:[]; }
+  function _calc(kpi, contas, res, fluxo){
+    var G = _filtroBase().filter(function(l){
+      if((l.data||'').slice(0,7) !== estado.mes) return false;
+      if(estado.situacao !== 'todos' && l.tipo !== estado.situacao) return false;
+      if(estado.conta && String(l.conta_id||'') !== String(estado.conta)) return false;
+      return true;
+    });
+    var rec = G.filter(function(l){return l.tipo==='receita';}).reduce(function(s,l){return s+(+l.valor||0);},0);
+    var des = G.filter(function(l){return l.tipo==='despesa';}).reduce(function(s,l){return s+(+l.valor||0);},0);
+    return { receita: rec, despesa: des, resultado: rec-des,
+      vsMesAnterior: kpi ? kpi.vsMesAnterior : { receita:null, despesa:null },
+      contas: (contas && contas.contas) || [],
+      frase: (res && res.frase) || 'Sem dado.',
+      fluxo: fluxo || { receitas:{}, despesas:{} } };
   }
+  function _renderFiltro(contas){
+    var h = '<div class="finv2-filtro">';
+    h += '<div class="finv2-fm"><button class="btn btn-ghost btn-sm" onclick="finV2Mes(-1)">&#8249;</button><span class="finv2-mes">'+_esc(estado.mes)+'</span><button class="btn btn-ghost btn-sm" onclick="finV2Mes(1)">&#8250;</button></div>';
+    h += '<div class="finv2-contas"><button class="finv2-conta-btn'+(estado.conta===''?' ativo':'')+'" onclick="finV2Conta(\'\')">Todas as contas</button>';
+    (contas||[]).forEach(function(c){ h += '<button class="finv2-conta-btn'+(estado.conta===c.id?' ativo':'')+'" onclick="finV2Conta(\''+c.id+'\')">'+_esc(c.nome)+(c.ativa?'':' (inativa)')+'</button>'; });
+    h += '</div><div class="finv2-sit">';
+    ['todos','receita','despesa'].forEach(function(s){ var lbl = s==='todos'?'Tudo':(s==='receita'?'Receita':'Despesa'); h += '<button class="finv2-conta-btn'+(estado.situacao===s?' ativo':'')+'" onclick="finV2Sit(\''+s+'\')">'+lbl+'</button>'; });
+    h += '</div></div>';
+    return h;
+  }
+  function _renderKpis(d){
+    var h = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:14px">';
+    h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Receita ('+_esc(estado.mes)+')</div><div class="finv2-kpi-v" style="color:#15803d">'+_fmt(d.receita)+'</div><div class="finv2-kpi-s">'+_pct(d.vsMesAnterior.receita)+' vs mes anterior</div></div>';
+    h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Despesa ('+_esc(estado.mes)+')</div><div class="finv2-kpi-v" style="color:#b91c1c">'+_fmt(d.despesa)+'</div><div class="finv2-kpi-s">'+_pct(d.vsMesAnterior.despesa)+' vs mes anterior</div></div>';
+    h += '<div class="finv2-kpi"><div class="finv2-kpi-l">Resultado</div><div class="finv2-kpi-v" style="color:'+(d.resultado>=0?'#15803d':'#b91c1c')+'">'+_fmt(d.resultado)+'</div><div class="finv2-kpi-s">receita - despesa</div></div></div>';
+    return h;
+  }
+  function _renderCascata(d){
+    var max = Math.max(d.receita, d.despesa, Math.abs(d.resultado), 1);
+    var wR = Math.round(d.receita/max*100), wD = Math.round(d.despesa/max*100), wRes = Math.round(Math.abs(d.resultado)/max*100);
+    var h = '<div class="finv2-sec"><div class="finv2-sec-t">Cascata do resultado</div><div class="finv2-cascata">';
+    h += '<div class="finv2-cascata-l">Receita</div><div class="finv2-cascata-bar"><div class="finv2-cascata-fill" style="width:'+wR+'%;background:#15803d"></div></div><div class="finv2-cascata-v" style="color:#15803d">'+_fmt(d.receita)+'</div>';
+    h += '<div class="finv2-cascata-l">(-) Despesa</div><div class="finv2-cascata-bar"><div class="finv2-cascata-fill" style="width:'+wD+'%;background:#b91c1c"></div></div><div class="finv2-cascata-v" style="color:#b91c1c">'+_fmt(d.despesa)+'</div>';
+    h += '<div class="finv2-cascata-l"><b>Resultado</b></div><div class="finv2-cascata-bar"><div class="finv2-cascata-fill" style="width:'+wRes+'%;background:'+(d.resultado>=0?'#15803d':'#b91c1c')+'"></div></div><div class="finv2-cascata-v" style="color:'+(d.resultado>=0?'#15803d':'#b91c1c')+'"><b>'+_fmt(d.resultado)+'</b></div></div></div>';
+    return h;
+  }
+  function _renderFluxo(d){
+    var cats = d.fluxo.despesas || {};
+    var arr = Object.keys(cats).map(function(k){ return {nome:k, valor:+cats[k]||0}; }).sort(function(a,b){ return b.valor-a.valor; });
+    var h = '<div class="finv2-sec"><div class="finv2-sec-t">Para onde foi a despesa</div>';
+    if(!arr.length){ h += '<div style="color:#64748b;font-size:12px">Sem despesas no mes.</div></div>'; return h; }
+    var max = arr[0].valor;
+    arr.forEach(function(c){ var w = Math.round(c.valor/max*100); h += '<div class="finv2-cat"><div class="finv2-cat-n">'+_esc(c.nome)+'</div><div class="finv2-cat-bar"><div class="finv2-cat-fill" style="width:'+w+'%"></div></div><div class="finv2-cat-v">'+_fmt(c.valor)+'</div></div>'; });
+    h += '</div>'; return h;
+  }
+  function _renderMatriz(mtz){
+    var h = '<div class="finv2-sec"><div class="finv2-sec-t">Matriz dos ultimos 12 meses</div><div style="overflow-x:auto"><table class="finv2-matriz"><thead><tr><th>Mes</th><th style="text-align:right">Receita</th><th style="text-align:right">Despesa</th><th style="text-align:right">Resultado</th></tr></thead><tbody>';
+    (mtz||[]).forEach(function(m){ var cor = m.resultado>=0?'#15803d':'#b91c1c'; h += '<tr><td>'+_esc(m.mes)+'</td><td style="text-align:right;color:#15803d">'+_fmt(m.receita)+'</td><td style="text-align:right;color:#b91c1c">'+_fmt(m.despesa)+'</td><td style="text-align:right;color:'+cor+';font-weight:700">'+_fmt(m.resultado)+'</td></tr>'; });
+    h += '</tbody></table></div></div>'; return h;
+  }
+  function _renderContas(contas){
+    var h = '<div class="finv2-sec"><div class="finv2-sec-t">Contas</div>';
+    if(contas && contas.length){ h += '<table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:6px">Conta</th><th style="text-align:right;padding:6px">Recebido</th><th style="text-align:right;padding:6px">Pago</th></tr></thead><tbody>'; contas.forEach(function(c){ h += '<tr><td style="padding:6px">'+_esc(c.nome)+(c.ativa?'':' (inativa)')+'</td><td style="text-align:right;padding:6px;color:#15803d">'+_fmt(c.recebido)+'</td><td style="text-align:right;padding:6px;color:#b91c1c">'+_fmt(c.pago)+'</td></tr>'; }); h += '</tbody></table>'; } else { h += '<div style="color:#64748b;font-size:12px">Nenhuma conta cadastrada.</div>'; }
+    h += '</div>'; return h;
+  }
+  function _renderAcoes(){ return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary btn-sm" onclick="finV2Imprimir()">Imprimir relatorio</button><button class="btn btn-ghost btn-sm" onclick="finV2ExportarCSV()">Exportar CSV</button></div>'; }
+  async function _carregar(){
+    var boxEl = _el(); if(!boxEl) return;
+    if(!estado.mes) estado.mes = _hojeMes();
+    boxEl.innerHTML = '<div style="color:#64748b;font-size:12px">Carregando painel...</div>';
+    try {
+      var q = '?mes='+estado.mes;
+      var r = await Promise.all([
+        api('GET','/api/dashboard/financeiro/kpis'+q),
+        api('GET','/api/dashboard/financeiro/contas'+q),
+        api('GET','/api/dashboard/financeiro/resumo'+q),
+        api('GET','/api/dashboard/financeiro/fluxo'+q),
+        api('GET','/api/dashboard/financeiro/matriz?meses=12')
+      ]);
+      var kpi=r[0], contas=r[1], res=r[2], fluxo=r[3], mtz=r[4];
+      var d = _calc(kpi, contas, res, fluxo);
+      var h = _renderFiltro(contas.contas||[]) + _renderKpis(d) + '<div class="finv2-sec"><div class="finv2-sec-t">Resumo</div><div style="font-size:13px;line-height:1.6">'+_esc(d.frase)+'</div></div>' + _renderCascata(d) + _renderFluxo(d) + _renderContas(d.contas) + _renderMatriz(mtz.meses||[]) + _renderAcoes();
+      boxEl.innerHTML = h;
+      window._finV2Dados = d; window._finV2Matriz = mtz.meses||[]; window._finV2Contas = d.contas;
+    } catch(e){ boxEl.innerHTML = '<div style="color:#b91c1c;font-size:12px">Erro: '+_esc(e.message||e)+'</div>'; }
+  }
+  window.finV2Mes = function(delta){ estado.mes = _addMes(estado.mes || _hojeMes(), delta); _carregar(); };
+  window.finV2Conta = function(id){ estado.conta = id || ''; _carregar(); };
+  window.finV2Sit = function(s){ estado.situacao = s || 'todos'; _carregar(); };
+  window.finV2Desligar = function(){ var p=document.getElementById('fin-painel-v2'); if(p) p.style.display='none'; };
+  window.finV2Init = function(){ return _carregar(); };
+  window.finV2Imprimir = function(){
+    var d = window._finV2Dados || {}, mtz = window._finV2Matriz || [], contas = window._finV2Contas || [];
+    var w = window.open('', '_blank', 'width=900,height=700');
+    if(!w) return alert('Bloqueador de popup ativo. Permita popups para este site.');
+    var hoje = new Date().toLocaleString('pt-BR'), hs='';
+    hs += '<html><head><meta charset="utf-8"><title>Relatorio financeiro - '+estado.mes+'</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#111;padding:24px;max-width:900px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 6px;border-bottom:1px solid #ccc;padding-bottom:3px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:5px 6px;border-bottom:1px solid #eee;text-align:left}td.r,th.r{text-align:right}.k{display:inline-block;margin-right:20px;font-size:14px}.muted{color:#666;font-size:11px}.cat{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px}.cat .n{width:160px}.cat .b{flex:1;background:#eee;height:10px;border-radius:5px;overflow:hidden}.cat .v{width:90px;text-align:right}</style></head><body>';
+    hs += '<h1>Relatorio financeiro - '+_esc(estado.mes)+'</h1><div class="muted">Emitido em '+hoje+' - Conta: '+(estado.conta?'selecionada':'todas')+' - Situacao: '+_esc(estado.situacao)+'</div>';
+    hs += '<h2>Indicadores</h2><div><span class="k"><b>Receita:</b> '+_fmt(d.receita)+'</span><span class="k"><b>Despesa:</b> '+_fmt(d.despesa)+'</span><span class="k"><b>Resultado:</b> '+_fmt(d.resultado)+'</span></div><p class="muted">'+_esc(d.frase||'')+'</p>';
+    hs += '<h2>Contas</h2>';
+    if(contas.length){ hs += '<table><thead><tr><th>Conta</th><th class="r">Recebido</th><th class="r">Pago</th></tr></thead><tbody>'; contas.forEach(function(c){ hs += '<tr><td>'+_esc(c.nome)+'</td><td class="r">'+_fmt(c.recebido)+'</td><td class="r">'+_fmt(c.pago)+'</td></tr>'; }); hs += '</tbody></table>'; } else hs += '<p class="muted">Nenhuma conta cadastrada.</p>';
+    hs += '<h2>Para onde foi a despesa</h2>';
+    var cats = (d.fluxo && d.fluxo.despesas) || {}, arr = Object.keys(cats).map(function(k){return {nome:k,valor:+cats[k]||0};}).sort(function(a,b){return b.valor-a.valor;});
+    if(arr.length){ var max = arr[0].valor; arr.forEach(function(c){ hs += '<div class="cat"><div class="n">'+_esc(c.nome)+'</div><div class="b"><div style="width:'+Math.round(c.valor/max*100)+'%;height:100%;background:#b91c1c"></div></div><div class="v">'+_fmt(c.valor)+'</div></div>'; }); } else hs += '<p class="muted">Sem despesas.</p>';
+    hs += '<h2>Matriz dos ultimos 12 meses</h2><table><thead><tr><th>Mes</th><th class="r">Receita</th><th class="r">Despesa</th><th class="r">Resultado</th></tr></thead><tbody>';
+    (mtz||[]).forEach(function(m){ hs += '<tr><td>'+_esc(m.mes)+'</td><td class="r">'+_fmt(m.receita)+'</td><td class="r">'+_fmt(m.despesa)+'</td><td class="r">'+_fmt(m.resultado)+'</td></tr>'; });
+    hs += '</tbody></table><p class="muted" style="margin-top:20px">Orion AT - relatorio gerado pelo painel financeiro.</p></body></html>';
+    w.document.write(hs); w.document.close(); w.focus(); setTimeout(function(){ w.print(); }, 300);
+  };
+  window.finV2ExportarCSV = function(){
+    var d = window._finV2Dados || {}, mtz = window._finV2Matriz || [], linhas = [];
+    linhas.push(['Relatorio financeiro', estado.mes]); linhas.push(['Receita', d.receita||0]); linhas.push(['Despesa', d.despesa||0]); linhas.push(['Resultado', d.resultado||0]); linhas.push([]);
+    linhas.push(['Matriz 12 meses']); linhas.push(['Mes','Receita','Despesa','Resultado']);
+    (mtz||[]).forEach(function(m){ linhas.push([m.mes, m.receita, m.despesa, m.resultado]); }); linhas.push([]);
+    linhas.push(['Para onde foi a despesa']); linhas.push(['Categoria','Valor']);
+    var cats = (d.fluxo && d.fluxo.despesas) || {}; Object.keys(cats).forEach(function(k){ linhas.push([k, cats[k]]); });
+    var csv = linhas.map(function(r){ return r.map(function(c){ var s=String(c==null?'':c); return /[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }).join(';'); }).join('\n');
+    var blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'financeiro_'+estado.mes+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); }, 200);
+  };
+  document.addEventListener('DOMContentLoaded', function(){ if(document.getElementById('fin-painel-v2')) window.finV2Init(); });
+  var orig = window.switchFinTab;
+  if(typeof orig === 'function'){ window.switchFinTab = function(tab){ orig(tab); if(tab==='paineis' && document.getElementById('fin-painel-v2')) window.finV2Init(); }; }
 })();
-// ===== FIM ETAPA 1 FINANCEIRO =====
+// ===== FIM ETAPA 2 FINANCEIRO =====

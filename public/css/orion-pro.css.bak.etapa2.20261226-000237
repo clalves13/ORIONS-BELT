@@ -1,0 +1,204 @@
+/* ═══════════════════════════════════════════════════════════════════
+   ORION PRO v2.20 — camada visual profissional
+   Carregada DEPOIS do index.html e do orion-ui.css.
+   Para desfazer tudo: remover as duas linhas "orion-pro" do index.html.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── Sem ícones decorativos (padrão único: só texto) ─────────────── */
+.pro-empty,.empty-ico{display:none!important}
+
+/* ── PAINEL: acabamento comum aos dois temas ─────────────────────── */
+#page-dashboard .dkpi-card{
+  border-radius:10px!important;padding:16px 18px 14px!important;min-height:0!important;
+  box-shadow:none!important;animation:none!important;cursor:default}
+#page-dashboard .dkpi-card[onclick]{cursor:pointer}
+#page-dashboard .dkpi-card:hover{transform:none!important}
+#page-dashboard .dkpi-card::after{display:none!important}
+#page-dashboard .dkpi-top{margin-bottom:10px!important}
+#page-dashboard .dkpi-label{font-size:10.5px!important;letter-spacing:1px!important;font-weight:600!important}
+#page-dashboard .dkpi-val{font-size:30px!important;font-weight:700!important;letter-spacing:-.5px!important;margin-bottom:8px!important;font-variant-numeric:tabular-nums;text-shadow:none!important}
+#page-dashboard .dkpi-pill{background:transparent!important;border:0!important;padding:0!important;font-size:11px!important;font-weight:500!important}
+#page-dashboard .dkpi-mini{border-radius:10px!important;padding:12px 16px!important;box-shadow:none!important;animation:none!important;transform:none!important}
+#page-dashboard .dkpi-mini-val{font-size:20px!important;font-weight:700!important;font-variant-numeric:tabular-nums}
+#page-dashboard .dkpi-mini-lbl{font-size:9.5px!important;letter-spacing:.8px!important;text-transform:uppercase;font-weight:600!important}
+#page-dashboard .dash-card{border-radius:10px!important;box-shadow:none!important}
+#page-dashboard .dash-card:hover{box-shadow:none!important}
+#page-dashboard .dash-card-title{font-size:11px!important;font-weight:600!important;letter-spacing:.9px!important;text-transform:uppercase}
+#page-dashboard .dash-card-badge{border-radius:4px!important;font-weight:600!important;letter-spacing:.4px}
+#page-dashboard .tb-title{letter-spacing:1.2px;text-transform:uppercase;font-weight:700}
+
+/* ── TEMA ESCURO ─────────────────────────────────────────────────── */
+#page-dashboard.tema-escuro{
+  --bg:#0a0f1a;--sf:#0f1626;--sf2:#131c30;--sf3:#1a253d;
+  --bd:rgba(148,163,184,.14);--bd2:rgba(148,163,184,.28);
+  --tx:#e5ebf6;--tx2:#aab8d2;--tx3:#7d8ead;--nv:#e5ebf6;--nv2:#cbd5e1;
+  background:#0a0f1a;color:var(--tx)}
+#page-dashboard.tema-escuro .content{background:transparent!important}
+#page-dashboard.tema-escuro .topbar{background:#0d1424!important;border-bottom:1px solid rgba(148,163,184,.14)!important;box-shadow:none!important}
+#page-dashboard.tema-escuro .tb-title{color:#fff!important}
+#page-dashboard.tema-escuro .tb-sub{color:var(--tx3)!important}
+#page-dashboard.tema-escuro .swrap{background:rgba(255,255,255,.04)!important;border:1px solid rgba(148,163,184,.22)!important;color:var(--tx)}
+#page-dashboard.tema-escuro .swrap input{color-scheme:dark;background:transparent!important;color:#e5ebf6!important;border:0!important}
+#page-dashboard.tema-escuro .btn-ghost{background:transparent!important;border:1px solid rgba(148,163,184,.28)!important;color:#cbd5e1!important}
+#page-dashboard.tema-escuro .btn-ghost:hover{background:rgba(148,163,184,.1)!important}
+#page-dashboard.tema-escuro .btn-primary{background:#2563eb!important;border:1px solid #2563eb!important;color:#fff!important;box-shadow:none!important}
+#page-dashboard.tema-escuro .dkpi-card,
+#page-dashboard.tema-escuro .dkpi-mini,
+#page-dashboard.tema-escuro .dash-card{background:#0f1626!important;border:1px solid rgba(148,163,184,.14)!important}
+#page-dashboard.tema-escuro .dkpi-label{color:var(--tx2)!important}
+#page-dashboard.tema-escuro .dkpi-card .dkpi-top>div>div[style]{color:var(--tx3)!important;opacity:1!important}
+#page-dashboard.tema-escuro .dkpi-val,#page-dashboard.tema-escuro .dkpi-mini-val{color:#fff!important}
+#page-dashboard.tema-escuro .dkpi-pill{color:var(--tx3)!important}
+#page-dashboard.tema-escuro .dkpi-mini-lbl{color:var(--tx3)!important}
+#page-dashboard.tema-escuro .dash-card-title{color:var(--tx2)!important}
+#page-dashboard.tema-escuro .dash-card-sub{color:var(--tx3)!important}
+#page-dashboard.tema-escuro .dash-card-badge{background:rgba(148,163,184,.1)!important;border:1px solid rgba(148,163,184,.25)!important;color:var(--tx2)!important}
+
+/* ── TEMA CLARO (mesmo acabamento, sobre branco) ─────────────────── */
+#page-dashboard.tema-claro{background:#f4f6fa}
+#page-dashboard.tema-claro .dkpi-card,
+#page-dashboard.tema-claro .dkpi-mini,
+#page-dashboard.tema-claro .dash-card{border:1px solid #e3e8f1!important}
+#page-dashboard.tema-claro .dkpi-label,#page-dashboard.tema-claro .dash-card-title{color:#64748b!important}
+
+/* ── Barra do topo: cresce em vez de vazar quando falta espaço ───── */
+.topbar{height:auto!important;min-height:52px;padding-top:6px!important;padding-bottom:6px!important;gap:12px}
+.topbar .tb-right{justify-content:flex-end}
+#page-dashboard .topbar>div:first-child{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:baseline}
+#page-dashboard .topbar>div:first-child .tb-title{grid-column:1/-1}
+.tb-sub{white-space:nowrap}
+.pro-tema-link{background:none;border:0;padding:0;font:inherit;font-size:10px;color:var(--tx3);text-decoration:underline;cursor:pointer;white-space:nowrap}
+.pro-tema-link:hover{color:var(--tx)}
+
+/* ── Cartões de estoque de suprimentos: botões iguais e alinhados ── */
+.sc-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sc-btns .btn{width:100%;justify-content:center;white-space:nowrap}
+
+/* ── Histórico de trocas automáticas: linhas rótulo/valor ───────── */
+.tr-det{display:grid;gap:3px;font-size:11.5px;line-height:1.4}
+.tr-det>div{display:grid;grid-template-columns:128px 1fr;gap:8px}
+.tr-det span{color:var(--tx3);font-weight:600}
+
+/* ── Ícones discretos nos cartões de indicador (linha fina, cor do cartão) ── */
+#page-dashboard .dkpi-icon,#page-dashboard .dkpi-mini-ico{display:flex!important;align-items:center;justify-content:center;border-radius:10px!important;background:rgba(var(--k),.12)!important;border:1px solid rgba(var(--k),.26)!important;color:rgb(var(--k))!important;box-shadow:none!important;backdrop-filter:none!important}
+#page-dashboard .dkpi-icon{width:36px!important;height:36px!important}
+#page-dashboard .dkpi-icon svg{width:19px!important;height:19px!important;stroke:currentColor!important;stroke-width:1.7!important}
+#page-dashboard .dkpi-mini-ico{width:30px!important;height:30px!important}
+#page-dashboard .dkpi-mini-ico svg{width:16px!important;height:16px!important;stroke:currentColor!important;stroke-width:1.7!important}
+
+/* ── Barra de filtros do painel ── */
+.dash-fbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px;font-size:12px;color:var(--tx3)}
+.df-lbl{font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--tx3);margin-right:2px}
+.df-chip{font:inherit;font-size:12px;padding:4px 11px;border-radius:8px;border:1px solid var(--bd2);background:transparent;color:var(--tx2);cursor:pointer}
+.df-chip:hover{background:rgba(var(--p1),.1)}
+.df-chip.on{background:rgba(var(--p1),.16);border-color:rgba(var(--p1),.5);color:var(--tx)}
+.df-sep{width:1px;height:18px;background:var(--bd2);margin:0 6px}
+.df-dica{margin-left:8px;font-size:11px;color:var(--tx3)}
+.dkpi-delta{position:relative;z-index:1;margin-top:6px;font-size:11px;max-width:58%;line-height:1.4}
+.dl-g{color:#10b981;font-weight:600}.dl-r{color:#ef4444;font-weight:600}.dl-n{color:var(--tx3)}
+
+/* ── Painel do cliente ── */
+.c360-kr{display:flex;gap:8px;flex-wrap:wrap}
+.c360-k{flex:1;min-width:110px;border:1px solid var(--bd);border-radius:10px;padding:9px 12px;background:var(--sf2)}
+.c360-k b{display:block;font-size:19px;font-weight:700}.c360-k span{font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:var(--tx3);font-weight:600}
+.c360-s{margin-top:16px}.c360-h{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--tx2);margin-bottom:6px}
+.c360-t{width:100%;border-collapse:collapse;font-size:12px}.c360-t th{text-align:left;font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:var(--tx3);padding:5px 8px;border-bottom:1px solid var(--bd)}
+.c360-t td{padding:6px 8px;border-bottom:1px solid var(--bd);vertical-align:top}.c360-v{font-size:12px;color:var(--tx3);padding:4px 0}
+
+/* ── PALETA ÚNICA (Dashboard, Financeiro e portais) ───────────────── */
+:root{--p1:59,130,246;--p2:16,185,129;--p3:139,92,246;--p4:245,158,11;--p5:239,68,68;--p6:6,182,212}
+
+/* ── CARTÕES: cor suave própria + faixa colorida ao passar o mouse ou clicar (igual ao menu) ── */
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas))){
+  --k:var(--p1);position:relative;
+  background-image:linear-gradient(135deg,rgba(var(--k),.08),rgba(var(--k),0) 58%)!important;
+  border-top:2px solid rgba(var(--k),.5)!important;
+  transition:background-image .18s,box-shadow .18s,transform .18s}
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas))):nth-child(6n+2){--k:var(--p2)}
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas))):nth-child(6n+3){--k:var(--p3)}
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas))):nth-child(6n+4){--k:var(--p4)}
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas))):nth-child(6n+5){--k:var(--p5)}
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas))):nth-child(6n+6){--k:var(--p6)}
+#page-dashboard .dkpi-card:nth-child(4){--k:var(--p5)}
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas)))::before{
+  content:''!important;position:absolute!important;left:0!important;top:0!important;bottom:0!important;right:auto!important;
+  width:3px!important;height:auto!important;border-radius:10px 0 0 10px!important;display:block!important;
+  background:rgb(var(--k))!important;opacity:.3;transform:none!important;animation:none!important;transition:opacity .18s,width .18s}
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas))):hover{
+  background-image:linear-gradient(135deg,rgba(var(--k),.16),rgba(var(--k),.03) 62%)!important;
+  box-shadow:0 10px 24px -14px rgba(var(--k),.7)!important;transform:translateY(-1px)!important}
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas))):hover::before,
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas))):active::before,
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas))):focus-within::before{opacity:1;width:5px!important}
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,#page-financeiro .fin-sec,.scard,.cli-card,.card:not(:has(table,select,input,textarea,.twrap,canvas))):active{
+  background-image:linear-gradient(135deg,rgba(var(--k),.24),rgba(var(--k),.06) 62%)!important;transform:none!important}
+
+
+/* faixa lateral em todos os cartões: ladrilhos cortam o excesso; cartões grandes não se mexem ao passar o mouse */
+:is(#page-dashboard .dkpi-card,#page-dashboard .dkpi-mini,#page-dashboard .dash-card,.fin-kpi,.scard){overflow:hidden}
+:is(.cli-card,#page-financeiro .fin-sec,.card:not(:has(table,select,input,textarea,.twrap,canvas))):hover{transform:none!important}
+.scard{border-left-width:1px!important;border-left-color:#e2e8f0!important}
+.scard::after{display:none!important}
+
+/* ── MENU LATERAL: cor própria por módulo ────────────────────────── */
+#sidebar .ni{--mc:#60a5fa;transition:background .15s,box-shadow .15s}
+#sidebar .ni[data-modulo=dashboard]{--mc:#38bdf8}#sidebar .ni[data-modulo=os]{--mc:#60a5fa}
+#sidebar .ni[data-modulo=agenda]{--mc:#a78bfa}#sidebar .ni[data-modulo=logistica]{--mc:#fbbf24}
+#sidebar .ni[data-modulo=lab]{--mc:#2dd4bf}#sidebar .ni[data-modulo=historico]{--mc:#94a3b8}
+#sidebar .ni[data-modulo=estoque]{--mc:#fb923c}#sidebar .ni[data-modulo=supr-cli]{--mc:#f472b6}
+#sidebar .ni[data-modulo=equipamentos]{--mc:#818cf8}#sidebar .ni[data-modulo=clientes]{--mc:#34d399}
+#sidebar .ni[data-modulo=tecnicos]{--mc:#22d3ee}#sidebar .ni[data-modulo=usuarios]{--mc:#c084fc}
+#sidebar .ni[data-modulo=contratos]{--mc:#4ade80}#sidebar .ni[data-modulo=financeiro]{--mc:#facc15}
+#sidebar .ni[data-modulo=notificacoes]{--mc:#f87171}#sidebar .ni[data-modulo=relatorios]{--mc:#7dd3fc}
+#sidebar .ni[data-modulo=configuracoes]{--mc:#cbd5e1}
+#sidebar .ni>svg{color:var(--mc)!important;opacity:.8}
+#sidebar .ni:hover{background:color-mix(in srgb,var(--mc) 13%,transparent)!important;box-shadow:inset 3px 0 0 var(--mc)}
+#sidebar .ni:hover>svg,#sidebar .ni.active>svg{opacity:1}
+#sidebar .ni.active{background:color-mix(in srgb,var(--mc) 20%,transparent)!important;box-shadow:inset 3px 0 0 var(--mc);border-left-color:var(--mc)!important;color:#fff!important}
+
+/* ── GRÁFICOS: mesma altura, mesmo alinhamento ───────────────────── */
+#page-dashboard #dash-inner>div[style*="grid-template-columns"]{align-items:stretch!important}
+#page-dashboard .dash-card{display:flex;flex-direction:column}
+.pro-chart{position:relative;width:100%;height:230px;flex:none}
+#page-dashboard .dash-card .barchart{height:230px;overflow:auto;justify-content:flex-start;gap:9px}
+#page-dashboard .barrow{--k:var(--p1)}
+#page-dashboard .barrow:nth-child(6n+2){--k:var(--p2)}#page-dashboard .barrow:nth-child(6n+3){--k:var(--p3)}
+#page-dashboard .barrow:nth-child(6n+4){--k:var(--p4)}#page-dashboard .barrow:nth-child(6n+5){--k:var(--p5)}
+#page-dashboard .barrow:nth-child(6n+6){--k:var(--p6)}
+#page-dashboard .bartrack{background:rgba(148,163,184,.16)!important;border-radius:99px!important;height:16px!important}
+#page-dashboard .barfill{background:linear-gradient(90deg,rgba(var(--k),.55),rgb(var(--k)))!important;border-radius:99px!important}
+#page-dashboard .barfill .barval{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.4);font-weight:700}
+.hb-t{height:12px!important;border-radius:99px!important;background:rgba(148,163,184,.18)!important;overflow:hidden}
+.hb-b{border-radius:99px!important;background-image:linear-gradient(90deg,rgba(255,255,255,.2),rgba(255,255,255,0))}
+
+/* Financeiro: grade 2x2 com cartões de mesma altura */
+#page-financeiro .fin-cols{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:16px!important;align-items:stretch!important}
+#page-financeiro .fin-sec{min-height:250px;border-radius:10px;border:1px solid var(--bd)}
+#page-financeiro .fin-sec h4{font-size:11px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:var(--tx2)}
+#page-financeiro .fin-kpi{border-radius:10px}
+
+#page-financeiro .fin-sec:has(#pn-cop-t){grid-column:1/-1}
+
+/* ── Mini-gráfico de tendência nos cartões ───────────────────────── */
+.pro-spark{position:absolute;right:16px;bottom:12px;width:42%;height:38px;pointer-events:none;z-index:1}
+.pro-spark svg{width:100%;height:100%;overflow:visible}
+.pro-spark-cap{position:absolute;right:0;top:-12px;font-size:8.5px;letter-spacing:.5px;text-transform:uppercase;opacity:.6;white-space:nowrap}
+
+/* ── Aviso de sessão expirada ────────────────────────────────────── */
+.relogin-ov{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(5,9,18,.62);backdrop-filter:blur(3px)}
+.relogin-box{width:min(380px,92vw);background:#fff;border-radius:12px;padding:22px 22px 18px;box-shadow:0 30px 80px -20px rgba(0,0,0,.6);font-family:inherit}
+.relogin-t{font-size:16px;font-weight:800;color:#0f172a}
+.relogin-s{font-size:12.5px;color:#475569;margin:6px 0 14px;line-height:1.5}
+.relogin-box label{display:block;font-size:11px;font-weight:700;color:#475569;margin:8px 0 3px;text-transform:uppercase;letter-spacing:.5px}
+.relogin-box input{width:100%;height:36px;border:1px solid #cbd5e1;border-radius:6px;padding:0 10px;font-size:13px;font-family:inherit}
+.relogin-err{min-height:16px;font-size:12px;color:#b91c1c;margin-top:8px}
+.relogin-act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+
+/* ===== ETAPA 1 FINANCEIRO ===== */
+.finv2-kpi{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px}
+.finv2-kpi-l{font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.finv2-kpi-v{font-size:22px;font-weight:800;margin-top:4px;line-height:1.1}
+.finv2-kpi-s{font-size:11px;color:#94a3b8;margin-top:4px}
+.finv2-sec{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.finv2-sec-t{font-size:12px;font-weight:700;color:#0f1e3d;margin-bottom:10px;text-transform:uppercase;letter-spacing:.6px}
+/* ===== FIM ETAPA 1 FINANCEIRO ===== */

@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const mpsRouter = require('./orion-mps/server/mps-router');
 const multer  = require('multer');
 const cloudinary = require('cloudinary').v2;
@@ -3394,5 +3394,22 @@ connectDB().then(async()=>{
     if (orfas.length) console.log(`Portal: ${orfas.length} OS sem tenant_id corrigida(s).`);
   } catch(e) { console.error('Ajuste de OS do portal:', e.message); }
   
-  app.listen(PORT,()=>console.log(`Orion Print v4 MongoDB porta ${PORT}`));
+  // ===== ETAPA 2 FINANCEIRO — matriz mensal =====
+app.get('/api/dashboard/financeiro/matriz', requireAuth, requireFinanceiroAcesso, async (req,res) => {
+  try {
+    const meses = Math.min(Math.max(parseInt(req.query.meses||'12',10)||12, 1), 24);
+    const all = await tenantCol('financeiro', req).find().toArray();
+    const hoje = new Date(); const out = [];
+    for (let i = meses-1; i >= 0; i--) {
+      const d = new Date(hoje.getFullYear(), hoje.getMonth()-i, 1);
+      const m = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+      const rec = all.filter(l=>(l.data||'').slice(0,7)===m && l.tipo==='receita').reduce((s,l)=>s+(+l.valor||0),0);
+      const des = all.filter(l=>(l.data||'').slice(0,7)===m && l.tipo==='despesa').reduce((s,l)=>s+(+l.valor||0),0);
+      out.push({ mes:m, receita:rec, despesa:des, resultado:rec-des });
+    }
+    res.json({ meses: out });
+  } catch(e){ res.status(500).json({ error:e.message }); }
+});
+// ===== FIM ETAPA 2 FINANCEIRO =====
+app.listen(PORT,()=>console.log(`Orion Print v4 MongoDB porta ${PORT}`));
 }).catch(e=>{console.error('Erro DB:',e);process.exit(1);});

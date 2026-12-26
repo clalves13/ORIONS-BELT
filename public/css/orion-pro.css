@@ -202,3 +202,24 @@
 .finv2-sec{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:12px}
 .finv2-sec-t{font-size:12px;font-weight:700;color:#0f1e3d;margin-bottom:10px;text-transform:uppercase;letter-spacing:.6px}
 /* ===== FIM ETAPA 1 FINANCEIRO ===== */
+/* ===== ETAPA 2 FINANCEIRO ===== */
+.finv2-filtro{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.finv2-fm{display:flex;align-items:center;gap:6px}
+.finv2-mes{font-weight:700;font-size:13px;min-width:76px;text-align:center}
+.finv2-contas,.finv2-sit{display:flex;flex-wrap:wrap;gap:6px}
+.finv2-conta-btn{background:#fff;border:1px solid #e2e8f0;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;color:#475569}
+.finv2-conta-btn.ativo{background:#0f1e3d;color:#fff;border-color:#0f1e3d}
+.finv2-cascata{display:grid;grid-template-columns:110px 1fr 110px;gap:6px 10px;align-items:center;font-size:12px}
+.finv2-cascata-l{color:#475569}
+.finv2-cascata-bar{background:#eef2f7;border-radius:4px;height:14px;overflow:hidden}
+.finv2-cascata-fill{height:100%;border-radius:4px}
+.finv2-cascata-v{text-align:right;font-weight:600}
+.finv2-cat{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px}
+.finv2-cat-n{width:160px;color:#475569}
+.finv2-cat-bar{flex:1;background:#eef2f7;height:10px;border-radius:5px;overflow:hidden}
+.finv2-cat-fill{height:100%;background:#b91c1c;border-radius:5px}
+.finv2-cat-v{width:90px;text-align:right;font-weight:600;color:#b91c1c}
+.finv2-matriz{width:100%;font-size:12px;border-collapse:collapse}
+.finv2-matriz th{padding:6px;border-bottom:1px solid #e2e8f0;color:#475569;font-weight:600}
+.finv2-matriz td{padding:6px;border-bottom:1px solid #f1f5f9}
+@media print{ body *{visibility:hidden!important} #fin-painel-v2, #fin-painel-v2 *{visibility:visible!important} #fin-painel-v2{position:absolute;left:0;top:0;width:100%} .finv2-filtro, #fin-painel-v2 button{display:none!important} }
