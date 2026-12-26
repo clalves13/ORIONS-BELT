@@ -288,3 +288,10 @@
   #login-screen .login-right{ max-width:100%; }
   .orion-universe{ height:260px; }
 }
+/* ===== login-right-fix ===== */
+#login-screen{ display:flex !important; align-items:center !important; justify-content:space-between !important; padding:0 6vw !important; gap:4vw !important; }
+#login-screen #lbox{ flex:0 0 auto !important; height:auto !important; min-height:0 !important; align-self:center !important; }
+#login-screen .login-right{ flex:1 1 auto !important; max-width:620px !important; display:flex !important; flex-direction:column !important; align-items:center !important; text-align:center !important; gap:14px !important; }
+#login-screen .login-right .orion-universe{ width:100% !important; height:auto !important; aspect-ratio:1/1; max-height:420px; }
+#login-screen .login-right .orion-constellation{ width:100% !important; height:100% !important; }
+@media (max-width:900px){ #login-screen{ flex-direction:column !important; padding:24px !important; } #login-screen .login-right{ max-width:100% !important; } }
