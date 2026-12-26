@@ -247,7 +247,7 @@
     return { receita: rec, despesa: des, resultado: rec-des,
       vsMesAnterior: (kpi && kpi.vsMesAnterior) ? { receita:(kpi.vsMesAnterior.receita!==undefined?kpi.vsMesAnterior.receita:null), despesa:(kpi.vsMesAnterior.despesa!==undefined?kpi.vsMesAnterior.despesa:null) } : { receita:null, despesa:null },
       contas: (contas && contas.contas) || [],
-      frase: (res && res.frase) || 'Sem dado.',
+      frase: (res && res.frase) ? res.frase : (kpi && kpi.mes ? ('Em '+kpi.mes+': receita '+(+kpi.receita||0).toFixed(2)+', despesa '+(+kpi.despesa||0).toFixed(2)+', resultado '+((+kpi.receita||0)-(+kpi.despesa||0)).toFixed(2)).replace(/\./g,',') : 'Sem dado.'),
       fluxo: fluxo || { receitas:{}, despesas:{} } };
   }
   function _renderFiltro(contas){
@@ -286,6 +286,8 @@
     h += '</div>'; return h;
   }
   function _renderMatriz(mtz){
+    mtz = mtz || [];
+    if(!mtz.length){ return '<div class="finv2-sec"><div class="finv2-sec-t">Matriz dos ultimos 12 meses</div><div style="color:#64748b;font-size:12px">Sem dado.</div></div>'; }
     var h = '<div class="finv2-sec"><div class="finv2-sec-t">Matriz dos ultimos 12 meses</div><div style="overflow-x:auto"><table class="finv2-matriz"><thead><tr><th>Mes</th><th style="text-align:right">Receita</th><th style="text-align:right">Despesa</th><th style="text-align:right">Resultado</th></tr></thead><tbody>';
     (mtz||[]).forEach(function(m){ var cor = m.resultado>=0?'#15803d':'#b91c1c'; h += '<tr><td>'+_esc(_mesBR(m.mes))+'</td><td style="text-align:right;color:#15803d">'+_fmt(m.receita)+'</td><td style="text-align:right;color:#b91c1c">'+_fmt(m.despesa)+'</td><td style="text-align:right;color:'+cor+';font-weight:700">'+_fmt(m.resultado)+'</td></tr>'; });
     h += '</tbody></table></div></div>'; return h;
@@ -324,13 +326,14 @@
     try {
       var q = '?mes='+estado.mes;
       var _pParque = api('GET','/api/dashboard/financeiro/parque?mes='+estado.mes).catch(function(){ return null; });
+      var _safe = function(p){ return p.catch(function(){ return null; }); };
       var r = await Promise.all([
-        api('GET','/api/dashboard/financeiro/parque?mes='+estado.mes),
-        api('GET','/api/dashboard/financeiro/kpis'+q),
-        api('GET','/api/dashboard/financeiro/contas'+q),
-        api('GET','/api/dashboard/financeiro/resumo'+q),
-        api('GET','/api/dashboard/financeiro/fluxo'+q),
-        api('GET','/api/dashboard/financeiro/matriz?meses=12')
+        _safe(api('GET','/api/dashboard/financeiro/kpis?mes='+estado.mes)),
+        _safe(api('GET','/api/dashboard/financeiro/contas?mes='+estado.mes)),
+        _safe(api('GET','/api/dashboard/financeiro/resumo?mes='+estado.mes)),
+        _safe(api('GET','/api/dashboard/financeiro/fluxo?mes='+estado.mes)),
+        _safe(api('GET','/api/dashboard/financeiro/matriz?meses=12')),
+        _safe(api('GET','/api/dashboard/financeiro/parque?mes='+estado.mes))
       ]);
       var kpi=r[0], contas=r[1], res=r[2], fluxo=r[3], mtz=r[4], parq=r[5];
       var d = _calc(kpi, contas, res, fluxo);
@@ -342,7 +345,6 @@
   window.finV2Mes = function(delta){ estado.mes = _addMes(estado.mes || _hojeMes(), delta); _carregar(); };
   window.finV2Conta = function(id){ estado.conta = id || ''; _carregar(); };
   window.finV2Sit = function(s){ estado.situacao = s || 'todos'; _carregar(); };
-  window.finV2Desligar = function(){ var p=document.getElementById('fin-painel-v2'); if(p) p.style.display='none'; };
   window.finV2Init = function(){ return _carregar(); };
   window.finV2Imprimir = function(){
     var d = window._finV2Dados || {}, mtz = window._finV2Matriz || [], contas = window._finV2Contas || [];
