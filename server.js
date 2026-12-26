@@ -3245,6 +3245,7 @@ app.get('/api/dashboard/financeiro/contas', requireAuth, requireFinanceiroAcesso
     }))});
   } catch(e){ res.status(500).json({ error:e.message }); }
 });
+const _mesBR = v => { const p=String(v||'').split('-'); return p.length>=2 ? (p[1]+'-'+p[0]) : String(v||''); };
 app.get('/api/dashboard/financeiro/resumo', requireAuth, requireFinanceiroAcesso, async (req,res) => {
   try {
     const mes = String(req.query.mes||'').slice(0,7);
@@ -3257,7 +3258,7 @@ app.get('/api/dashboard/financeiro/resumo', requireAuth, requireFinanceiroAcesso
     const cats = all.filter(l=>(l.data||'').slice(0,7)===mes && l.tipo==='despesa').reduce((o,l)=>{ const k=l.categoria||'Outros'; o[k]=(o[k]||0)+(+l.valor||0); return o; },{});
     const maior = Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
     res.json({ mes, receita:rec, despesa:des, resultado:rec-des, varReceita:vr, maiorCategoria:maior||null,
-      frase: rec>0 ? ('Em '+mes+': receita '+rec.toFixed(2)+', despesa '+des.toFixed(2)+', resultado '+(rec-des).toFixed(2)+(vr!==null?' ('+vr+'% vs mês anterior)':'')).replace(/\./g,',') : 'Sem receita em '+mes });
+      frase: rec>0 ? ('Em '+_mesBR(mes)+': receita '+rec.toFixed(2)+', despesa '+des.toFixed(2)+', resultado '+(rec-des).toFixed(2)+(vr!==null?' ('+vr+'% vs mês anterior)':'')).replace(/\./g,',') : 'Sem receita em '+_mesBR(mes) });
   } catch(e){ res.status(500).json({ error:e.message }); }
 });
 // ===== FIM ETAPA 1 FINANCEIRO =====
