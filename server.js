@@ -3379,22 +3379,7 @@ function calcTonerGasto(rendimentoReal, rendimentoNominal) {
 }
 // ===== FIM P2 TONER GASTO =====
 app.use('/mps', mpsRouter);
-app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
-
-connectDB().then(async()=>{
-  await _p0MigrarDetectadas();
-  // Correção única: OS abertas pelo portal antes do ajuste ficaram sem tenant_id e sumiam da lista do sistema
-  try {
-    const orfas = await col('ordens').find({ origem:'portal', tenant_id:{ $exists:false } }).toArray();
-    for (const o of orfas) {
-      let t = TENANT_PADRAO;
-      try { const c = await col('clientes').findOne({ _id:new ObjectId(o.cliente_id) }); if (c && c.tenant_id) t = c.tenant_id; } catch(e) {}
-      await col('ordens').updateOne({ _id:o._id }, { $set:{ tenant_id:t } });
-    }
-    if (orfas.length) console.log(`Portal: ${orfas.length} OS sem tenant_id corrigida(s).`);
-  } catch(e) { console.error('Ajuste de OS do portal:', e.message); }
-  
-  // ===== ETAPA 2 FINANCEIRO — matriz mensal =====
+// ===== ETAPA 2 FINANCEIRO — matriz mensal =====
 app.get('/api/dashboard/financeiro/matriz', requireAuth, requireFinanceiroAcesso, async (req,res) => {
   try {
     const meses = Math.min(Math.max(parseInt(req.query.meses||'12',10)||12, 1), 24);
@@ -3411,5 +3396,21 @@ app.get('/api/dashboard/financeiro/matriz', requireAuth, requireFinanceiroAcesso
   } catch(e){ res.status(500).json({ error:e.message }); }
 });
 // ===== FIM ETAPA 2 FINANCEIRO =====
+app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
+
+connectDB().then(async()=>{
+  await _p0MigrarDetectadas();
+  // Correção única: OS abertas pelo portal antes do ajuste ficaram sem tenant_id e sumiam da lista do sistema
+  try {
+    const orfas = await col('ordens').find({ origem:'portal', tenant_id:{ $exists:false } }).toArray();
+    for (const o of orfas) {
+      let t = TENANT_PADRAO;
+      try { const c = await col('clientes').findOne({ _id:new ObjectId(o.cliente_id) }); if (c && c.tenant_id) t = c.tenant_id; } catch(e) {}
+      await col('ordens').updateOne({ _id:o._id }, { $set:{ tenant_id:t } });
+    }
+    if (orfas.length) console.log(`Portal: ${orfas.length} OS sem tenant_id corrigida(s).`);
+  } catch(e) { console.error('Ajuste de OS do portal:', e.message); }
+  
+  
 app.listen(PORT,()=>console.log(`Orion Print v4 MongoDB porta ${PORT}`));
 }).catch(e=>{console.error('Erro DB:',e);process.exit(1);});
