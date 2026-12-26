@@ -5086,28 +5086,26 @@ function showToast(msg, tipo) {
 }
 
 async function doLogin() {
-  const login = document.getElementById('l-user').value.trim();
-  const senha = document.getElementById('l-pass').value;
+  const login = (document.getElementById('l-user')||{}).value ? document.getElementById('l-user').value.trim() : '';
+  const senha = (document.getElementById('l-pass')||{}).value ? document.getElementById('l-pass').value : '';
+  if(!login || !senha){ alert('Informe usuário e senha.'); return; }
   try {
     const res = await api('POST', '/api/login', { login, senha });
     G.user = res.user;
     console.log('[ORION-USER]', JSON.stringify(res.user));
-    let isMaster=false; try{ isMaster = _checkMaster(res.user); }catch(e){ console.warn(e); }
-    try{ _applyMasterClass(isMaster); }catch(e){ console.warn(e); }
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('sidebar').style.display = 'flex';
-    document.getElementById('mobile-topbar').style.display = '';
-    document.getElementById('main').style.display = 'block';
-    document.getElementById('sb-av').textContent = res.user.nome[0].toUpperCase();
-    document.getElementById('sb-name').textContent = res.user.nome;
-    document.getElementById('sb-role').textContent = isMaster ? 'Master Admin' : res.user.role === 'admin' ? 'Administrador' : 'Técnico';
-    await loadAll();
-    applyPermissoes(res.user);
-    document.getElementById('dev-footer').style.display='flex';
-    setTimeout(()=>gerarNotificacoes().catch(()=>{}), 800);
-  } catch(e) {
-    const el = document.getElementById('lerr');
-    el.textContent = e.message; el.style.display = 'block';
+    // esconde login / mostra sistema ANTES de qualquer coisa que possa falhar
+    try{ document.getElementById('login-screen').style.display = 'none'; }catch(e){}
+    try{ document.getElementById('sidebar').style.display = 'flex'; }catch(e){}
+    try{ if(document.getElementById('mobile-topbar')) document.getElementById('mobile-topbar').style.display = ''; }catch(e){}
+    try{ if(document.getElementById('main')) document.getElementById('main').style.display = 'block'; }catch(e){}
+    try{ if(document.getElementById('sb-av')) document.getElementById('sb-av').textContent = (res.user.nome||'?')[0].toUpperCase(); }catch(e){}
+    try{ if(document.getElementById('sb-name')) document.getElementById('sb-name').textContent = res.user.nome||''; }catch(e){}
+    // protecoes: se falharem, nao bloqueiam a entrada
+    try{ const isMaster = _checkMaster(res.user); _applyMasterClass(isMaster); }catch(e){ console.warn('master check:', e && e.message); }
+    try{ if(typeof loadAll==='function') await loadAll(); }catch(e){ console.warn('loadAll:', e && e.message); }
+  } catch(e){
+    alert('Falha no login: ' + (e && e.message ? e.message : e));
+    console.error('DOLOGIN_ERRO', e);
   }
 }
 
