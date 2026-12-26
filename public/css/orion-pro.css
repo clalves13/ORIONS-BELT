@@ -334,3 +334,14 @@ html, body{ height:100% !important; min-height:100% !important; margin:0 !import
 #login-screen .login-foot{ left:50% !important; transform:translateX(-50%) !important; width:auto !important; margin-left:0 !important; text-align:center !important; }
 #login-screen .login-right .orion-universe{ width:min(46vw,560px) !important; max-height:340px !important; }
 #login-screen .login-right .orion-constellation{ width:100% !important; height:100% !important; }
+/* ===== LOGIN COLUNA ESQUERDA ===== */
+#login-screen{ display:flex !important; align-items:center !important; justify-content:space-between !important; padding:0 6vw !important; gap:4vw !important; position:relative !important; }
+#login-screen .login-left{ display:flex !important; flex-direction:column !important; align-items:center !important; gap:12px !important; flex:0 0 auto !important; }
+#login-screen .login-left .login-title{ position:static !important; transform:none !important; width:auto !important; margin:0 !important; text-align:center !important; font-size:21px !important; line-height:1.25 !important; }
+#login-screen .login-left .login-foot{ position:static !important; transform:none !important; width:auto !important; margin:0 !important; text-align:center !important; font-size:11px !important; color:#94a3b8 !important; }
+#login-screen .login-left .login-foot a{ color:#38bdf8 !important; text-decoration:none !important; }
+#login-screen .login-right .orion-universe{ width:min(40vw,480px) !important; max-height:300px !important; }
+#login-screen .login-right .orion-constellation{ width:100% !important; height:100% !important; transform:translate(-50%,-50%) scale(0.86) !important; }
+#login-screen .login-langs{ position:absolute !important; right:18px !important; top:18px !important; z-index:5 !important; display:flex !important; gap:6px !important; }
+#login-screen .login-langs .lang-btn{ opacity:.6; }
+#login-screen .login-langs .lang-btn:hover{ opacity:1; }
