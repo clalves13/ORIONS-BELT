@@ -391,3 +391,5 @@ html body #login-screen #login-foot a{ color:#38bdf8 !important; text-decoration
   z-index:2147483000 !important;
   pointer-events:auto !important;
 }
+/* FIX LOGIN */
+html body div#login-screen#login-screen[style*="display: none"]{ display:none !important; }
