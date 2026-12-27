@@ -1,12 +1,11 @@
-/* Orion Print — constelacao interativa (Etapa C: upgrade visual)
- * Nao executa login nem navegacao. Ao selecionar modulo, emite:
+/* Orion Print — constelacao interativa (Etapa D-visual: geometria real + composicao)
+ * Nao executa login nem navegacao. Emite:
  * document.dispatchEvent(new CustomEvent("orion:module-select",
  *   { detail: { module: "dashboard", star: "betelgeuse", source: "star" } }));
  */
 (() => {
   "use strict";
 
-  // Icones de linha (SVG inline), discretos.
   const ICONS = {
     dashboard: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
     cadastros: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
@@ -17,18 +16,17 @@
     monitoramento: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M7 10l2 2 3-4 2 3 3-2"/></svg>'
   };
 
-  // Posicoes reais de Orion (x,y em % do palco) + cartao (cx,cy em %).
+  // Geometria real de Orion + cartoes fora da constelacao.
   const MODULES = [
-    { star: "betelgeuse", module: "dashboard",      name: "Dashboard",      desc: "Visao central da operacao",        x: 26, y: 18, cx: 34, cy: 8,  delay: "0s"   },
-    { star: "bellatrix",  module: "cadastros",      name: "Cadastros",      desc: "Clientes, equipamentos e dados",   x: 74, y: 22, cx: 80, cy: 12, delay: ".4s"  },
-    { star: "alnitak",    module: "bilhetagem",     name: "Bilhetagem",     desc: "Leituras, paginas e MPS",          x: 47, y: 50, cx: 36, cy: 44, delay: ".8s"  },
-    { star: "alnilam",    module: "contratos",      name: "Contratos",      desc: "Franquias, servicos e SLAs",       x: 50, y: 47, cx: 60, cy: 58, delay: "1.2s" },
-    { star: "mintaka",    module: "logistica",      name: "Logistica",      desc: "Rotas, entregas e movimentacoes",  x: 53, y: 44, cx: 68, cy: 30, delay: "1.6s" },
-    { star: "saiph",      module: "financeiro",     name: "Financeiro",     desc: "Fechamento e controle financeiro", x: 30, y: 82, cx: 12, cy: 72, delay: "2s"   },
-    { star: "rigel",      module: "monitoramento",  name: "Monitoramento",  desc: "Equipamentos e telemetria",        x: 74, y: 80, cx: 78, cy: 76, delay: "2.4s" }
+    { star: "betelgeuse", module: "dashboard",     name: "Dashboard",     desc: "Visao central da operacao",        x: 24, y: 14, cx: 30, cy: 4,  delay: "0s"   },
+    { star: "bellatrix",  module: "cadastros",     name: "Cadastros",     desc: "Clientes, equipamentos e dados",   x: 76, y: 18, cx: 82, cy: 10, delay: ".4s"  },
+    { star: "alnitak",    module: "bilhetagem",    name: "Bilhetagem",    desc: "Leituras, paginas e MPS",          x: 43, y: 50, cx: 18, cy: 44, delay: ".8s"  },
+    { star: "alnilam",    module: "contratos",     name: "Contratos",     desc: "Franquias, servicos e SLAs",       x: 50, y: 47, cx: 56, cy: 62, delay: "1.2s" },
+    { star: "mintaka",    module: "logistica",     name: "Logistica",     desc: "Rotas, entregas e movimentacoes",  x: 57, y: 44, cx: 70, cy: 32, delay: "1.6s" },
+    { star: "saiph",      module: "financeiro",    name: "Financeiro",    desc: "Fechamento e controle financeiro", x: 28, y: 84, cx: 8,  cy: 74, delay: "2s"   },
+    { star: "rigel",      module: "monitoramento", name: "Monitoramento", desc: "Equipamentos e telemetria",        x: 76, y: 80, cx: 80, cy: 76, delay: "2.4s" }
   ];
 
-  // Linhas de Orion (pares de estrelas) — geometria caracteristica.
   const LINKS = [
     ["betelgeuse","bellatrix"],
     ["betelgeuse","alnitak"],
@@ -60,7 +58,6 @@
       </div>`;
     login.appendChild(root);
 
-    const art = root.querySelector(".oc-art");
     const svg = root.querySelector(".oc-lines");
     const stars = root.querySelector(".oc-stars");
     const cards = root.querySelector(".oc-cards");
@@ -68,7 +65,6 @@
     const byStar = {};
     MODULES.forEach(m => { byStar[m.star] = m; });
 
-    // Linhas: uma base + uma camada de fluxo por conexao.
     const NS = "http://www.w3.org/2000/svg";
     LINKS.forEach(pair => {
       const a = byStar[pair[0]], b = byStar[pair[1]];
@@ -106,10 +102,12 @@
       star.style.setProperty("--y", `${item.y}%`);
       star.style.setProperty("--delay", item.delay);
       star.setAttribute("aria-label", `${item.name}: selecionar modulo`);
-      const label = document.createElement("span");
-      label.className = "oc-star-label";
-      label.textContent = item.star === "betelgeuse" ? "BETELGEUSE" : item.star.toUpperCase();
-      star.appendChild(label);
+      if (item.star === "betelgeuse") {
+        const label = document.createElement("span");
+        label.className = "oc-star-label";
+        label.textContent = "BETELGEUSE";
+        star.appendChild(label);
+      }
       star.addEventListener("click", () => select(item, "star"));
       stars.appendChild(star);
 
