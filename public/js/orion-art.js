@@ -1,6 +1,7 @@
 /* ORION PRINT - arte da tela de login (SVG).
    7 cartoes; Financeiro na ponta esquerda de Betelgeuse;
    Monitoramento em 2 linhas: "Desempenho em" / "tempo real";
+   sem as linhas ab (Monitoramento-Cadastros) e cl (Alnilam-Logistica);
    cometa duplo abaixo de "Tudo sob controle", espessura crescente.
    Nao altera login nem autenticacao. */
 (function () {
@@ -53,7 +54,8 @@
   ];
 
   var ST = { a:[1075,172], b:[1376,174], g:[1138,312], p:[1411,360], c:[1324,441], d:[1196,483], l:[1363,562], f:[1133,615] };
-  var LINES = ['ab','ag','bg','bp','gd','pc','cd','cl','pl','df'];
+  // LINES sem 'ab' (Monitoramento-Cadastros) e sem 'cl' (Alnilam-Logistica)
+  var LINES = ['ag','bg','bp','gd','pc','cd','pl','df'];
   var LINKS = ['1013,118 a','1438,128 b','998,336 g','1482,372 p','1049,548 f','1463,534 l','1157,682 f'];
   var ICON = {
     mon:'M-18-15h36v24h-36zM-8 16h16M0 9v7M-12-3h6l4-7 5 14 4-7h5',
