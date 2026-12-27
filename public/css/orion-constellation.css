@@ -1,0 +1,181 @@
+/* Orion Print — camada visual da constelação
+   Isolado: não altera login, autenticação, rotas ou o universo de fundo existente. */
+#orion-constellation-mount {
+  --oc-blue: #78c9ff;
+  --oc-cyan: #9ce8ff;
+  --oc-gold: #ffb45f;
+  --oc-text: #eaf5ff;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+  font-family: inherit;
+}
+#orion-constellation-mount .oc-scene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#orion-constellation-mount .oc-art {
+  position: absolute;
+  width: min(58vw, 850px);
+  height: min(82vh, 760px);
+  right: 2.5%;
+  top: 50%;
+  transform: translateY(-50%);
+  overflow: visible;
+}
+#orion-constellation-mount .oc-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 7px rgba(87,190,255,.55));
+}
+#orion-constellation-mount .oc-lines path,
+#orion-constellation-mount .oc-lines line {
+  fill: none;
+  stroke: rgba(116,205,255,.48);
+  stroke-width: 1.35;
+  stroke-dasharray: 5 7;
+  vector-effect: non-scaling-stroke;
+  animation: oc-line-glow 5s ease-in-out infinite alternate;
+}
+#orion-constellation-mount .oc-star {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  color: white;
+  background: radial-gradient(circle, #fff 0 9%, #c9edff 12% 22%, rgba(99,190,255,.45) 40%, transparent 72%);
+  box-shadow: 0 0 12px 4px rgba(101,194,255,.48), 0 0 32px 10px rgba(67,153,255,.2);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform .25s ease, filter .25s ease, box-shadow .25s ease;
+  animation: oc-star-pulse 3.8s ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+#orion-constellation-mount .oc-star::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 1px solid rgba(153,220,255,.2);
+  border-radius: 50%;
+}
+#orion-constellation-mount .oc-star:hover,
+#orion-constellation-mount .oc-star:focus-visible,
+#orion-constellation-mount .oc-star.is-active {
+  transform: translate(-50%, -50%) scale(1.45);
+  filter: brightness(1.45);
+  box-shadow: 0 0 18px 7px rgba(123,213,255,.72), 0 0 48px 16px rgba(67,153,255,.3);
+  outline: none;
+}
+#orion-constellation-mount .oc-star[data-star="betelgeuse"] {
+  width: 30px; height: 30px;
+  background: radial-gradient(circle, #fff8e9 0 8%, #ffd29b 13% 27%, rgba(255,151,70,.6) 43%, transparent 73%);
+  box-shadow: 0 0 17px 7px rgba(255,165,88,.65), 0 0 48px 17px rgba(255,119,54,.24);
+}
+#orion-constellation-mount .oc-star[data-star="betelgeuse"]::after {
+  border-color: rgba(255,190,124,.35);
+}
+#orion-constellation-mount .oc-star-label {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  transform: translateX(-50%);
+  color: rgba(220,240,255,.82);
+  font-size: 10px;
+  letter-spacing: .13em;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px #00101f;
+  pointer-events: none;
+}
+#orion-constellation-mount .oc-module-card {
+  position: absolute;
+  left: var(--cx);
+  top: var(--cy);
+  width: clamp(126px, 13vw, 176px);
+  padding: 10px 12px;
+  border: 1px solid rgba(126,202,255,.28);
+  border-radius: 11px;
+  color: var(--oc-text);
+  text-align: left;
+  background: linear-gradient(135deg, rgba(8,28,54,.9), rgba(10,40,72,.68));
+  box-shadow: 0 8px 28px rgba(0,0,0,.24), inset 0 0 18px rgba(94,180,255,.06);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color .2s ease, transform .2s ease, background .2s ease, box-shadow .2s ease;
+}
+#orion-constellation-mount .oc-module-card:hover,
+#orion-constellation-mount .oc-module-card:focus-visible,
+#orion-constellation-mount .oc-module-card.is-active {
+  border-color: rgba(148,224,255,.85);
+  background: linear-gradient(135deg, rgba(13,48,82,.96), rgba(12,57,91,.86));
+  box-shadow: 0 0 22px rgba(68,174,255,.2), 0 10px 32px rgba(0,0,0,.3);
+  transform: translateY(-3px);
+  outline: none;
+}
+#orion-constellation-mount .oc-module-card strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #fff;
+  font-size: 12px;
+  letter-spacing: .04em;
+}
+#orion-constellation-mount .oc-module-card span {
+  display: block;
+  color: rgba(204,228,246,.72);
+  font-size: 10px;
+  line-height: 1.35;
+}
+#orion-constellation-mount .oc-module-card[data-module="dashboard"] { border-left: 2px solid var(--oc-gold); }
+#orion-constellation-mount .oc-hint {
+  position: absolute;
+  right: 7%;
+  bottom: 4%;
+  color: rgba(194,222,244,.58);
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+@keyframes oc-star-pulse {
+  0%,100% { opacity: .82; }
+  50% { opacity: 1; }
+}
+@keyframes oc-line-glow {
+  from { opacity: .55; }
+  to { opacity: 1; }
+}
+@media (max-width: 900px) {
+  #orion-constellation-mount .oc-art {
+    width: 70vw; height: 66vh; right: -8%; top: 54%; opacity: .82;
+  }
+  #orion-constellation-mount .oc-module-card {
+    width: 118px; padding: 8px 9px;
+  }
+  #orion-constellation-mount .oc-module-card span { font-size: 9px; }
+}
+@media (max-width: 620px) {
+  #orion-constellation-mount .oc-art {
+    width: 100vw; height: 55vh; right: -24%; top: 62%; opacity: .48;
+  }
+  #orion-constellation-mount .oc-module-card { display: none; }
+  #orion-constellation-mount .oc-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #orion-constellation-mount .oc-star,
+  #orion-constellation-mount .oc-lines path,
+  #orion-constellation-mount .oc-lines line {
+    animation: none !important;
+    transition: none !important;
+  }
+}
