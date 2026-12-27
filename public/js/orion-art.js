@@ -1,13 +1,13 @@
 /* ORION PRINT - arte da tela de login (SVG).
    7 cartoes; Financeiro na ponta esquerda de Betelgeuse;
-   Monitoramento com descricao curta "Desempenho em tempo real";
+   Monitoramento em 2 linhas: "Desempenho em" / "tempo real";
    cometa duplo abaixo de "Tudo sob controle", espessura crescente.
    Nao altera login nem autenticacao. */
 (function () {
   'use strict';
   var T = {
     pt: {
-      m: [['Monitoramento','Desempenho em tempo real'],
+      m: [['Monitoramento','Desempenho em','tempo real'],
           ['Cadastros','Gestão completa de','clientes, equipamentos','e contratos.'],
           ['Financeiro','Controle de custos,','receitas e rentabilidade.'],
           ['Pontos','Controle de franquias','e excedentes.'],
@@ -18,7 +18,7 @@
       s: ['Tudo sob controle,','em uma única plataforma.'], c: 'Sua operação no centro.'
     },
     en: {
-      m: [['Monitoring','Real-time performance'],
+      m: [['Monitoring','Real-time','performance'],
           ['Records','Complete management of','customers, devices','and contracts.'],
           ['Finance','Control costs,','revenue and profit.'],
           ['Meters','Control allowances','and overages.'],
@@ -29,7 +29,7 @@
       s: ['Everything under control,','on a single platform.'], c: 'Your operation at the center.'
     },
     es: {
-      m: [['Monitoreo','Rendimiento en tiempo real'],
+      m: [['Monitoreo','Rendimiento en','tiempo real'],
           ['Registros','Gestión completa de','clientes, equipos','y contratos.'],
           ['Finanzas','Control de costos,','ingresos y rentabilidad.'],
           ['Contadores','Control de franquicias','y excedentes.'],
