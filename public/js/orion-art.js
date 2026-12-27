@@ -2,7 +2,8 @@
    7 cartoes; Financeiro na ponta esquerda de Betelgeuse;
    Monitoramento em 2 linhas: "Desempenho em" / "tempo real";
    sem as linhas ab (Monitoramento-Cadastros) e cl (Alnilam-Logistica);
-   cometa duplo abaixo de "Tudo sob controle", espessura crescente.
+   cometa duplo abaixo de "Tudo sob controle";
+   rodape #login-foot clicavel (pointer-events:auto).
    Nao altera login nem autenticacao. */
 (function () {
   'use strict';
@@ -54,7 +55,6 @@
   ];
 
   var ST = { a:[1075,172], b:[1376,174], g:[1138,312], p:[1411,360], c:[1324,441], d:[1196,483], l:[1363,562], f:[1133,615] };
-  // LINES sem 'ab' (Monitoramento-Cadastros) e sem 'cl' (Alnilam-Logistica)
   var LINES = ['ag','bg','bp','gd','pc','cd','pl','df'];
   var LINKS = ['1013,118 a','1438,128 b','998,336 g','1482,372 p','1049,548 f','1463,534 l','1157,682 f'];
   var ICON = {
@@ -136,6 +136,7 @@
     '#orion-art .oa-card,#orion-art .oa-card *{pointer-events:all;cursor:pointer}' +
     '#orion-art .oa-card:hover rect,#orion-art .oa-card:focus-visible rect{stroke:#9ce8ff;stroke-opacity:1}' +
     '#orion-art svg{width:100%;height:100%;font-family:Inter,"Segoe UI",Arial,sans-serif}' +
+    '#login-screen #login-foot,#login-screen #login-foot a{pointer-events:auto!important}' +
     '.oa-star{animation:oa-p 4s ease-in-out infinite}@keyframes oa-p{50%{opacity:.72}}' +
     '@media(max-width:900px){#orion-art .oa-extra{display:none}}' +
     '@media(max-width:620px){#orion-art{display:none}}' +
