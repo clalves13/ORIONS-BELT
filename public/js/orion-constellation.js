@@ -1,5 +1,5 @@
-/* ORION PRINT — CONSTELACAO INTERATIVA (Etapa G-visual)
- * 9 estrelas, 9 cartoes. Cartoes fora da constelacao (cx/cy afastados).
+/* ORION PRINT — CONSTELACAO INTERATIVA (Etapa H-visual)
+ * Cinturao espacado, cartoes alinhados ao redor (left/right).
  * Nao executa login, autenticacao ou navegacao.
  */
 (() => {
@@ -17,17 +17,18 @@
     telegram: '<svg viewBox="0 0 24 24"><path d="M21 4L3 11l6 2 2 6 3-4 5 3z"/></svg>'
   };
 
-  // cx/cy em % do palco, FORA do poligono de Orion.
+  // side: 'left' => left: cx% ; 'right' => right: cx%
+  // cy alinhado a altura da estrela (mesma linha horizontal), cx fora do poligono.
   const STARS = [
-    { star: "betelgeuse", module: "dashboard",     name: "Dashboard",     desc: "Visao central da operacao",        x: 25, y: 20, cx: 2,  cy: 14, delay: "0s"   },
-    { star: "top",        module: "monitoramento", name: "Monitoramento", desc: "Equipamentos e telemetria",        x: 16, y: 10, cx: 4,  cy: 0,  delay: ".3s"  },
-    { star: "meissa",     module: "cadastros",     name: "Cadastros",     desc: "Clientes, equipamentos e dados",   x: 48, y: 14, cx: 52, cy: 0,  delay: ".6s"  },
-    { star: "bellatrix",  module: "pontos",        name: "Folha de Pontos", desc: "Controle de franquias e excedentes", x: 70, y: 24, cx: 86, cy: 10, delay: ".9s"  },
-    { star: "alnitak",    module: "bilhetagem",    name: "Bilhetagem",    desc: "Leituras, paginas e MPS",          x: 42, y: 50, cx: 8,  cy: 44, delay: "1.2s" },
-    { star: "alnilam",    module: "telegram",      name: "Telegram",      desc: "Alertas e notificacoes",           x: 49, y: 46, cx: 60, cy: 34, delay: "1.5s" },
-    { star: "mintaka",    module: "logistica",     name: "Logistica",     desc: "Rotas, entregas e movimentacoes",  x: 56, y: 42, cx: 84, cy: 28, delay: "1.8s" },
-    { star: "saiph",      module: "financeiro",    name: "Financeiro",    desc: "Fechamento e controle financeiro", x: 28, y: 82, cx: 2,  cy: 72, delay: "2.1s" },
-    { star: "rigel",      module: "contratos",     name: "Contratos",     desc: "Franquias, servicos e SLAs",       x: 72, y: 78, cx: 88, cy: 70, delay: "2.4s" }
+    { star: "betelgeuse", module: "dashboard",     name: "Dashboard",     desc: "Visao central da operacao",        x: 25, y: 20, side: "left",  cx: 2,  cy: 12, delay: "0s"   },
+    { star: "top",        module: "monitoramento", name: "Monitoramento", desc: "Equipamentos e telemetria",        x: 16, y: 10, side: "left",  cx: 2,  cy: 0,  delay: ".3s"  },
+    { star: "meissa",     module: "cadastros",     name: "Cadastros",     desc: "Clientes, equipamentos e dados",   x: 48, y: 14, side: "right", cx: 2,  cy: 0,  delay: ".6s"  },
+    { star: "bellatrix",  module: "pontos",        name: "Folha de Pontos", desc: "Controle de franquias e excedentes", x: 70, y: 24, side: "right", cx: 2,  cy: 14, delay: ".9s"  },
+    { star: "alnitak",    module: "bilhetagem",    name: "Bilhetagem",    desc: "Leituras, paginas e MPS",          x: 40, y: 52, side: "left",  cx: 2,  cy: 44, delay: "1.2s" },
+    { star: "alnilam",    module: "telegram",      name: "Telegram",      desc: "Alertas e notificacoes",           x: 50, y: 47, side: "right", cx: 2,  cy: 44, delay: "1.5s" },
+    { star: "mintaka",    module: "logistica",     name: "Logistica",     desc: "Rotas, entregas e movimentacoes",  x: 60, y: 42, side: "right", cx: 2,  cy: 30, delay: "1.8s" },
+    { star: "saiph",      module: "financeiro",    name: "Financeiro",    desc: "Fechamento e controle financeiro", x: 28, y: 82, side: "left",  cx: 2,  cy: 72, delay: "2.1s" },
+    { star: "rigel",      module: "contratos",     name: "Contratos",     desc: "Franquias, servicos e SLAs",       x: 72, y: 78, side: "right", cx: 2,  cy: 66, delay: "2.4s" }
   ];
 
   const SVG_NS = "http://www.w3.org/2000/svg";
@@ -44,16 +45,16 @@
           </linearGradient>
           <radialGradient id="oc-blueHalo">
             <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
-            <stop offset="10%" stop-color="#eaf9ff" stop-opacity="1"/>
-            <stop offset="30%" stop-color="#8fd2ff" stop-opacity=".72"/>
-            <stop offset="65%" stop-color="#3f96ff" stop-opacity=".24"/>
+            <stop offset="8%" stop-color="#eaf9ff" stop-opacity=".92"/>
+            <stop offset="28%" stop-color="#8fd2ff" stop-opacity=".50"/>
+            <stop offset="62%" stop-color="#3f96ff" stop-opacity=".18"/>
             <stop offset="100%" stop-color="#3f96ff" stop-opacity="0"/>
           </radialGradient>
           <radialGradient id="oc-orangeHalo">
             <stop offset="0%" stop-color="#fffaf0"/>
-            <stop offset="16%" stop-color="#ffe9c2"/>
-            <stop offset="40%" stop-color="#ffd29b" stop-opacity=".95"/>
-            <stop offset="70%" stop-color="#ff9738" stop-opacity=".42"/>
+            <stop offset="14%" stop-color="#ffe9c2"/>
+            <stop offset="38%" stop-color="#ffd29b" stop-opacity=".85"/>
+            <stop offset="70%" stop-color="#ff9738" stop-opacity=".30"/>
             <stop offset="100%" stop-color="#ff9738" stop-opacity="0"/>
           </radialGradient>
           <filter id="oc-glow" x="-150%" y="-150%" width="400%" height="400%">
@@ -69,22 +70,22 @@
           <path d="M250 200 L160 100"/>
           <path d="M250 200 L480 140"/>
           <path d="M480 140 L700 240"/>
-          <path d="M250 200 L420 500"/>
-          <path d="M480 140 L560 420"/>
-          <path d="M420 500 L490 460 L560 420"/>
-          <path d="M420 500 L280 820"/>
-          <path d="M560 420 L720 780"/>
+          <path d="M250 200 L400 520"/>
+          <path d="M480 140 L600 420"/>
+          <path d="M400 520 L500 470 L600 420"/>
+          <path d="M400 520 L280 820"/>
+          <path d="M600 420 L720 780"/>
           <path d="M280 820 L720 780"/>
         </g>
         <g class="oc-flow-group">
           <path d="M250 200 L160 100"/>
           <path d="M250 200 L480 140"/>
           <path d="M480 140 L700 240"/>
-          <path d="M250 200 L420 500"/>
-          <path d="M480 140 L560 420"/>
-          <path d="M420 500 L490 460 L560 420"/>
-          <path d="M420 500 L280 820"/>
-          <path d="M560 420 L720 780"/>
+          <path d="M250 200 L400 520"/>
+          <path d="M480 140 L600 420"/>
+          <path d="M400 520 L500 470 L600 420"/>
+          <path d="M400 520 L280 820"/>
+          <path d="M600 420 L720 780"/>
           <path d="M280 820 L720 780"/>
         </g>
 
@@ -92,9 +93,9 @@
         <g class="oc-star-g oc-star-betelgeuse" transform="translate(250 200)"
            data-star="betelgeuse" data-module="dashboard" tabindex="0" role="button"
            aria-label="Betelgeuse: Dashboard">
-          <circle class="oc-star-halo" r="95" fill="url(#oc-orangeHalo)"/>
-          <circle class="oc-star-aura" r="44" fill="#ffad62" opacity=".16" filter="url(#oc-softGlow)"/>
-          <g class="oc-diffraction"><path d="M-50 0 H50 M0 -50 V50"/><path d="M-20 -20 L20 20 M20 -20 L-20 20"/></g>
+          <circle class="oc-star-halo" r="80" fill="url(#oc-orangeHalo)"/>
+          <circle class="oc-star-aura" r="34" fill="#ffad62" opacity=".10" filter="url(#oc-softGlow)"/>
+          <g class="oc-diffraction"><path d="M-46 0 H46 M0 -46 V46"/><path d="M-18 -18 L18 18 M18 -18 L-18 18"/></g>
           <circle class="oc-star-core" r="8"/>
           <circle class="oc-star-hit" r="40"/>
         </g>
@@ -102,15 +103,15 @@
         <!-- Topo (visual) -->
         <g class="oc-star-g oc-star-visual" transform="translate(160 100)"
            data-star="top" data-module="monitoramento" aria-hidden="true">
-          <circle class="oc-star-halo" r="55" fill="url(#oc-blueHalo)"/>
-          <g class="oc-diffraction"><path d="M-28 0 H28 M0 -28 V28"/></g>
+          <circle class="oc-star-halo" r="50" fill="url(#oc-blueHalo)"/>
+          <g class="oc-diffraction"><path d="M-26 0 H26 M0 -26 V26"/></g>
           <circle class="oc-star-core" r="5"/>
         </g>
 
         <!-- Meissa (visual) -->
         <g class="oc-star-g oc-star-visual" transform="translate(480 140)"
            data-star="meissa" data-module="cadastros" aria-hidden="true">
-          <circle class="oc-star-halo" r="45" fill="url(#oc-blueHalo)"/>
+          <circle class="oc-star-halo" r="42" fill="url(#oc-blueHalo)"/>
           <g class="oc-diffraction"><path d="M-22 0 H22 M0 -22 V22"/></g>
           <circle class="oc-star-core" r="4"/>
         </g>
@@ -119,38 +120,38 @@
         <g class="oc-star-g" transform="translate(700 240)"
            data-star="bellatrix" data-module="pontos" tabindex="0" role="button"
            aria-label="Bellatrix: Folha de Pontos">
-          <circle class="oc-star-halo" r="75" fill="url(#oc-blueHalo)"/>
-          <g class="oc-diffraction"><path d="M-40 0 H40 M0 -40 V40"/></g>
+          <circle class="oc-star-halo" r="65" fill="url(#oc-blueHalo)"/>
+          <g class="oc-diffraction"><path d="M-36 0 H36 M0 -36 V36"/></g>
           <circle class="oc-star-core" r="6"/>
           <circle class="oc-star-hit" r="40"/>
         </g>
 
         <!-- Alnitak -->
-        <g class="oc-star-g" transform="translate(420 500)"
+        <g class="oc-star-g" transform="translate(400 520)"
            data-star="alnitak" data-module="bilhetagem" tabindex="0" role="button"
            aria-label="Alnitak: Bilhetagem">
-          <circle class="oc-star-halo" r="65" fill="url(#oc-blueHalo)"/>
-          <g class="oc-diffraction"><path d="M-34 0 H34 M0 -34 V34"/></g>
+          <circle class="oc-star-halo" r="58" fill="url(#oc-blueHalo)"/>
+          <g class="oc-diffraction"><path d="M-30 0 H30 M0 -30 V30"/></g>
           <circle class="oc-star-core" r="5"/>
           <circle class="oc-star-hit" r="40"/>
         </g>
 
         <!-- Alnilam -->
-        <g class="oc-star-g" transform="translate(490 460)"
+        <g class="oc-star-g" transform="translate(500 470)"
            data-star="alnilam" data-module="telegram" tabindex="0" role="button"
            aria-label="Alnilam: Telegram">
-          <circle class="oc-star-halo" r="72" fill="url(#oc-blueHalo)"/>
-          <g class="oc-diffraction"><path d="M-38 0 H38 M0 -38 V38"/></g>
+          <circle class="oc-star-halo" r="62" fill="url(#oc-blueHalo)"/>
+          <g class="oc-diffraction"><path d="M-32 0 H32 M0 -32 V32"/></g>
           <circle class="oc-star-core" r="6"/>
           <circle class="oc-star-hit" r="40"/>
         </g>
 
         <!-- Mintaka -->
-        <g class="oc-star-g" transform="translate(560 420)"
+        <g class="oc-star-g" transform="translate(600 420)"
            data-star="mintaka" data-module="logistica" tabindex="0" role="button"
            aria-label="Mintaka: Logistica">
-          <circle class="oc-star-halo" r="65" fill="url(#oc-blueHalo)"/>
-          <g class="oc-diffraction"><path d="M-34 0 H34 M0 -34 V34"/></g>
+          <circle class="oc-star-halo" r="58" fill="url(#oc-blueHalo)"/>
+          <g class="oc-diffraction"><path d="M-30 0 H30 M0 -30 V30"/></g>
           <circle class="oc-star-core" r="5"/>
           <circle class="oc-star-hit" r="40"/>
         </g>
@@ -159,8 +160,8 @@
         <g class="oc-star-g" transform="translate(280 820)"
            data-star="saiph" data-module="financeiro" tabindex="0" role="button"
            aria-label="Saiph: Financeiro">
-          <circle class="oc-star-halo" r="72" fill="url(#oc-blueHalo)"/>
-          <g class="oc-diffraction"><path d="M-38 0 H38 M0 -38 V38"/></g>
+          <circle class="oc-star-halo" r="64" fill="url(#oc-blueHalo)"/>
+          <g class="oc-diffraction"><path d="M-34 0 H34 M0 -34 V34"/></g>
           <circle class="oc-star-core" r="6"/>
           <circle class="oc-star-hit" r="40"/>
         </g>
@@ -169,8 +170,8 @@
         <g class="oc-star-g" transform="translate(720 780)"
            data-star="rigel" data-module="contratos" tabindex="0" role="button"
            aria-label="Rigel: Contratos">
-          <circle class="oc-star-halo" r="88" fill="url(#oc-blueHalo)"/>
-          <g class="oc-diffraction"><path d="M-46 0 H46 M0 -46 V46"/></g>
+          <circle class="oc-star-halo" r="76" fill="url(#oc-blueHalo)"/>
+          <g class="oc-diffraction"><path d="M-40 0 H40 M0 -40 V40"/></g>
           <circle class="oc-star-core" r="7"/>
           <circle class="oc-star-hit" r="40"/>
         </g>
@@ -229,7 +230,7 @@
     STARS.forEach(item => {
       const card = document.createElement("button");
       card.type = "button";
-      card.className = "oc-module-card";
+      card.className = "oc-module-card " + (item.side === "right" ? "oc-right" : "oc-left");
       card.dataset.module = item.module;
       card.dataset.star = item.star;
       card.style.setProperty("--cx", `${item.cx}%`);
