@@ -1,13 +1,12 @@
 /* ORION PRINT - arte da tela de login (SVG).
-   Dashboard em Betelgeuse; Monitoramento na estrela de cima;
-   8 cartoes; todas as estrelas com o mesmo raio (r=30).
+   7 cartoes (sem Dashboard); Financeiro em Betelgeuse;
+   texto alinhado; faixa dupla tipo cometa sob "Tudo sob controle".
    Nao altera login nem autenticacao. */
 (function () {
   'use strict';
   var T = {
     pt: {
-      m: [['Dashboard','Visao central da','operacao.'],
-          ['Monitoramento','Acompanhe em tempo real','o desempenho da sua operação.'],
+      m: [['Monitoramento','Acompanhe em tempo real','o desempenho da sua operação.'],
           ['Cadastros','Gestão completa de','clientes, equipamentos','e contratos.'],
           ['Financeiro','Controle de custos,','receitas e rentabilidade.'],
           ['Pontos','Controle de franquias','e excedentes.'],
@@ -18,8 +17,7 @@
       s: ['Tudo sob controle,','em uma única plataforma.'], c: 'Sua operação no centro.'
     },
     en: {
-      m: [['Dashboard','Central view of','the operation.'],
-          ['Monitoring','Track your operation’s','performance in real time.'],
+      m: [['Monitoring','Track your operation’s','performance in real time.'],
           ['Records','Complete management of','customers, devices','and contracts.'],
           ['Finance','Control costs,','revenue and profit.'],
           ['Meters','Control allowances','and overages.'],
@@ -30,8 +28,7 @@
       s: ['Everything under control,','on a single platform.'], c: 'Your operation at the center.'
     },
     es: {
-      m: [['Dashboard','Vista central de','la operación.'],
-          ['Monitoreo','Siga en tiempo real','el rendimiento de su operación.'],
+      m: [['Monitoreo','Siga en tiempo real','el rendimiento de su operación.'],
           ['Registros','Gestión completa de','clientes, equipos','y contratos.'],
           ['Finanzas','Control de costos,','ingresos y rentabilidad.'],
           ['Contadores','Control de franquicias','y excedentes.'],
@@ -43,17 +40,15 @@
     }
   };
 
-  // 8 cartoes. Ordem = ordem de T.pt/en/es.m.
-  // [x, y, w, h, icone, chave]
+  // 7 cartoes. Ordem = T.m. [x, y, w, h, icone, chave]
   var CARDS = [
-    [1010, 340, 228, 88, 'bar',   'dashboard'],      // Dashboard (Betelgeuse)
-    [786,   92, 228, 88, 'mon',   'monitoramento'],  // Monitoramento (estrela de cima)
-    [1438, 106, 244,108, 'doc',   'cadastros'],      // Cadastros
-    [760,  283, 238, 89, 'bar',   'financeiro'],     // Financeiro
-    [1482, 326, 228, 90, 'clock', 'pontos'],         // Pontos
-    [795,  514, 254, 89, 'print', 'bilhetagem'],     // Bilhetagem
-    [1463, 496, 242, 89, 'truck', 'logistica'],      // Logistica
-    [1157, 634, 236, 89, 'doc',   'contratos']       // Contratos
+    [786,   92, 228, 88, 'mon',   'monitoramento'],
+    [1438, 106, 244,108, 'doc',   'cadastros'],
+    [1010, 340, 238, 89, 'bar',   'financeiro'],   // Financeiro em Betelgeuse
+    [1482, 326, 228, 90, 'clock', 'pontos'],
+    [795,  514, 254, 89, 'print', 'bilhetagem'],
+    [1463, 496, 242, 89, 'truck', 'logistica'],
+    [1157, 634, 236, 89, 'doc',   'contratos']
   ];
 
   var ST = { a:[1075,172], b:[1376,174], g:[1138,312], p:[1411,360], c:[1324,441], d:[1196,483], l:[1363,562], f:[1133,615] };
@@ -95,16 +90,26 @@
         '<circle cx="' + s[0] + '" cy="' + s[1] + '" r="' + (big ? 10 : 6) + '" fill="#fff"/></g>';
     });
     CARDS.forEach(function (c) {
-      var m = t.m[ (function(k){var i=0; for(i=0;i<CARDS.length;i++){if(CARDS[i][5]===k)return i;} return 0;})(c[5]) ];
-      var x = c[0], y = c[1];
-      o += '<g class="oa-card oa-extra" role="button" tabindex="0" data-module="' + c[5] + '"><rect x="' + x + '" y="' + y + '" width="' + c[2] + '" height="' + c[3] + '" rx="16" fill="#0a1f4a" fill-opacity=".82" stroke="#4d8fe0" stroke-opacity=".55"/>' +
-        icon(c[4], x + 38, y + 40) + text(x + 76, y + 31, m[0], 17, '#fff', 700);
-      m.slice(1).forEach(function (l, j) { o += text(x + 76, y + 55 + j * 18, l, 13, '#d3e6ff'); });
+      var key = c[5], idx = 0, i;
+      for (i = 0; i < CARDS.length; i++) { if (CARDS[i][5] === key) { idx = i; break; } }
+      var m = t.m[idx], x = c[0], y = c[1];
+      // Texto centralizado verticalmente: titulo em y+34, linhas de descricao a partir de y+56
+      o += '<g class="oa-card oa-extra" role="button" tabindex="0" data-module="' + key + '"><rect x="' + x + '" y="' + y + '" width="' + c[2] + '" height="' + c[3] + '" rx="16" fill="#0a1f4a" fill-opacity=".82" stroke="#4d8fe0" stroke-opacity=".55"/>' +
+        icon(c[4], x + 38, y + 44) + text(x + 76, y + 34, m[0], 17, '#fff', 700);
+      m.slice(1).forEach(function (l, j) { o += text(x + 76, y + 58 + j * 18, l, 13, '#d3e6ff'); });
       o += '</g>';
     });
-    // Sem o texto "Betelgeuse / Sua operacao no centro"
-    o += '<g class="oa-extra">' + text(1470, 668, t.s[0], 23, '#fff', 700, 'text-anchor="start"') + text(1470, 700, t.s[1], 23, '#35b4ff', 700, 'text-anchor="start"') + '</g>' +
-      '<path d="M1580 750q110-20 200-46" fill="none" stroke="#bfe3ff" stroke-width="2"/>';
+    // "Tudo sob controle" + faixa dupla tipo cometa (azul/branca + alaranjada), com espessura crescente.
+    o += '<g class="oa-extra">' +
+         text(1470, 668, t.s[0], 23, '#fff', 700, 'text-anchor="start"') +
+         text(1470, 700, t.s[1], 23, '#35b4ff', 700, 'text-anchor="start"') +
+         // cometa 1 (azul/branca)
+         '<path d="M1470 716 Q 1610 704 1780 690" fill="none" stroke="#cfeaff" stroke-opacity=".9" stroke-width="1.4" stroke-linecap="round"/>' +
+         '<path d="M1470 716 Q 1610 704 1780 690" fill="none" stroke="#cfeaff" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>' +
+         // cometa 2 (alaranjada)
+         '<path d="M1470 722 Q 1610 710 1780 696" fill="none" stroke="#ffb066" stroke-opacity=".85" stroke-width="1.0" stroke-linecap="round"/>' +
+         '<path d="M1470 722 Q 1610 710 1780 696" fill="none" stroke="#ff8a1c" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>' +
+         '</g>';
     o += '<rect x="726" y="764" width="870" height="67" rx="22" fill="#0a1f4a" fill-opacity=".85" stroke="#4d8fe0" stroke-opacity=".55"/>';
     ['bar', 'head', 'team', 'gear'].forEach(function (n, i) {
       var x = [772, 990, 1217, 1421][i];
