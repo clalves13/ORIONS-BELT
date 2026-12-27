@@ -136,6 +136,9 @@
     '#orion-art .oa-card,#orion-art .oa-card *{pointer-events:all;cursor:pointer}' +
     '#orion-art .oa-card:hover rect,#orion-art .oa-card:focus-visible rect{stroke:#9ce8ff;stroke-opacity:1}' +
     '#orion-art svg{width:100%;height:100%;font-family:Inter,"Segoe UI",Arial,sans-serif}' +
+    '#login-screen .login-langs{display:flex!important;opacity:1!important;visibility:visible!important;z-index:2147483001!important}' +
+    '#login-screen .login-langs .lang-btn{display:inline-block!important;opacity:1!important;visibility:visible!important}' +
+    '#login-screen .login-langs .lang-btn svg{display:block!important;width:22px!important;height:15px!important;opacity:1!important;visibility:visible!important}' +
     '#login-screen #login-foot,#login-screen #login-foot a{pointer-events:auto!important}' +
     '.oa-star{animation:oa-p 4s ease-in-out infinite}@keyframes oa-p{50%{opacity:.72}}' +
     '@media(max-width:900px){#orion-art .oa-extra{display:none}}' +
