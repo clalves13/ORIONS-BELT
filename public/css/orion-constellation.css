@@ -1,5 +1,5 @@
-/* ORION PRINT — CONSTELACAO INTERATIVA (Etapa F-visual, Opcao B)
-   Linhas finas/esfumacadas, 9 estrelas, 9 cartoes fora da constelacao.
+/* ORION PRINT — CONSTELACAO INTERATIVA (Etapa G-visual)
+   Cartoes transparentes e fora da constelacao; estrelas mais brilhantes.
    Nao altera login, autenticacao ou universo de fundo. */
 
 #orion-constellation-mount {
@@ -7,21 +7,14 @@
   --oc-cyan: #9ce8ff;
   --oc-gold: #ffb45f;
   --oc-text: #eaf5ff;
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  overflow: visible;
-  pointer-events: none;
-  font-family: inherit;
+  position: absolute; inset: 0; z-index: 2; overflow: visible;
+  pointer-events: none; font-family: inherit;
 }
 #orion-constellation-mount .oc-scene { position: absolute; inset: 0; pointer-events: none; }
 #orion-constellation-mount .oc-art {
   position: absolute;
-  width: min(64vw, 980px);
-  height: min(86vh, 820px);
-  right: 1%;
-  top: 50%;
-  transform: translateY(-50%);
+  width: min(64vw, 980px); height: min(86vh, 820px);
+  right: 1%; top: 50%; transform: translateY(-50%);
   overflow: visible;
 }
 #orion-constellation-mount .oc-lines {
@@ -31,36 +24,28 @@
 
 /* LINHAS FINAS / ESFUMACADAS */
 #orion-constellation-mount .oc-connection path {
-  fill: none;
-  stroke: url(#oc-lineGrad);
-  stroke-width: 1;
-  stroke-linecap: round;
-  opacity: .40;
-  vector-effect: non-scaling-stroke;
-  filter: blur(.4px);
+  fill: none; stroke: url(#oc-lineGrad); stroke-width: 1;
+  stroke-linecap: round; opacity: .38;
+  vector-effect: non-scaling-stroke; filter: blur(.4px);
   animation: oc-line-glow 6s ease-in-out infinite alternate;
 }
 #orion-constellation-mount .oc-flow-group path {
-  fill: none;
-  stroke: rgba(220,245,255,.85);
-  stroke-width: .8;
-  stroke-linecap: round;
-  stroke-dasharray: 10 180;
-  stroke-dashoffset: 0;
-  opacity: .55;
-  vector-effect: non-scaling-stroke;
-  filter: blur(.3px);
+  fill: none; stroke: rgba(220,245,255,.85); stroke-width: .8;
+  stroke-linecap: round; stroke-dasharray: 10 180; stroke-dashoffset: 0;
+  opacity: .5; vector-effect: non-scaling-stroke; filter: blur(.3px);
   animation: oc-flow-motion 11s linear infinite;
 }
 
-/* ESTRELAS */
+/* ESTRELAS — mais brilho, mesmo tamanho */
 #orion-constellation-mount .oc-star-g {
   cursor: pointer; outline: none; pointer-events: auto;
   transform-box: view-box; transform-origin: center;
 }
 #orion-constellation-mount .oc-star-visual { pointer-events: none; cursor: default; }
 #orion-constellation-mount .oc-star-halo {
-  pointer-events: none; animation: oc-halo-pulse 4s ease-in-out infinite;
+  pointer-events: none;
+  animation: oc-halo-pulse 4s ease-in-out infinite;
+  filter: brightness(1.35) saturate(1.15);
 }
 #orion-constellation-mount .oc-star-g:nth-of-type(2) .oc-star-halo { animation-delay: .5s; }
 #orion-constellation-mount .oc-star-g:nth-of-type(3) .oc-star-halo { animation-delay: 1s; }
@@ -69,43 +54,57 @@
 #orion-constellation-mount .oc-star-g:nth-of-type(6) .oc-star-halo { animation-delay: 2.5s; }
 #orion-constellation-mount .oc-star-g:nth-of-type(7) .oc-star-halo { animation-delay: 3s; }
 #orion-constellation-mount .oc-star-core {
-  fill: #fff; stroke: #e6f7ff; stroke-width: 1;
-  filter: url(#oc-glow); pointer-events: none;
+  fill: #fff; stroke: #f2fbff; stroke-width: 1.2;
+  filter: url(#oc-glow) drop-shadow(0 0 6px #cfefff) drop-shadow(0 0 14px #7dc8ff);
+  pointer-events: none;
 }
 #orion-constellation-mount .oc-diffraction {
-  fill: none; stroke: rgba(224,246,255,.70); stroke-width: 1;
-  stroke-linecap: round; opacity: .65; pointer-events: none;
+  fill: none; stroke: rgba(230,248,255,.92); stroke-width: 1.4;
+  stroke-linecap: round; opacity: .9; pointer-events: none;
+  filter: drop-shadow(0 0 4px rgba(160,225,255,.9));
 }
-#orion-constellation-mount .oc-star-hit { fill: transparent; stroke: transparent; pointer-events: all; cursor: pointer; }
+#orion-constellation-mount .oc-star-hit {
+  fill: transparent; stroke: transparent; pointer-events: all; cursor: pointer;
+}
 #orion-constellation-mount .oc-star-visual .oc-star-hit { pointer-events: none; cursor: default; }
 #orion-constellation-mount .oc-star-g:hover .oc-star-halo,
 #orion-constellation-mount .oc-star-g:focus-visible .oc-star-halo,
-#orion-constellation-mount .oc-star-g.is-active .oc-star-halo { opacity: 1; filter: brightness(1.5); }
-#orion-constellation-mount .oc-star-g:focus-visible .oc-star-hit { stroke: rgba(185,230,255,.75); stroke-width: 1.5; }
-#orion-constellation-mount .oc-star-g.is-active .oc-star-core { filter: drop-shadow(0 0 12px #fff); }
+#orion-constellation-mount .oc-star-g.is-active .oc-star-halo {
+  opacity: 1; filter: brightness(1.7);
+}
+#orion-constellation-mount .oc-star-g:focus-visible .oc-star-hit {
+  stroke: rgba(185,230,255,.75); stroke-width: 1.5;
+}
+#orion-constellation-mount .oc-star-g.is-active .oc-star-core {
+  filter: drop-shadow(0 0 14px #fff) drop-shadow(0 0 26px #8fd3ff);
+}
 
-/* BETELGEUSE (sem rotulo) */
+/* BETELGEUSE — ambar forte, sem rotulo */
 #orion-constellation-mount .oc-star-betelgeuse .oc-star-core {
-  fill: #fff8e9; stroke: #ffd29b; stroke-width: 1.5;
-  filter: drop-shadow(0 0 9px #ffad62);
+  fill: #fff8e9; stroke: #ffd29b; stroke-width: 1.6;
+  filter: drop-shadow(0 0 10px #ffad62) drop-shadow(0 0 22px #ff9738);
 }
 #orion-constellation-mount .oc-star-betelgeuse .oc-diffraction {
-  stroke: #ffd29b; stroke-width: 1.3; opacity: .9;
+  stroke: #ffd29b; stroke-width: 1.5; opacity: .95;
+  filter: drop-shadow(0 0 5px rgba(255,180,110,.9));
+}
+#orion-constellation-mount .oc-star-betelgeuse .oc-star-halo {
+  filter: brightness(1.5) saturate(1.2);
 }
 #orion-constellation-mount .oc-star-betelgeuse .oc-star-aura {
   animation: oc-orange-pulse 4s ease-in-out infinite;
 }
 
-/* CARTOES */
+/* CARTOES — transparentes e fora da constelacao */
 #orion-constellation-mount .oc-module-card {
   position: absolute; left: var(--cx); top: var(--cy);
   width: clamp(160px, 15vw, 210px);
   padding: 10px 12px;
-  border: 1px solid rgba(126,202,255,.28); border-radius: 12px;
+  border: 1px solid rgba(126,202,255,.32); border-radius: 12px;
   color: var(--oc-text); text-align: left;
-  background: linear-gradient(135deg, rgba(8,28,54,.9), rgba(10,40,72,.68));
-  box-shadow: 0 8px 28px rgba(0,0,0,.24), inset 0 0 18px rgba(94,180,255,.06);
-  backdrop-filter: blur(8px);
+  background: linear-gradient(135deg, rgba(8,28,54,.58), rgba(10,40,72,.40));
+  box-shadow: 0 8px 24px rgba(0,0,0,.20), inset 0 0 16px rgba(94,180,255,.06);
+  backdrop-filter: blur(6px);
   cursor: pointer; pointer-events: auto;
   display: flex; align-items: flex-start; gap: 12px;
   transition: border-color .2s ease, transform .2s ease, background .2s ease, box-shadow .2s ease;
@@ -114,8 +113,8 @@
 #orion-constellation-mount .oc-module-card:focus-visible,
 #orion-constellation-mount .oc-module-card.is-active {
   border-color: rgba(148,224,255,.85);
-  background: linear-gradient(135deg, rgba(13,48,82,.96), rgba(12,57,91,.86));
-  box-shadow: 0 0 22px rgba(68,174,255,.2), 0 10px 32px rgba(0,0,0,.3);
+  background: linear-gradient(135deg, rgba(13,48,82,.86), rgba(12,57,91,.72));
+  box-shadow: 0 0 20px rgba(68,174,255,.2), 0 10px 28px rgba(0,0,0,.28);
   transform: translateY(-3px); outline: none;
 }
 #orion-constellation-mount .oc-module-card .oc-ico {
@@ -134,14 +133,16 @@
 #orion-constellation-mount .oc-module-card span {
   display: block; color: rgba(204,228,246,.72); font-size: 10px; line-height: 1.35;
 }
-#orion-constellation-mount .oc-module-card[data-module="dashboard"] { border-left: 2px solid var(--oc-gold); }
+#orion-constellation-mount .oc-module-card[data-module="dashboard"] {
+  border-left: 2px solid var(--oc-gold);
+}
 #orion-constellation-mount .oc-hint {
   position: absolute; right: 7%; bottom: 4%; color: rgba(194,222,244,.58);
   font-size: 10px; letter-spacing: .16em; text-transform: uppercase; pointer-events: none;
 }
-@keyframes oc-halo-pulse { 0%,100% { opacity: .65; } 50% { opacity: 1; } }
-@keyframes oc-orange-pulse { 0%,100% { opacity: .12; transform: scale(.95); } 50% { opacity: .3; transform: scale(1.12); } }
-@keyframes oc-line-glow { from { opacity: .3; } to { opacity: .55; } }
+@keyframes oc-halo-pulse { 0%,100% { opacity: .82; } 50% { opacity: 1; } }
+@keyframes oc-orange-pulse { 0%,100% { opacity: .16; transform: scale(.96); } 50% { opacity: .34; transform: scale(1.12); } }
+@keyframes oc-line-glow { from { opacity: .28; } to { opacity: .55; } }
 @keyframes oc-flow-motion { from { stroke-dashoffset: 190; } to { stroke-dashoffset: 0; } }
 @media (max-width: 900px) {
   #orion-constellation-mount .oc-art { width: 70vw; height: 66vh; right: -8%; top: 54%; opacity: .85; }

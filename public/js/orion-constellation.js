@@ -1,7 +1,6 @@
-/* ORION PRINT — CONSTELACAO INTERATIVA (Etapa F-visual, Opcao B)
- * 9 estrelas (7 principais + Meissa + estrela acima de Betelgeuse), 9 cartoes.
+/* ORION PRINT — CONSTELACAO INTERATIVA (Etapa G-visual)
+ * 9 estrelas, 9 cartoes. Cartoes fora da constelacao (cx/cy afastados).
  * Nao executa login, autenticacao ou navegacao.
- * Emite: document.dispatchEvent(new CustomEvent("orion:module-select",{detail:{module,star,source}}))
  */
 (() => {
   "use strict";
@@ -18,24 +17,17 @@
     telegram: '<svg viewBox="0 0 24 24"><path d="M21 4L3 11l6 2 2 6 3-4 5 3z"/></svg>'
   };
 
-  // 9 estrelas: 7 principais + Meissa + estrela acima de Betelgeuse.
-  // Posicoes em % do palco (viewBox 0..1000). Constelacao inclinada ~-7 graus.
+  // cx/cy em % do palco, FORA do poligono de Orion.
   const STARS = [
-    { star: "betelgeuse", module: "dashboard",     name: "Dashboard",     desc: "Visao central da operacao",        x: 25, y: 20, cx: 32, cy: 10, delay: "0s"   },
-    { star: "top",        module: "monitoramento", name: "Monitoramento", desc: "Equipamentos e telemetria",        x: 16, y: 10, cx: 4,  cy: 2,  delay: ".3s"  },
-    { star: "meissa",     module: "cadastros",     name: "Cadastros",     desc: "Clientes, equipamentos e dados",   x: 48, y: 14, cx: 50, cy: 4,  delay: ".6s"  },
-    { star: "bellatrix",  module: "pontos",        name: "Folha de Pontos", desc: "Controle de franquias e excedentes", x: 70, y: 24, cx: 78, cy: 14, delay: ".9s"  },
-    { star: "alnitak",    module: "bilhetagem",    name: "Bilhetagem",    desc: "Leituras, paginas e MPS",          x: 42, y: 50, cx: 28, cy: 42, delay: "1.2s" },
-    { star: "alnilam",    module: "telegram",      name: "Telegram",      desc: "Alertas e notificacoes",           x: 49, y: 46, cx: 54, cy: 36, delay: "1.5s" },
-    { star: "mintaka",    module: "logistica",     name: "Logistica",     desc: "Rotas, entregas e movimentacoes",  x: 56, y: 42, cx: 66, cy: 30, delay: "1.8s" },
-    { star: "saiph",      module: "financeiro",    name: "Financeiro",    desc: "Fechamento e controle financeiro", x: 28, y: 82, cx: 8,  cy: 72, delay: "2.1s" },
-    { star: "rigel",      module: "contratos",     name: "Contratos",     desc: "Franquias, servicos e SLAs",       x: 72, y: 78, cx: 78, cy: 72, delay: "2.4s" }
-  ];
-
-  // Estrelas so visuais (sem cartao, sem clique).
-  const EXTRA_STARS = [
-    { star: "meissa", x: 48, y: 14 },
-    { star: "top",    x: 16, y: 10 }
+    { star: "betelgeuse", module: "dashboard",     name: "Dashboard",     desc: "Visao central da operacao",        x: 25, y: 20, cx: 2,  cy: 14, delay: "0s"   },
+    { star: "top",        module: "monitoramento", name: "Monitoramento", desc: "Equipamentos e telemetria",        x: 16, y: 10, cx: 4,  cy: 0,  delay: ".3s"  },
+    { star: "meissa",     module: "cadastros",     name: "Cadastros",     desc: "Clientes, equipamentos e dados",   x: 48, y: 14, cx: 52, cy: 0,  delay: ".6s"  },
+    { star: "bellatrix",  module: "pontos",        name: "Folha de Pontos", desc: "Controle de franquias e excedentes", x: 70, y: 24, cx: 86, cy: 10, delay: ".9s"  },
+    { star: "alnitak",    module: "bilhetagem",    name: "Bilhetagem",    desc: "Leituras, paginas e MPS",          x: 42, y: 50, cx: 8,  cy: 44, delay: "1.2s" },
+    { star: "alnilam",    module: "telegram",      name: "Telegram",      desc: "Alertas e notificacoes",           x: 49, y: 46, cx: 60, cy: 34, delay: "1.5s" },
+    { star: "mintaka",    module: "logistica",     name: "Logistica",     desc: "Rotas, entregas e movimentacoes",  x: 56, y: 42, cx: 84, cy: 28, delay: "1.8s" },
+    { star: "saiph",      module: "financeiro",    name: "Financeiro",    desc: "Fechamento e controle financeiro", x: 28, y: 82, cx: 2,  cy: 72, delay: "2.1s" },
+    { star: "rigel",      module: "contratos",     name: "Contratos",     desc: "Franquias, servicos e SLAs",       x: 72, y: 78, cx: 88, cy: 70, delay: "2.4s" }
   ];
 
   const SVG_NS = "http://www.w3.org/2000/svg";
@@ -52,16 +44,16 @@
           </linearGradient>
           <radialGradient id="oc-blueHalo">
             <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
-            <stop offset="12%" stop-color="#e5f7ff" stop-opacity=".95"/>
-            <stop offset="35%" stop-color="#78c8ff" stop-opacity=".55"/>
-            <stop offset="70%" stop-color="#398eff" stop-opacity=".17"/>
-            <stop offset="100%" stop-color="#398eff" stop-opacity="0"/>
+            <stop offset="10%" stop-color="#eaf9ff" stop-opacity="1"/>
+            <stop offset="30%" stop-color="#8fd2ff" stop-opacity=".72"/>
+            <stop offset="65%" stop-color="#3f96ff" stop-opacity=".24"/>
+            <stop offset="100%" stop-color="#3f96ff" stop-opacity="0"/>
           </radialGradient>
           <radialGradient id="oc-orangeHalo">
-            <stop offset="0%" stop-color="#fff8e9"/>
-            <stop offset="18%" stop-color="#ffe7bd"/>
-            <stop offset="43%" stop-color="#ffd29b" stop-opacity=".9"/>
-            <stop offset="72%" stop-color="#ff9738" stop-opacity=".35"/>
+            <stop offset="0%" stop-color="#fffaf0"/>
+            <stop offset="16%" stop-color="#ffe9c2"/>
+            <stop offset="40%" stop-color="#ffd29b" stop-opacity=".95"/>
+            <stop offset="70%" stop-color="#ff9738" stop-opacity=".42"/>
             <stop offset="100%" stop-color="#ff9738" stop-opacity="0"/>
           </radialGradient>
           <filter id="oc-glow" x="-150%" y="-150%" width="400%" height="400%">
@@ -96,18 +88,18 @@
           <path d="M280 820 L720 780"/>
         </g>
 
-        <!-- Betelgeuse (ambar, sem rotulo) -->
+        <!-- Betelgeuse -->
         <g class="oc-star-g oc-star-betelgeuse" transform="translate(250 200)"
            data-star="betelgeuse" data-module="dashboard" tabindex="0" role="button"
            aria-label="Betelgeuse: Dashboard">
           <circle class="oc-star-halo" r="95" fill="url(#oc-orangeHalo)"/>
-          <circle class="oc-star-aura" r="44" fill="#ffad62" opacity=".12" filter="url(#oc-softGlow)"/>
+          <circle class="oc-star-aura" r="44" fill="#ffad62" opacity=".16" filter="url(#oc-softGlow)"/>
           <g class="oc-diffraction"><path d="M-50 0 H50 M0 -50 V50"/><path d="M-20 -20 L20 20 M20 -20 L-20 20"/></g>
           <circle class="oc-star-core" r="8"/>
           <circle class="oc-star-hit" r="40"/>
         </g>
 
-        <!-- Estrela acima de Betelgeuse (visual) -->
+        <!-- Topo (visual) -->
         <g class="oc-star-g oc-star-visual" transform="translate(160 100)"
            data-star="top" data-module="monitoramento" aria-hidden="true">
           <circle class="oc-star-halo" r="55" fill="url(#oc-blueHalo)"/>
