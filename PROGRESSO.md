@@ -237,3 +237,15 @@ Estado atual: a etapa 1 está escrita, commitada e no GitHub, mas não está no 
   o primeiro `</body>` e corrompe o `<script>` principal).
 - **Pendencias:** `/termos` EN/ES + bandeiras coloridas; constelacao menor; Atendimento no painel;
   Metas; Baixa mover para `Baixado`; MPS fase 2; folha de ponto; i18n do sistema; delay do mes.
+
+## Constelacao interativa (planejada — 26/12/2026)
+
+- Handoff detalhado em `HANDOFF_CONSTELACAO.md`; roteiro em `docs/README-CONSTELACAO.md`; mockup de
+  referencia em `docs/constelacao-mockup.png` (salvar manualmente).
+- Ideia: transformar a constelacao de Orion (hoje decorativa) em mapa interativo dos modulos
+  (Betelgeuse=Dashboard, Rigel=Monitoramento, Bellatrix=Cadastros, Saiph=Financeiro,
+  Alnitak=Bilhetagem/MPS, Alnilam=Contratos, Mintaka=Logistica; pontos secundarios para OS/Agenda/
+  Lab/Estoque/Suprimentos/Relatorios/Tecnicos/Portais).
+- **NAO implementar com pressa.** Fazer em etapas (A a F) no chat novo, cumprindo o HANDOFF_DEFINITIVO.
+  Riscos conhecidos: `display:flex !important` no login (ver incidente de 26/12); nunca `-replace '</body>'`;
+  nao alterar `doLogin()`.
