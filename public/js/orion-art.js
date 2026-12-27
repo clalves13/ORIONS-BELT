@@ -1,12 +1,13 @@
 /* ORION PRINT - arte da tela de login (SVG).
-   7 cartoes; Financeiro na ponta esquerda de Betelgeuse (como mockup);
+   7 cartoes; Financeiro na ponta esquerda de Betelgeuse;
+   Monitoramento com descricao curta "Desempenho em tempo real";
    cometa duplo abaixo de "Tudo sob controle", espessura crescente.
    Nao altera login nem autenticacao. */
 (function () {
   'use strict';
   var T = {
     pt: {
-      m: [['Monitoramento','Acompanhe em tempo real','o desempenho da sua operação.'],
+      m: [['Monitoramento','Desempenho em tempo real'],
           ['Cadastros','Gestão completa de','clientes, equipamentos','e contratos.'],
           ['Financeiro','Controle de custos,','receitas e rentabilidade.'],
           ['Pontos','Controle de franquias','e excedentes.'],
@@ -17,7 +18,7 @@
       s: ['Tudo sob controle,','em uma única plataforma.'], c: 'Sua operação no centro.'
     },
     en: {
-      m: [['Monitoring','Track your operation’s','performance in real time.'],
+      m: [['Monitoring','Real-time performance'],
           ['Records','Complete management of','customers, devices','and contracts.'],
           ['Finance','Control costs,','revenue and profit.'],
           ['Meters','Control allowances','and overages.'],
@@ -28,7 +29,7 @@
       s: ['Everything under control,','on a single platform.'], c: 'Your operation at the center.'
     },
     es: {
-      m: [['Monitoreo','Siga en tiempo real','el rendimiento de su operación.'],
+      m: [['Monitoreo','Rendimiento en tiempo real'],
           ['Registros','Gestión completa de','clientes, equipos','y contratos.'],
           ['Finanzas','Control de costos,','ingresos y rentabilidad.'],
           ['Contadores','Control de franquicias','y excedentes.'],
@@ -41,7 +42,6 @@
   };
 
   // 7 cartoes. [x, y, w, h, icone, chave]
-  // Financeiro em (840, 250): a esquerda de Betelgeuse (1138,312), na ponta da linha.
   var CARDS = [
     [786,   92, 228, 88, 'mon',   'monitoramento'],
     [1438, 106, 244,108, 'doc',   'cadastros'],
@@ -72,9 +72,11 @@
   function text(x, y, s, size, fill, weight, extra) {
     return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" fill="' + fill + '" font-weight="' + (weight || 400) + '" ' + (extra || '') + '>' + s + '</text>';
   }
-  // Cometa em 3 segmentos (espessura crescente) ao longo de uma Bezier suave.
+  function bez(p0, p1, p2, t) {
+    var u = 1 - t;
+    return [u*u*p0[0] + 2*u*t*p1[0] + t*t*p2[0], u*u*p0[1] + 2*u*t*p1[1] + t*t*p2[1]];
+  }
   function comet(p0, p1, p2, col, base) {
-    // p0..p2: pontos de controle da Bezier quadratica
     var o = '';
     var widths = [base, base * 1.8, base * 3.0];
     var opac   = [0.35, 0.60, 0.90];
@@ -84,10 +86,6 @@
       o += '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" stroke="' + col + '" stroke-opacity="' + opac[i] + '" stroke-width="' + widths[i].toFixed(2) + '" stroke-linecap="round"/>';
     }
     return o;
-  }
-  function bez(p0, p1, p2, t) {
-    var u = 1 - t;
-    return [u*u*p0[0] + 2*u*t*p1[0] + t*t*p2[0], u*u*p0[1] + 2*u*t*p1[1] + t*t*p2[1]];
   }
   function svg(t) {
     var o = '<svg viewBox="640 70 1150 770" preserveAspectRatio="xMidYMid meet">' +
@@ -116,7 +114,6 @@
       m.slice(1).forEach(function (l, j) { o += text(x + 76, y + 58 + j * 18, l, 13, '#d3e6ff'); });
       o += '</g>';
     });
-    // "Tudo sob controle" + cometa duplo abaixo do texto (y ~ 722 e 728).
     o += '<g class="oa-extra">' +
          text(1470, 668, t.s[0], 23, '#fff', 700, 'text-anchor="start"') +
          text(1470, 700, t.s[1], 23, '#35b4ff', 700, 'text-anchor="start"') +
