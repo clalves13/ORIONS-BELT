@@ -1,6 +1,6 @@
 /* ORION PRINT - arte da tela de login (SVG).
-   7 cartoes (sem Dashboard); Financeiro em Betelgeuse;
-   texto alinhado; faixa dupla tipo cometa sob "Tudo sob controle".
+   7 cartoes; Financeiro na ponta esquerda de Betelgeuse (como mockup);
+   cometa duplo abaixo de "Tudo sob controle", espessura crescente.
    Nao altera login nem autenticacao. */
 (function () {
   'use strict';
@@ -40,11 +40,12 @@
     }
   };
 
-  // 7 cartoes. Ordem = T.m. [x, y, w, h, icone, chave]
+  // 7 cartoes. [x, y, w, h, icone, chave]
+  // Financeiro em (840, 250): a esquerda de Betelgeuse (1138,312), na ponta da linha.
   var CARDS = [
     [786,   92, 228, 88, 'mon',   'monitoramento'],
     [1438, 106, 244,108, 'doc',   'cadastros'],
-    [1010, 340, 238, 89, 'bar',   'financeiro'],   // Financeiro em Betelgeuse
+    [840,  250, 238, 89, 'bar',   'financeiro'],
     [1482, 326, 228, 90, 'clock', 'pontos'],
     [795,  514, 254, 89, 'print', 'bilhetagem'],
     [1463, 496, 242, 89, 'truck', 'logistica'],
@@ -71,6 +72,23 @@
   function text(x, y, s, size, fill, weight, extra) {
     return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" fill="' + fill + '" font-weight="' + (weight || 400) + '" ' + (extra || '') + '>' + s + '</text>';
   }
+  // Cometa em 3 segmentos (espessura crescente) ao longo de uma Bezier suave.
+  function comet(p0, p1, p2, col, base) {
+    // p0..p2: pontos de controle da Bezier quadratica
+    var o = '';
+    var widths = [base, base * 1.8, base * 3.0];
+    var opac   = [0.35, 0.60, 0.90];
+    for (var i = 0; i < 3; i++) {
+      var t0 = i / 3, t1 = (i + 1) / 3;
+      var a = bez(p0, p1, p2, t0), b = bez(p0, p1, p2, t1);
+      o += '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" stroke="' + col + '" stroke-opacity="' + opac[i] + '" stroke-width="' + widths[i].toFixed(2) + '" stroke-linecap="round"/>';
+    }
+    return o;
+  }
+  function bez(p0, p1, p2, t) {
+    var u = 1 - t;
+    return [u*u*p0[0] + 2*u*t*p1[0] + t*t*p2[0], u*u*p0[1] + 2*u*t*p1[1] + t*t*p2[1]];
+  }
   function svg(t) {
     var o = '<svg viewBox="640 70 1150 770" preserveAspectRatio="xMidYMid meet">' +
       '<defs><radialGradient id="oaB"><stop offset="0" stop-color="#fff"/><stop offset=".15" stop-color="#8fd0ff"/><stop offset=".45" stop-color="#1c7dff" stop-opacity=".45"/><stop offset="1" stop-color="#1c7dff" stop-opacity="0"/></radialGradient>' +
@@ -93,22 +111,17 @@
       var key = c[5], idx = 0, i;
       for (i = 0; i < CARDS.length; i++) { if (CARDS[i][5] === key) { idx = i; break; } }
       var m = t.m[idx], x = c[0], y = c[1];
-      // Texto centralizado verticalmente: titulo em y+34, linhas de descricao a partir de y+56
       o += '<g class="oa-card oa-extra" role="button" tabindex="0" data-module="' + key + '"><rect x="' + x + '" y="' + y + '" width="' + c[2] + '" height="' + c[3] + '" rx="16" fill="#0a1f4a" fill-opacity=".82" stroke="#4d8fe0" stroke-opacity=".55"/>' +
         icon(c[4], x + 38, y + 44) + text(x + 76, y + 34, m[0], 17, '#fff', 700);
       m.slice(1).forEach(function (l, j) { o += text(x + 76, y + 58 + j * 18, l, 13, '#d3e6ff'); });
       o += '</g>';
     });
-    // "Tudo sob controle" + faixa dupla tipo cometa (azul/branca + alaranjada), com espessura crescente.
+    // "Tudo sob controle" + cometa duplo abaixo do texto (y ~ 722 e 728).
     o += '<g class="oa-extra">' +
          text(1470, 668, t.s[0], 23, '#fff', 700, 'text-anchor="start"') +
          text(1470, 700, t.s[1], 23, '#35b4ff', 700, 'text-anchor="start"') +
-         // cometa 1 (azul/branca)
-         '<path d="M1470 716 Q 1610 704 1780 690" fill="none" stroke="#cfeaff" stroke-opacity=".9" stroke-width="1.4" stroke-linecap="round"/>' +
-         '<path d="M1470 716 Q 1610 704 1780 690" fill="none" stroke="#cfeaff" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>' +
-         // cometa 2 (alaranjada)
-         '<path d="M1470 722 Q 1610 710 1780 696" fill="none" stroke="#ffb066" stroke-opacity=".85" stroke-width="1.0" stroke-linecap="round"/>' +
-         '<path d="M1470 722 Q 1610 710 1780 696" fill="none" stroke="#ff8a1c" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>' +
+         comet([1470, 722], [1620, 712], [1780, 696], '#cfeaff', 0.8) +
+         comet([1470, 728], [1620, 718], [1780, 702], '#ffb066', 0.6) +
          '</g>';
     o += '<rect x="726" y="764" width="870" height="67" rx="22" fill="#0a1f4a" fill-opacity=".85" stroke="#4d8fe0" stroke-opacity=".55"/>';
     ['bar', 'head', 'team', 'gear'].forEach(function (n, i) {
