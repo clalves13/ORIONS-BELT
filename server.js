@@ -2432,7 +2432,7 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
       if (i && Number(i.paginas_total) > 0 && !Number(i.paginas_pb) && !Number(i.paginas_color)) { i.paginas_pb = null; i.paginas_color = null; }
     }
     await col('monitor_telemetria').insertOne({ cliente_id:cid, cliente_nome:cliente.nome, monitor_key:clientKey, hostname:hostname||'', platform:platform||'', agente_ver:agente_ver||'', timestamp:timestamp||now(), impressoras:impressoras||[], created_at:now() });
-    for (const imp of (_autorizadas||[])) {
+    for (const imp of (impressoras||[])) {
       // Identidade do card: rede = IP; USB = tipo + nome (USB não tem IP; antes o filtro usava o nome mas o
       // documento gravava ip:null, então a cada rodada era criado um card novo).
       const ehUsb = imp.tipo === 'usb';
