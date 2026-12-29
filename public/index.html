@@ -7895,7 +7895,7 @@ async function agenteGerarChave() {
   if (!c) return;
   if (c.monitor_key && !confirm(`Gerar nova chave para ${c.nome}?\nA chave atual deixará de funcionar e o agente precisará ser reinstalado.`)) return;
   try {
-    await api('POST', `/api/clientes/${c.id}/gerar-chave`);
+    await api('POST', `/api/clientes/${c.id}/monitor-key`);
     await loadAll();
     _agenteCliAtual = G.clientes.find(x => x.id === c.id);
     agenteCarregarClientes();

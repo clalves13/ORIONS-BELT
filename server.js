@@ -2275,7 +2275,7 @@ app.post('/api/monitor/upload-exe', requireAuth, requireAdmin, uploadExe.single(
 
 app.get('/download/pacote-agente/:clienteId', requireAuth, async (req, res) => {
   try {
-    const cliente = await col('clientes').findOne({ _id: new ObjectId(req.params.clienteId) });
+    const cliente = await tenantCol('clientes', req).findOne({ _id: new ObjectId(req.params.clienteId) });
     if (!cliente) return res.status(404).json({ error: 'Cliente não encontrado' });
     if (!cliente.monitor_key) return res.status(400).json({ error: 'Este cliente não possui chave de monitoramento. Gere a chave primeiro.' });
 
@@ -2575,7 +2575,9 @@ app.post('/api/monitor/telemetria', rlAgente, async (req,res) => {
 app.post('/api/clientes/:id/monitor-key', requireAuth, requireAdmin, async (req,res) => {
   try {
     const key = require('crypto').randomBytes(24).toString('hex');
-    await col('clientes').updateOne({ _id:new ObjectId(req.params.id) }, { $set:{ monitor_key:key, monitor_ativo:true, monitor_key_criada:now() } });
+    const r = await tenantCol('clientes', req).updateOne({ _id:new ObjectId(req.params.id) }, { $set:{ monitor_key:key, monitor_ativo:true, monitor_key_criada:now() } });
+    if (!r.matchedCount) return res.status(404).json({ error:'Cliente não encontrado' });
+    _monClienteCache = null;
     res.json({ ok:true, key });
   } catch(e) { res.status(500).json({ error:e.message }); }
 });
