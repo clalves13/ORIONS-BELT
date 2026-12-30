@@ -1501,7 +1501,7 @@ function iniciarColeta() {
  * Uso: OrionAgente.exe --teste-descoberta --subnet=192.168.15.0/24 [--community=public]
  */
 async function executarTesteDescoberta(args) {
-  const subnetArg = args.find(a => a.startsWith('--subnet='));
+  const subnetArg = args.find(a => a.toLowerCase().startsWith('--subnet='));
 
   if (!subnetArg) {
     console.log('Informe a rede para testar. Exemplo: --teste-descoberta --subnet=192.168.15.0/24');
@@ -1514,7 +1514,9 @@ async function executarTesteDescoberta(args) {
 
   if (
     !subnet ||
+    !/\/24$/.test(valor) ||
     octetos.length !== 4 ||
+    octetos[3] !== 0 ||
     octetos.some(n => !Number.isInteger(n) || n < 0 || n > 255) ||
     !ehEnderecoPrivado(`${subnet}1`)
   ) {
@@ -1522,7 +1524,7 @@ async function executarTesteDescoberta(args) {
     return 2;
   }
 
-  const communityArg = args.find(a => a.startsWith('--community='));
+  const communityArg = args.find(a => a.toLowerCase().startsWith('--community='));
   SNMP_COMMUNITY = communityArg
     ? communityArg.slice('--community='.length)
     : 'public';
@@ -1548,29 +1550,30 @@ async function executarTesteDescoberta(args) {
 }
 
 async function main() {
-  const args = process.argv.slice(2).map(a => a.toLowerCase());
+  const args = process.argv.slice(2);
+  const argsLower = args.map(a => a.toLowerCase());
 
   // Este modo precisa ser tratado antes de qualquer leitura de configuração.
   // Ele não chama setupConfig(), instalar(), desinstalar() nem enviarDados().
-  if (args.includes('--teste-descoberta')) {
+  if (argsLower.includes('--teste-descoberta')) {
     process.exitCode = await executarTesteDescoberta(args);
     return;
   }
 
-  if (args.includes('--desinstalar') || args.includes('--uninstall')) {
+  if (argsLower.includes('--desinstalar') || argsLower.includes('--uninstall')) {
     process.exit(await desinstalar());
   }
 
   // Configuração explícita ou primeira execução.
   await setupConfig();
 
-  if (args.includes('--configurar')) {
+  if (argsLower.includes('--configurar')) {
     console.log('Configuração concluída.');
     await aguardarTecla();
     return;
   }
 
-  if (args.includes('--instalar') || args.includes('--install')) {
+  if (argsLower.includes('--instalar') || argsLower.includes('--install')) {
     process.exit(await instalar());
   }
 
@@ -1582,7 +1585,7 @@ async function main() {
     process.pkg &&
     os.platform() === 'win32' &&
     !instalada &&
-    !args.includes('--executar') &&
+    !argsLower.includes('--executar') &&
     process.stdout.isTTY
   ) {
     process.exit(await instalar());
