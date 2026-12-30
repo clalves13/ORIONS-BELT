@@ -19,7 +19,7 @@ const readline = require('readline');
 
 // ─── CONFIGURAÇÃO ────────────────────────────────────────────────────────────
 
-const AGENT_VERSION = '1.0.6';
+const AGENT_VERSION = '1.0.7';
 const INSTALL_DIR = 'C:\\OrionAgente';
 const TASK_NAME = 'OrionAgente';
 const URL_PADRAO = 'https://orions-belt-bcpq.onrender.com';
@@ -463,23 +463,19 @@ async function scanRede(subnet) {
   log(`Escaneando rede ${subnet}0/24...`);
 
   const found = [];
-  const promises = [];
+  const ips = Array.from({ length: 254 }, (_, i) => `${subnet}${i + 1}`);
+  const concorrencia = 24;
 
-  for (let i = 1; i <= 254; i++) {
-    const ip = `${subnet}${i}`;
-
-    promises.push(
-      pingSnmp(ip)
-        .then(online => {
-          if (online) found.push(ip);
-        })
-        .catch(() => {})
-    );
+  // Evita abrir 254 sessões SNMP ao mesmo tempo e perder respostas de equipamentos lentos.
+  for (let i = 0; i < ips.length; i += concorrencia) {
+    const lote = ips.slice(i, i + concorrencia);
+    const resultados = await Promise.all(lote.map(ip => pingSnmp(ip)));
+    resultados.forEach((online, indice) => {
+      if (online) found.push(lote[indice]);
+    });
   }
 
-  await Promise.all(promises);
-
-  log(`Impressoras encontradas na rede: ${found.length} — IPs: ${found.join(', ')}`);
+  log(`Dispositivos SNMP encontrados na rede: ${found.length} — IPs: ${found.join(', ')}`);
 
   return found;
 }
@@ -487,19 +483,37 @@ async function scanRede(subnet) {
 function pingSnmp(ip) {
   return new Promise(resolve => {
     const session = novaSessao(ip, 0);
+    let finalizado = false;
 
-    session.get([OIDs.pagesTotal], (err, varbinds) => {
+    const concluir = online => {
+      if (finalizado) return;
+      finalizado = true;
       try { session.close(); } catch (e) {}
+      resolve(online);
+    };
+
+    // sysDescr é um identificador SNMP básico. Não exigir pagesTotal aqui:
+    // vários fabricantes respondem ao SNMP, mas não implementam esse contador padrão.
+    session.get([OIDs.sysDescr], (err, varbinds) => {
+      if (err || !Array.isArray(varbinds) || !varbinds.length) {
+        concluir(false);
+        return;
+      }
+
+      const vb = varbinds[0];
+      const descricao = vb?.value;
 
       if (
-        err ||
-        !varbinds ||
-        varbinds[0]?.type === snmp.ObjectType.NoSuchObject
+        snmp.isVarbindError(vb) ||
+        descricao === undefined ||
+        descricao === null ||
+        String(descricao).trim() === ''
       ) {
-        resolve(false);
-      } else {
-        resolve(true);
+        concluir(false);
+        return;
       }
+
+      concluir(true);
     });
   });
 }
