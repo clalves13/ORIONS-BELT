@@ -55,6 +55,7 @@ tr:hover td{background:#f8fafc}
       <label style="font-size:11px;color:#64748b">Até</label>
       <input type="date" id="f-ate" onchange="carregar()">
       <button class="btn btn-ghost" onclick="carregar()">Atualizar</button>
+      <button class="btn btn-ghost" onclick="copiarChave()">Copiar chave</button>
     </div>
   </div>
 
@@ -117,6 +118,14 @@ async function carregarClientes() {
       '<option value="' + esc(c.id) + '">' + esc(c.nome) + (c.monitor_key ? ' (chave ' + esc(c.monitor_key.slice(0,8)) + '…)' : ' (sem chave)') + '</option>').join('');
     diag(G_CLIENTES.length + ' cliente(s) carregado(s). Selecione um.');
   } catch (e) { diag('Falha ao carregar clientes: ' + e.message, true); }
+}
+async function copiarChave() {
+  const cli = G_CLIENTES.find(c => c.id === $('f-cli').value);
+  if (!cli || !cli.monitor_key) { diag('Selecione um cliente com chave de monitoramento.', true); return; }
+  try {
+    await navigator.clipboard.writeText(String(cli.monitor_key).trim());
+    diag('Chave completa de "' + cli.nome + '" copiada.');
+  } catch (e) { diag('O navegador não permitiu copiar a chave: ' + e.message, true); }
 }
 let G_PEDIDO = 0;
 async function carregar() {
