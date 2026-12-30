@@ -19,7 +19,7 @@ const readline = require('readline');
 
 // ─── CONFIGURAÇÃO ────────────────────────────────────────────────────────────
 
-const AGENT_VERSION = '1.0.7';
+const AGENT_VERSION = '1.0.8';
 const INSTALL_DIR = 'C:\\OrionAgente';
 const TASK_NAME = 'OrionAgente';
 const URL_PADRAO = 'https://orions-belt-bcpq.onrender.com';
@@ -1493,8 +1493,69 @@ function iniciarColeta() {
   setInterval(cicloSeguro, INTERVAL_MIN * 60 * 1000);
 }
 
+
+/**
+ * Modo seguro de diagnóstico: somente consulta SNMP sysDescr em uma sub-rede.
+ * Não lê/grava config.json, não registra o agente, não envia telemetria,
+ * não instala tarefas e não encerra outras instâncias.
+ * Uso: OrionAgente.exe --teste-descoberta --subnet=192.168.15.0/24 [--community=public]
+ */
+async function executarTesteDescoberta(args) {
+  const subnetArg = args.find(a => a.startsWith('--subnet='));
+
+  if (!subnetArg) {
+    console.log('Informe a rede para testar. Exemplo: --teste-descoberta --subnet=192.168.15.0/24');
+    return 2;
+  }
+
+  const valor = subnetArg.slice('--subnet='.length);
+  const subnet = normalizarSubnet(valor);
+  const octetos = valor.split('/')[0].split('.').map(Number);
+
+  if (
+    !subnet ||
+    octetos.length !== 4 ||
+    octetos.some(n => !Number.isInteger(n) || n < 0 || n > 255) ||
+    !ehEnderecoPrivado(`${subnet}1`)
+  ) {
+    console.log('Sub-rede inválida. Informe uma rede privada IPv4, por exemplo 192.168.15.0/24.');
+    return 2;
+  }
+
+  const communityArg = args.find(a => a.startsWith('--community='));
+  SNMP_COMMUNITY = communityArg
+    ? communityArg.slice('--community='.length)
+    : 'public';
+  SNMP_V3 = null;
+  SNMP_TIMEOUT = 2500;
+  SNMP_RETRIES = 0;
+  SUBNET = subnet;
+  SUBNETS = [subnet];
+
+  console.log('\n=== ORION PRINT — TESTE ISOLADO DE DESCOBERTA SNMP ===');
+  console.log(`Rede: ${subnet}0/24`);
+  console.log('Modo somente leitura: sem configuração, instalação ou envio ao servidor.');
+  console.log('Consultando sysDescr via SNMPv2c...\n');
+
+  const encontrados = await scanRede(subnet);
+
+  console.log('\n=== RESULTADO DO TESTE ===');
+  console.log(`Dispositivos que responderam ao SNMP: ${encontrados.length}`);
+  encontrados.forEach(ip => console.log(`  - ${ip}`));
+  if (!encontrados.length) console.log('Nenhum dispositivo respondeu à consulta SNMP.');
+  console.log('\nTeste concluído. Nenhuma alteração foi feita no agente instalado.');
+  return 0;
+}
+
 async function main() {
   const args = process.argv.slice(2).map(a => a.toLowerCase());
+
+  // Este modo precisa ser tratado antes de qualquer leitura de configuração.
+  // Ele não chama setupConfig(), instalar(), desinstalar() nem enviarDados().
+  if (args.includes('--teste-descoberta')) {
+    process.exitCode = await executarTesteDescoberta(args);
+    return;
+  }
 
   if (args.includes('--desinstalar') || args.includes('--uninstall')) {
     process.exit(await desinstalar());
