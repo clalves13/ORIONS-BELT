@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -58,6 +58,8 @@ tr:hover td{background:#f8fafc}
     </div>
   </div>
 
+  <div class="card" id="diag" style="font-size:11px;color:#475569">Carregando clientes…</div>
+
   <div class="kpi-strip">
     <div class="kpi"><div class="kpi-val" id="k-total">—</div><div class="kpi-lbl">Total de páginas</div></div>
     <div class="kpi"><div class="kpi-val" id="k-pb">—</div><div class="kpi-lbl">Páginas P&B</div></div>
@@ -77,53 +79,72 @@ tr:hover td{background:#f8fafc}
 
 <script>
 let G_CLIENTES = [];
-async function api(method, url, body) {
-  const opts = { method, headers: { 'Content-Type': 'application/json' }, credentials: 'include' };
-  if (body) opts.body = JSON.stringify(body);
-  const r = await fetch(url, opts);
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => Number(v || 0).toLocaleString('pt-BR');
+function diag(texto, erro) {
+  $('diag').textContent = texto;
+  $('diag').style.color = erro ? '#b91c1c' : '#475569';
+}
+async function api(url) {
+  const r = await fetch(url, { credentials: 'include', cache: 'no-store' });
+  if (r.status === 401) { window.location.href = '/'; throw new Error('Sessão expirada'); }
   const ct = r.headers.get('content-type') || '';
-  if (!ct.includes('application/json')) { if (r.status === 401) window.location.href = '/'; return null; }
-  if (r.status === 401) { window.location.href = '/'; return null; }
-  return r.json();
+  if (!ct.includes('application/json')) throw new Error(url.split('?')[0] + ' não devolveu dados (HTTP ' + r.status + ', tipo ' + ct + ')');
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(url.split('?')[0] + ': ' + (j.error || 'HTTP ' + r.status));
+  return j;
+}
+function limpar(msg) {
+  ['k-total','k-pb','k-cor','k-jobs'].forEach(id => $(id).textContent = '—');
+  $('tab-usuario').innerHTML = '<div class="vazio">' + esc(msg) + '</div>';
+  $('tab-impressora').innerHTML = '';
+}
+function tabela(titulo, dados) {
+  const linhas = Object.entries(dados || {}).sort((a,b) => b[1].paginas - a[1].paginas);
+  if (!linhas.length) return '<div class="vazio">Sem consumo registrado.</div>';
+  const td = v => '<td style="text-align:right">' + num(v) + '</td>';
+  const th = t => '<th style="text-align:right">' + t + '</th>';
+  return '<table><thead><tr><th>' + titulo + '</th>' + th('Páginas') + th('P&B') + th('Cor') + th('Jobs') + '</tr></thead><tbody>' +
+    linhas.map(([n,v]) => '<tr><td>' + esc(n) + '</td>' + td(v.paginas) + td(v.pb) + td(v.cor) + td(v.jobs) + '</tr>').join('') + '</tbody></table>';
 }
 async function carregarClientes() {
   try {
-    const l = await api('GET', '/api/clientes');
-    G_CLIENTES = Array.isArray(l) ? l : [];
-    const sel = document.getElementById('f-cli');
-    sel.innerHTML = '<option value="">— Selecione —</option>' + G_CLIENTES.map(c => '<option value="' + c.id + '">' + (c.nome||'') + '</option>').join('');
-  } catch (e) {}
+    const l = await api('/api/clientes');
+    if (!Array.isArray(l)) throw new Error('A lista de clientes veio em formato inesperado');
+    G_CLIENTES = l.sort((a,b) => String(a.nome||'').localeCompare(String(b.nome||''), 'pt-BR'));
+    $('f-cli').innerHTML = '<option value="">— Selecione —</option>' + G_CLIENTES.map(c =>
+      '<option value="' + esc(c.id) + '">' + esc(c.nome) + (c.monitor_key ? ' (chave ' + esc(c.monitor_key.slice(0,8)) + '…)' : ' (sem chave)') + '</option>').join('');
+    diag(G_CLIENTES.length + ' cliente(s) carregado(s). Selecione um.');
+  } catch (e) { diag('Falha ao carregar clientes: ' + e.message, true); }
 }
+let G_PEDIDO = 0;
 async function carregar() {
-  const cid = document.getElementById('f-cli').value;
-  const de = document.getElementById('f-de').value;
-  const ate = document.getElementById('f-ate').value;
-  const cli = G_CLIENTES.find(c => c.id === cid);
-  const key = cli && cli.monitor_key ? cli.monitor_key : '';
-  if (!key) {
-    document.getElementById('k-total').textContent = '—'; document.getElementById('k-pb').textContent = '—'; document.getElementById('k-cor').textContent = '—'; document.getElementById('k-jobs').textContent = '—';
-    document.getElementById('tab-usuario').innerHTML = '<div class="vazio">Selecione um cliente com chave de monitoramento.</div>';
-    document.getElementById('tab-impressora').innerHTML = '';
-    return;
-  }
+  const pedido = ++G_PEDIDO;
+  const cli = G_CLIENTES.find(c => c.id === $('f-cli').value);
+  if (!cli) { limpar('Selecione um cliente.'); diag('Selecione um cliente.'); return; }
+  const key = String(cli.monitor_key || '').trim();
+  if (!key) { limpar('Cliente sem chave de monitoramento.'); diag('O cadastro de "' + cli.nome + '" não tem chave de monitoramento.', true); return; }
+  const de = $('f-de').value, ate = $('f-ate').value;
   const q = '?clientKey=' + encodeURIComponent(key) + (de ? '&de=' + de : '') + (ate ? '&ate=' + ate : '');
+  const quem = 'Cliente "' + cli.nome + '", chave ' + key.slice(0,8) + '…';
+  diag(quem + ': consultando…');
   try {
-    const r = await api('GET', '/mps/consumo' + q);
-    if (!r) return;
-    document.getElementById('k-total').textContent = Number(r.total||0).toLocaleString('pt-BR');
-    document.getElementById('k-pb').textContent = Number(r.pb||0).toLocaleString('pt-BR');
-    document.getElementById('k-cor').textContent = Number(r.cor||0).toLocaleString('pt-BR');
-    document.getElementById('k-jobs').textContent = Number(r.jobs||0).toLocaleString('pt-BR');
-    const tu = Object.entries(r.porUsuario||{}).sort((a,b)=>b[1].paginas-a[1].paginas);
-    document.getElementById('tab-usuario').innerHTML = tu.length
-      ? '<table><thead><tr><th>Usuário</th><th style="text-align:right">Páginas</th><th style="text-align:right">P&B</th><th style="text-align:right">Cor</th><th style="text-align:right">Jobs</th></tr></thead><tbody>' + tu.map(([u,v])=>'<tr><td>'+u+'</td><td style="text-align:right">'+Number(v.paginas||0).toLocaleString('pt-BR')+'</td><td style="text-align:right">'+Number(v.pb||0).toLocaleString('pt-BR')+'</td><td style="text-align:right">'+Number(v.cor||0).toLocaleString('pt-BR')+'</td><td style="text-align:right">'+Number(v.jobs||0)+'</td></tr>').join('')+'</tbody></table>'
-      : '<div class="vazio">Sem consumo registrado.</div>';
-    const ti = Object.entries(r.porImpressora||{}).sort((a,b)=>b[1].paginas-a[1].paginas);
-    document.getElementById('tab-impressora').innerHTML = ti.length
-      ? '<table><thead><tr><th>Impressora</th><th style="text-align:right">Páginas</th><th style="text-align:right">P&B</th><th style="text-align:right">Cor</th><th style="text-align:right">Jobs</th></tr></thead><tbody>' + ti.map(([m,v])=>'<tr><td>'+m+'</td><td style="text-align:right">'+Number(v.paginas||0).toLocaleString('pt-BR')+'</td><td style="text-align:right">'+Number(v.pb||0).toLocaleString('pt-BR')+'</td><td style="text-align:right">'+Number(v.cor||0).toLocaleString('pt-BR')+'</td><td style="text-align:right">'+Number(v.jobs||0)+'</td></tr>').join('')+'</tbody></table>'
-      : '<div class="vazio">Sem consumo registrado.</div>';
+    const r = await api('/mps/consumo' + q);
+    if (pedido !== G_PEDIDO) return;
+    $('k-total').textContent = num(r.total);
+    $('k-pb').textContent = num(r.pb);
+    $('k-cor').textContent = num(r.cor);
+    $('k-jobs').textContent = num(r.jobs);
+    $('tab-usuario').innerHTML = tabela('Usuário', r.porUsuario);
+    $('tab-impressora').innerHTML = tabela('Impressora', r.porImpressora);
+    if (!Number(r.jobs)) diag(quem + ': a API não tem jobs para esta chave neste período. Compare com a chave configurada no agente.', true);
+    else if (!r.porUsuario || !r.porImpressora) diag(quem + ': a API devolveu ' + num(r.jobs) + ' job(s), mas sem o detalhamento. Campos recebidos: ' + Object.keys(r).join(', '), true);
+    else diag(quem + ': ' + num(r.jobs) + ' job(s) encontrado(s).');
   } catch (e) {
-    document.getElementById('tab-usuario').innerHTML = '<div class="vazio">Erro: ' + e.message + '</div>';
+    if (pedido !== G_PEDIDO) return;
+    limpar('Não foi possível carregar o consumo.');
+    diag(quem + ': ' + e.message, true);
   }
 }
 carregarClientes();
