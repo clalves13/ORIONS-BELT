@@ -1,6 +1,6 @@
 {
   "name": "orion-agente",
-  "version": "1.0.4",
+  "version": "1.0.7",
   "description": "Orion Agente — Coletor de Impressoras via SNMP (net-snmp)",
   "main": "agent.js",
   "scripts": {
