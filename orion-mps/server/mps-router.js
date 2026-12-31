@@ -77,6 +77,96 @@ router.get('/consumo', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// POST /mps/nativo
+router.post('/nativo', async (req, res) => {
+  try {
+    const { clientKey, fabricante, modelo, numero_serie, localizacao, ip, data, usuarios } = req.body || {};
+    if (!clientKey) return res.status(401).json({ error: 'Chave ausente.' });
+    if (!numero_serie) return res.status(400).json({ error: 'numero_serie obrigatorio.' });
+    if (!Array.isArray(usuarios) || !usuarios.length) return res.status(400).json({ error: 'Nenhum usuario enviado.' });
+    const db = await conectar();
+    const cNat = db.collection('mps_nativo');
+    const cIp = db.collection('mps_ip_hist');
+    const agora = now();
+    const docs = usuarios.map(u => ({
+      clientKey,
+      fabricante: String(fabricante || '').trim(),
+      modelo: String(modelo || '').trim(),
+      numero_serie: String(numero_serie).trim(),
+      localizacao: String(localizacao || '').trim(),
+      ip: String(ip || '').trim(),
+      data: String(data || '').slice(0, 10),
+      usuario_id: String(u.id || '').trim(),
+      usuario_nome: String(u.nome || '').trim(),
+      impressoes: Number(u.impressoes || 0) || 0,
+      copias: Number(u.copias || 0) || 0,
+      digitalizacoes: Number(u.digitalizacoes || 0) || 0,
+      limite_impressoes: Number(u.limite_impressoes || 0) || 0,
+      limite_copias: Number(u.limite_copias || 0) || 0,
+      limite_digitalizacoes: Number(u.limite_digitalizacoes || 0) || 0,
+      usado_impressoes: Number(u.usado_impressoes || 0) || 0,
+      usado_copias: Number(u.usado_copias || 0) || 0,
+      usado_digitalizacoes: Number(u.usado_digitalizacoes || 0) || 0,
+      restante_impressoes: Number(u.restante_impressoes || 0) || 0,
+      restante_copias: Number(u.restante_copias || 0) || 0,
+      restante_digitalizacoes: Number(u.restante_digitalizacoes || 0) || 0,
+      created_at: agora
+    }));
+    await cNat.insertMany(docs);
+    if (ip) {
+      const ult = await cIp.find({ numero_serie: String(numero_serie).trim(), clientKey }).sort({ visto_em: -1 }).limit(1).toArray();
+      const ipAtual = ult && ult[0] ? ult[0].ip : '';
+      if (ipAtual !== String(ip).trim()) {
+        await cIp.insertOne({ clientKey, numero_serie: String(numero_serie).trim(), ip: String(ip).trim(), visto_em: agora });
+      }
+    }
+    res.json({ ok: true, recebidos: docs.length });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /mps/nativo
+router.get('/nativo', async (req, res) => {
+  try {
+    const { clientKey, de, ate, numero_serie } = req.query;
+    const f = {};
+    if (clientKey) f.clientKey = String(clientKey);
+    if (numero_serie) f.numero_serie = String(numero_serie);
+    if (de || ate) { f.data = {}; if (de) f.data.$gte = String(de); if (ate) f.data.$lte = String(ate); }
+    const db = await conectar();
+    const l = await db.collection('mps_nativo').find(f).toArray();
+    const porUsuario = {};
+    for (const j of l) {
+      const k = (j.usuario_nome || j.usuario_id || '(sem usuario)') + '|' + j.numero_serie;
+      porUsuario[k] = porUsuario[k] || {
+        usuario: j.usuario_nome || j.usuario_id || '(sem usuario)',
+        usuario_id: j.usuario_id || '',
+        numero_serie: j.numero_serie || '',
+        modelo: j.modelo || '',
+        localizacao: j.localizacao || '',
+        ip: j.ip || '',
+        data: j.data || '',
+        impressoes: 0, copias: 0, digitalizacoes: 0,
+        limite_impressoes: 0, limite_copias: 0, limite_digitalizacoes: 0,
+        restante_impressoes: 0, restante_copias: 0, restante_digitalizacoes: 0
+      };
+      const o = porUsuario[k];
+      o.impressoes += j.impressoes; o.copias += j.copias; o.digitalizacoes += j.digitalizacoes;
+      o.limite_impressoes = Math.max(o.limite_impressoes, j.limite_impressoes);
+      o.limite_copias = Math.max(o.limite_copias, j.limite_copias);
+      o.limite_digitalizacoes = Math.max(o.limite_digitalizacoes, j.limite_digitalizacoes);
+      o.restante_impressoes = j.restante_impressoes;
+      o.restante_copias = j.restante_copias;
+      o.restante_digitalizacoes = j.restante_digitalizacoes;
+    }
+    const ipHist = {};
+    if (numero_serie) {
+      const h = await db.collection('mps_ip_hist').find({ numero_serie: String(numero_serie) }).sort({ visto_em: 1 }).toArray();
+      ipHist[numero_serie] = h.map(x => ({ ip: x.ip, visto_em: x.visto_em }));
+    }
+    res.json({ total: l.length, porUsuario: Object.values(porUsuario), ipHist });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 router.get('/ping', (req, res) => res.json({ ok: true, timestamp: now() }));
 
 module.exports = router;
