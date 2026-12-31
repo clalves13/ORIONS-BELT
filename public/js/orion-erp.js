@@ -17,6 +17,13 @@
     todos.forEach(function(el){ porModulo[el.dataset.modulo] = el; });
     sb.querySelectorAll('.nav-sec').forEach(function(s){ s.style.display='none'; });
     todos.forEach(function(el){ el.classList.add('erp-moved'); });
+        var RENOMEAR = { clientes:"Clientes", os:"Ordem de Serviços" };
+    Object.keys(RENOMEAR).forEach(function(mod){
+      var el = porModulo[mod];
+      if(!el) return;
+      var sp = el.querySelector("span");
+      if(sp) sp.textContent = RENOMEAR[mod];
+    });
     var dash = porModulo['dashboard'];
     if(dash){ dash.classList.remove('erp-moved'); dash.classList.add('erp-item'); var secDash=document.createElement('div'); secDash.className='nav-sec'; secDash.textContent='Dashboard'; navWrap.insertBefore(secDash,navWrap.firstChild); navWrap.insertBefore(dash,secDash.nextSibling); }
     GRUPOS.forEach(function(g){ var wrap=document.createElement('div'); wrap.className='erp-sidebar-group'; var t=document.createElement('div'); t.className='erp-sidebar-group-title'; t.textContent=g.titulo; wrap.appendChild(t); g.itens.forEach(function(mod){ var el=porModulo[mod]; if(!el) return; el.classList.remove('erp-moved'); el.classList.add('erp-item'); wrap.appendChild(el); }); navWrap.appendChild(wrap); });
