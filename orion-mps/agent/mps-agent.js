@@ -12,12 +12,15 @@ const BASE_DIR = process.pkg ? path.dirname(process.execPath) : __dirname;
 const CFG_PATH = path.join(BASE_DIR, 'config.json');
 const LOG_PATH = path.join(BASE_DIR, 'mps-agent.log');
 const AGENT_VERSION = '1.1.0';
-let CFG = { serverUrl: 'https://orions-belt-bcpq.onrender.com', clientKey: '' };
+let CFG = { serverUrl: 'https://orions-belt-bcpq.onrender.com', clientKey: '', intervalo_xsa_min: 1440 };
 
 function log(m) { const l = `[${new Date().toLocaleString('pt-BR')}] ${m}`; console.log(l); try { fs.appendFileSync(LOG_PATH, l + '\n'); } catch (e) {} }
 function loadCfg() { if (!fs.existsSync(CFG_PATH)) return; try { CFG = Object.assign(CFG, JSON.parse(fs.readFileSync(CFG_PATH, 'utf8'))); } catch (e) { log('config invalida: ' + e.message); } }
 
 const STATE_PATH = path.join(BASE_DIR, 'mps-state.json');
+const XSA_STATE_PATH = path.join(BASE_DIR, 'mps-xsa-state.json');
+function lerXsaEstado() { try { return Number(JSON.parse(fs.readFileSync(XSA_STATE_PATH, 'utf8')).ultimo) || 0; } catch (e) { return 0; } }
+function gravarXsaEstado(ts) { fs.writeFileSync(XSA_STATE_PATH, JSON.stringify({ ultimo: ts })); }
 function lerEstado() { try { return Number(JSON.parse(fs.readFileSync(STATE_PATH, 'utf8')).ultimoRecordId) || 0; } catch (e) { return 0; } }
 function gravarEstado(id) { fs.writeFileSync(STATE_PATH, JSON.stringify({ ultimoRecordId: id })); }
 
@@ -92,6 +95,10 @@ function _xsaParseV2(csv) {
 }
 async function lerXsa() {
   if (!Array.isArray(CFG.xsa) || !CFG.xsa.length) return;
+  const agora = Date.now();
+  const ultimo = lerXsaEstado();
+  const intervalo = (CFG.intervalo_xsa_min || 1440) * 60 * 1000;
+  if (ultimo && (agora - ultimo) < intervalo) { log('XSA: dentro do intervalo (' + Math.round((agora - ultimo)/60000) + ' min desde o ultimo); pulando.'); return; }
   for (const imp of CFG.xsa) {
     try {
       const base = 'http://' + imp.ip;
@@ -107,6 +114,7 @@ async function lerXsa() {
       log('XSA ' + imp.numero_serie + ': ' + usuarios.length + ' usuario(s) enviado(s) - ' + (r.data && r.data.ok ? 'OK' : 'resposta'));
     } catch (e) { log('XSA ' + (imp.numero_serie || '?') + ' erro: ' + (e && e.message ? e.message : e)); }
   }
+  gravarXsaEstado(Date.now());
 }
 
 // Envia so o que ainda nao foi enviado; o estado so avanca se o servidor confirmar.
