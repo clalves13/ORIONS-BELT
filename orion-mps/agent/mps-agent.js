@@ -41,6 +41,74 @@ function paraJob(x) {
   };
 }
 
+// ===== XSA (contabilizacao nativa Xerox) =====
+function _xsaSplit(line) {
+  const sep = line.indexOf(';') >= 0 ? ';' : ',';
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') { q = !q; continue; }
+    if (c === sep && !q) { out.push(cur); cur = ''; continue; }
+    cur += c;
+  }
+  out.push(cur);
+  return out.map(x => x.trim());
+}
+function _xsaParseV2(csv) {
+  const linhas = csv.split(/\r?\n/).filter(l => l.trim());
+  if (linhas.length < 2) return { usuarios: [], cabecalho: [] };
+  const cab = _xsaSplit(linhas[0]);
+  const norm = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const h = cab.map(norm);
+  const idx = (nomes) => { for (const n of nomes) { const i = h.findIndex(x => x.includes(n)); if (i >= 0) return i; } return -1; };
+  const iNome = idx(['nome da tela', 'nome', 'name']);
+  const iId = idx(['nome do usuario', 'id do usuario', 'user id']);
+  const iCopCor = idx(['limite de copia em cores', 'copia em cores']);
+  const iCopPb = idx(['limite de copia pb', 'copia pb']);
+  const iImpCor = idx(['limite de impressoes em cores', 'impressoes em cores', 'impressao em cores']);
+  const iImpPb = idx(['limite de impressao pb', 'limite de impressoes pb', 'impressao pb']);
+  const iDig = idx(['imagens de rede enviadas', 'digitaliz', 'scan']);
+  const semLimite = v => { const n = Number(String(v || '').replace(/\D/g, '')) || 0; return n >= 16000000 ? 0 : n; };
+  const usuarios = [];
+  for (let k = 1; k < linhas.length; k++) {
+    const c = _xsaSplit(linhas[k]);
+    if (!c.length) continue;
+    const nome = iNome >= 0 ? c[iNome] : '';
+    const id = iId >= 0 ? c[iId] : '';
+    if (!nome && !id) continue;
+    usuarios.push({
+      id: id || '', nome: nome || id || '',
+      impressoes: 0, copias: 0, digitalizacoes: 0,
+      limite_impressoes_pb: iImpPb >= 0 ? semLimite(c[iImpPb]) : 0,
+      limite_impressoes_cor: iImpCor >= 0 ? semLimite(c[iImpCor]) : 0,
+      limite_copias_pb: iCopPb >= 0 ? semLimite(c[iCopPb]) : 0,
+      limite_copias_cor: iCopCor >= 0 ? semLimite(c[iCopCor]) : 0,
+      limite_digitalizacoes: iDig >= 0 ? semLimite(c[iDig]) : 0,
+      usado_impressoes: 0, usado_copias: 0, usado_digitalizacoes: 0,
+      restante_impressoes: 0, restante_copias: 0, restante_digitalizacoes: 0
+    });
+  }
+  return { usuarios, cabecalho: cab };
+}
+async function lerXsa() {
+  if (!Array.isArray(CFG.xsa) || !CFG.xsa.length) return;
+  for (const imp of CFG.xsa) {
+    try {
+      const base = 'http://' + imp.ip;
+      const login = await axios.post(base + '/index.html', 'user=' + encodeURIComponent(imp.admin_user || 'admin') + '&pass=' + encodeURIComponent(imp.admin_pass || '1111') + '&login=1', { timeout: 20000, maxRedirects: 5, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      const cookie = (login.headers['set-cookie'] || []).join('; ');
+      const csvRes = await axios.get(base + '/xsa/export.csv', { timeout: 30000, headers: { Cookie: cookie } });
+      const csv = typeof csvRes.data === 'string' ? csvRes.data : '';
+      const { usuarios, cabecalho } = _xsaParseV2(csv);
+      if (!usuarios.length) { log('XSA ' + imp.numero_serie + ': CSV sem usuarios (cabecalho: ' + cabecalho.join(' | ') + ')'); continue; }
+      const hoje = new Date().toISOString().slice(0, 10);
+      const payload = { clientKey: CFG.clientKey, fabricante: 'xerox', modelo: imp.modelo || '', numero_serie: imp.numero_serie || '', localizacao: imp.localizacao || '', ip: imp.ip || '', data: hoje, usuarios };
+      const r = await axios.post(CFG.serverUrl.replace(/\/+$/, '') + '/mps/nativo', payload, { timeout: 30000 });
+      log('XSA ' + imp.numero_serie + ': ' + usuarios.length + ' usuario(s) enviado(s) - ' + (r.data && r.data.ok ? 'OK' : 'resposta'));
+    } catch (e) { log('XSA ' + (imp.numero_serie || '?') + ' erro: ' + (e && e.message ? e.message : e)); }
+  }
+}
+
 // Envia so o que ainda nao foi enviado; o estado so avanca se o servidor confirmar.
 async function ciclo() {
   log('=== ciclo MPS ===');
@@ -50,6 +118,7 @@ async function ciclo() {
   const novos = eventos.filter(e => e.RecordId > ultimo);
   log(`Jobs novos: ${novos.length}`);
   const url = CFG.serverUrl.replace(/\/+$/, '') + '/mps/jobs';
+  await lerXsa();
   for (let i = 0; i < novos.length; i += 200) {
     const lote = novos.slice(i, i + 200);
     const jobs = lote.map(paraJob).filter(j => j.usuario && j.paginas > 0);
