@@ -168,6 +168,13 @@ router.get('/nativo', async (req, res) => {
       o.restante_copias = j.restante_copias;
       o.restante_digitalizacoes = j.restante_digitalizacoes;
     }
+    // Calcula os totais (PB + Cor) para o Accounting
+    for (const k in porUsuario) {
+      const o = porUsuario[k];
+      o.limite_impressoes = (o.limite_impressoes_pb || 0) + (o.limite_impressoes_cor || 0);
+      o.limite_copias = (o.limite_copias_pb || 0) + (o.limite_copias_cor || 0);
+      o.limite_impressoes_total = o.limite_impressoes;
+    }
     const ipHist = {};
     if (numero_serie) {
       const h = await db.collection('mps_ip_hist').find({ numero_serie: String(numero_serie) }).sort({ visto_em: 1 }).toArray();
