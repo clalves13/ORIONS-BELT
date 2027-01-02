@@ -101,6 +101,11 @@ router.post('/nativo', async (req, res) => {
       impressoes: Number(u.impressoes || 0) || 0,
       copias: Number(u.copias || 0) || 0,
       digitalizacoes: Number(u.digitalizacoes || 0) || 0,
+      limite_impressoes_pb: Number(u.limite_impressoes_pb || 0) || 0,
+      limite_impressoes_cor: Number(u.limite_impressoes_cor || 0) || 0,
+      limite_copias_pb: Number(u.limite_copias_pb || 0) || 0,
+      limite_copias_cor: Number(u.limite_copias_cor || 0) || 0,
+      limite_digitalizacoes: Number(u.limite_digitalizacoes || 0) || 0,
       limite_impressoes: Number(u.limite_impressoes || 0) || 0,
       limite_copias: Number(u.limite_copias || 0) || 0,
       limite_digitalizacoes: Number(u.limite_digitalizacoes || 0) || 0,
@@ -146,11 +151,16 @@ router.get('/nativo', async (req, res) => {
         ip: j.ip || '',
         data: j.data || '',
         impressoes: 0, copias: 0, digitalizacoes: 0,
-        limite_impressoes: 0, limite_copias: 0, limite_digitalizacoes: 0,
+        limite_impressoes_pb: 0, limite_impressoes_cor: 0, limite_copias_pb: 0, limite_copias_cor: 0, limite_digitalizacoes: 0,
         restante_impressoes: 0, restante_copias: 0, restante_digitalizacoes: 0
       };
       const o = porUsuario[k];
       o.impressoes += j.impressoes; o.copias += j.copias; o.digitalizacoes += j.digitalizacoes;
+      o.limite_impressoes_pb = Math.max(o.limite_impressoes_pb, j.limite_impressoes_pb || 0);
+      o.limite_impressoes_cor = Math.max(o.limite_impressoes_cor, j.limite_impressoes_cor || 0);
+      o.limite_copias_pb = Math.max(o.limite_copias_pb, j.limite_copias_pb || 0);
+      o.limite_copias_cor = Math.max(o.limite_copias_cor, j.limite_copias_cor || 0);
+      o.limite_digitalizacoes = Math.max(o.limite_digitalizacoes, j.limite_digitalizacoes || 0);
       o.limite_impressoes = Math.max(o.limite_impressoes, j.limite_impressoes);
       o.limite_copias = Math.max(o.limite_copias, j.limite_copias);
       o.limite_digitalizacoes = Math.max(o.limite_digitalizacoes, j.limite_digitalizacoes);
