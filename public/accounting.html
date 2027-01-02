@@ -167,10 +167,13 @@ function erpAba(btn){
 function erpTabelaXsa(linhas){
   if (!linhas || !linhas.length) return '<div class="vazio">Sem dados de XSA para este período.</div>';
   const h = t => '<th style="text-align:right">' + t + '</th>';
-  return '<table><thead><tr><th>Usuário (ID)</th><th>Equipamento</th><th>Localização</th><th>IP</th><th>Data</th>' + h('Imp. P&B') + h('Imp. Cor') + h('Cópia P&B') + h('Cópia Cor') + h('Digital.') + h('Lim. Imp.') + h('Lim. Cóp.') + '</tr></thead><tbody>' +
+  return '<table><thead><tr><th>Usuário (ID)</th><th>Equipamento</th><th>Localização</th><th>IP</th><th>Data</th>' +
+    h('Usado P&B') + h('Usado Cor') + h('Limite P&B') + h('Limite Cor') + h('Restante P&B') + h('Restante Cor') + h('Cópia P&B') + h('Cópia Cor') + h('Digital.') + '</tr></thead><tbody>' +
     linhas.map(o => '<tr><td>' + esc(o.usuario) + (o.usuario_id ? ' (' + esc(o.usuario_id) + ')' : '') + '</td><td>' + esc(o.numero_serie) + '</td><td>' + esc(o.localizacao) + '</td><td>' + esc(o.ip) + '</td><td>' + esc(o.data) + '</td>' +
-      '<td style="text-align:right">' + num(o.limite_impressoes_pb) + '</td><td style="text-align:right">' + num(o.limite_impressoes_cor) + '</td><td style="text-align:right">' + num(o.limite_copias_pb) + '</td><td style="text-align:right">' + num(o.limite_copias_cor) + '</td><td style="text-align:right">' + num(o.limite_digitalizacoes) + '</td>' +
-      '<td style="text-align:right">' + num(o.limite_impressoes) + '</td><td style="text-align:right">' + num(o.limite_copias) + '</td></tr>').join('') + '</tbody></table>';
+      '<td style="text-align:right">' + num(o.limite_impressoes_pb) + '</td><td style="text-align:right">' + num(o.limite_impressoes_cor) + '</td>' +
+      '<td style="text-align:right">' + num(o.limite_impressoes_pb) + '</td><td style="text-align:right">' + num(o.limite_impressoes_cor) + '</td>' +
+      '<td style="text-align:right">' + num(o.restante_impressoes_pb) + '</td><td style="text-align:right">' + num(o.restante_impressoes_cor) + '</td>' +
+      '<td style="text-align:right">' + num(o.limite_copias_pb) + '</td><td style="text-align:right">' + num(o.limite_copias_cor) + '</td><td style="text-align:right">' + num(o.limite_digitalizacoes) + '</td></tr>').join('') + '</tbody></table>';
 }
 function erpTabelaConsComMapa(xsa, imp, mapa){
   const mapaU = mapa || {};
@@ -181,14 +184,14 @@ function erpTabelaConsComMapa(xsa, imp, mapa){
       usuario: o.usuario, usuario_id: o.usuario_id, serie: o.numero_serie,
       localizacao: o.localizacao, ip: o.ip, data: o.data,
       imp_pb: 0, imp_cor: 0, cop_pb: Number(o.limite_copias_pb || 0), cop_cor: Number(o.limite_copias_cor || 0),
-      dig: Number(o.limite_digitalizacoes || 0), lim_imp: Number(o.limite_impressoes || 0), lim_cop: Number(o.limite_copias || 0)
+      dig: Number(o.limite_digitalizacoes || 0), lim_imp: Number(o.limite_impressoes || 0), lim_cop: Number(o.limite_copias || 0),
+      rest_pb: Number(o.restante_impressoes_pb || 0), rest_cor: Number(o.restante_impressoes_cor || 0)
     };
   });
-  // PrintService: so entra se o usuario do Windows estiver no mapa (mapaU[usuario] = ID do XSA)
   if (imp && imp.porUsuario) {
     Object.keys(imp.porUsuario).forEach(u => {
       const idXsa = mapaU[u];
-      if (!idXsa) return; // nao mapeado: fica so na aba Impressao
+      if (!idXsa) return;
       const alvo = Object.keys(porId).find(k => k.startsWith(idXsa + '|'));
       const v = imp.porUsuario[u];
       if (alvo) {
@@ -198,7 +201,7 @@ function erpTabelaConsComMapa(xsa, imp, mapa){
         porId[idXsa + '|'] = porId[idXsa + '|'] || {
           usuario: u, usuario_id: idXsa, serie: '', localizacao: '', ip: '', data: '',
           imp_pb: Number(v.pb || 0), imp_cor: Number(v.cor || 0),
-          cop_pb: 0, cop_cor: 0, dig: 0, lim_imp: 0, lim_cop: 0
+          cop_pb: 0, cop_cor: 0, dig: 0, lim_imp: 0, lim_cop: 0, rest_pb: 0, rest_cor: 0
         };
       }
     });
@@ -206,10 +209,12 @@ function erpTabelaConsComMapa(xsa, imp, mapa){
   const linhas = Object.values(porId);
   if (!linhas.length) return '<div class="vazio">Sem dados consolidados.</div>';
   const h = t => '<th style="text-align:right">' + t + '</th>';
-  return '<table><thead><tr><th>Usuário (ID)</th><th>Equipamento</th><th>Localização</th><th>IP</th><th>Data</th>' + h('Imp. P&B') + h('Imp. Cor') + h('Cópia P&B') + h('Cópia Cor') + h('Digital.') + h('Total') + '</tr></thead><tbody>' +
+  return '<table><thead><tr><th>Usuário (ID)</th><th>Equipamento</th><th>Localização</th><th>IP</th><th>Data</th>' +
+    h('Imp. P&B') + h('Imp. Cor') + h('Cópia P&B') + h('Cópia Cor') + h('Digital.') + h('Total') + h('Restante P&B') + h('Restante Cor') + '</tr></thead><tbody>' +
     linhas.map(o => '<tr><td>' + esc(o.usuario) + (o.usuario_id ? ' (' + esc(o.usuario_id) + ')' : '') + '</td><td>' + esc(o.serie) + '</td><td>' + esc(o.localizacao) + '</td><td>' + esc(o.ip) + '</td><td>' + esc(o.data) + '</td>' +
       '<td style="text-align:right">' + num(o.imp_pb) + '</td><td style="text-align:right">' + num(o.imp_cor) + '</td><td style="text-align:right">' + num(o.cop_pb) + '</td><td style="text-align:right">' + num(o.cop_cor) + '</td><td style="text-align:right">' + num(o.dig) + '</td>' +
-      '<td style="text-align:right"><b>' + num(o.imp_pb + o.imp_cor + o.cop_pb + o.cop_cor + o.dig) + '</b></td></tr>').join('') + '</tbody></table>';
+      '<td style="text-align:right"><b>' + num(o.imp_pb + o.imp_cor + o.cop_pb + o.cop_cor + o.dig) + '</b></td>' +
+      '<td style="text-align:right">' + num(o.rest_pb) + '</td><td style="text-align:right">' + num(o.rest_cor) + '</td></tr>').join('') + '</tbody></table>';
 }
 
 let G_PEDIDO = 0;
