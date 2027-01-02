@@ -30,6 +30,7 @@ td{padding:8px 11px;border-bottom:1px solid #f1f5f9}
 tr:hover td{background:#f8fafc}
 .vazio{text-align:center;padding:30px;color:#94a3b8;font-size:12px}
 @media (max-width:900px){.kpi-strip{grid-template-columns:repeat(2,1fr)}}
+@media print{.mon-header,.card#filtro,.erp-abas,.card-title+ .row,.btn,button{display:none !important}.mon-body{padding:0}.card{box-shadow:none;border:none}}
 .erp-abas{display:flex;gap:4px;border-bottom:1px solid #e2e8f0;margin-bottom:12px}
 .erp-aba{padding:8px 14px;font-size:12px;font-weight:600;color:#64748b;cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;font-family:inherit}
 .erp-aba:hover{color:#2563eb}
@@ -64,6 +65,13 @@ tr:hover td{background:#f8fafc}
       <button class="btn btn-ghost" onclick="carregar()">Atualizar</button>
       <button class="btn btn-ghost" onclick="copiarChave()">Copiar chave</button>
     </div>
+  </div>
+
+  <div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <label style="font-size:11px;color:#64748b">Salvar como:</label>
+    <select id="erp-formato"><option value="csv">CSV</option><option value="pdf">PDF</option><option value="txt">TXT</option></select>
+    <button class="btn btn-ghost" onclick="erpExportar()">Exportar</button>
+    <button class="btn btn-ghost" onclick="erpImprimir()">Imprimir</button>
   </div>
 
   <div class="card" id="diag" style="font-size:11px;color:#475569">Carregando clientes…</div>
@@ -223,8 +231,10 @@ async function carregar() {
     $('k-cor').textContent = num(r.cor);
     $('k-jobs').textContent = num(r.jobs);
     $('tab-usuario').innerHTML = tabela('Usuário', r.porUsuario);
+    G_ULTIMO = { r, nat: null };
     try {
       const nat = await api('/mps/nativo' + q + '&numero_serie=');
+      if (G_ULTIMO) G_ULTIMO.nat = nat;
       $('tab-xsa').innerHTML = erpTabelaXsa(nat.porUsuario || []);
       $('tab-cons').innerHTML = erpTabelaConsComMapa(nat.porUsuario || [], r, nat.mapaUsuarios || {});
       const ipH = nat.ipHist || {};
@@ -243,6 +253,69 @@ async function carregar() {
     diag(quem + ': ' + e.message, true);
   }
 }
+let G_ULTIMO = null; // ultimo resultado {r, nat} para exportar
+function erpColetarDados(){
+  const cli = G_CLIENTES.find(c => c.id === $('f-cli').value);
+  return { cliente: cli ? cli.nome : '', key: cli ? (cli.monitor_key||'') : '', de: $('f-de').value, ate: $('f-ate').value };
+}
+function erpEsc(v){ return String(v==null?'':v).replace(/;/g,',').replace(/\r?\n/g,' '); }
+function erpExportar(){
+  const fmt = $('erp-formato').value;
+  if (fmt === 'pdf') { erpImprimir(); return; }
+  if (!G_ULTIMO) { alert('Clique em Atualizar primeiro.'); return; }
+  const ctx = erpColetarDados();
+  const r = G_ULTIMO.r, nat = G_ULTIMO.nat || {};
+  const linhas = [];
+  linhas.push('ORION ACCOUNTING - BILHETAGEM');
+  linhas.push('Cliente;' + erpEsc(ctx.cliente) + ';Chave;' + erpEsc((ctx.key||'').slice(0,8)) + '...');
+  linhas.push('Periodo;' + (ctx.de||'(inicio)') + ';a;' + (ctx.ate||'(hoje)'));
+  linhas.push('');
+  linhas.push('=== RESUMO (PrintService) ===');
+  linhas.push('Total de paginas;PB;Cor;Jobs');
+  linhas.push([r.total, r.pb, r.cor, r.jobs].join(';'));
+  linhas.push('');
+  linhas.push('=== IMPRESSAO (PrintService) - POR USUARIO WINDOWS ===');
+  linhas.push('Usuario Windows;Paginas;PB;Cor;Jobs');
+  Object.entries(r.porUsuario||{}).sort((a,b)=>b[1].paginas-a[1].paginas).forEach(([u,v])=>linhas.push([erpEsc(u),v.paginas,v.pb,v.cor,v.jobs].join(';')));
+  linhas.push('');
+  linhas.push('=== IMPRESSAO - POR IMPRESSORA ===');
+  linhas.push('Impressora;Paginas;PB;Cor;Jobs');
+  Object.entries(r.porImpressora||{}).sort((a,b)=>b[1].paginas-a[1].paginas).forEach(([m,v])=>linhas.push([erpEsc(m),v.paginas,v.pb,v.cor,v.jobs].join(';')));
+  linhas.push('');
+  linhas.push('=== COPIA / DIGITALIZACAO (XSA) ===');
+  linhas.push('Usuario (ID);Equipamento;Localizacao;IP;Data;Imp PB;Imp Cor;Copia PB;Copia Cor;Digital.;Lim Imp;Lim Cop');
+  (nat.porUsuario||[]).forEach(o=>linhas.push([erpEsc(o.usuario)+(o.usuario_id?' ('+o.usuario_id+')':''),erpEsc(o.numero_serie),erpEsc(o.localizacao),erpEsc(o.ip),erpEsc(o.data),o.limite_impressoes_pb,o.limite_impressoes_cor,o.limite_copias_pb,o.limite_copias_cor,o.limite_digitalizacoes,o.limite_impressoes,o.limite_copias].join(';')));
+  linhas.push('');
+  linhas.push('=== CONSOLIDADO ===');
+  linhas.push('Usuario (ID);Equipamento;Localizacao;IP;Data;Imp PB;Imp Cor;Copia PB;Copia Cor;Digital.;Total');
+  const mapa = nat.mapaUsuarios || {}; const cons = {};
+  (nat.porUsuario||[]).forEach(o=>{ const k=(o.usuario_id||o.usuario)+'|'+o.numero_serie; cons[k]=cons[k]||{usuario:o.usuario,id:o.usuario_id,serie:o.numero_serie,loc:o.localizacao,ip:o.ip,data:o.data,ipb:0,ic:0,cpb:Number(o.limite_copias_pb||0),cc:Number(o.limite_copias_cor||0),dg:Number(o.limite_digitalizacoes||0)}; });
+  Object.keys(r.porUsuario||{}).forEach(u=>{ const id=mapa[u]; if(!id) return; const kk=Object.keys(cons).find(k=>k.startsWith(id+'|')); const v=r.porUsuario[u]; if(kk){cons[kk].ipb+=Number(v.pb||0);cons[kk].ic+=Number(v.cor||0);} else { cons[id+'|']={usuario:u,id:id,serie:'',loc:'',ip:'',data:'',ipb:Number(v.pb||0),ic:Number(v.cor||0),cpb:0,cc:0,dg:0}; } });
+  Object.values(cons).forEach(o=>linhas.push([erpEsc(o.usuario)+(o.id?' ('+o.id+')':''),erpEsc(o.serie),erpEsc(o.loc),erpEsc(o.ip),erpEsc(o.data),o.ipb,o.ic,o.cpb,o.cc,o.dg,(o.ipb+o.ic+o.cpb+o.cc+o.dg)].join(';')));
+  linhas.push('');
+  linhas.push('=== HISTORICO DE IP ===');
+  linhas.push('Serie;IP;Visto em');
+  const ipH = nat.ipHist || {};
+  Object.keys(ipH).forEach(serie=>ipH[serie].forEach(x=>linhas.push([erpEsc(serie),erpEsc(x.ip),erpEsc(x.visto_em)].join(';'))));
+
+  const conteudo = linhas.join('\r\n');
+  const agora = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+  const nomeBase = 'orion-accounting-' + (ctx.cliente||'cliente').replace(/[^a-zA-Z0-9]/g,'_') + '-' + agora;
+  if (fmt === 'txt') {
+    const blob = new Blob([conteudo.replace(/;/g,'\t')], {type:'text/plain;charset=utf-8'});
+    erpBaixar(blob, nomeBase + '.txt');
+  } else {
+    const blob = new Blob(['\uFEFF' + conteudo], {type:'text/csv;charset=utf-8'});
+    erpBaixar(blob, nomeBase + '.csv');
+  }
+}
+function erpBaixar(blob, nome){
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  a.href = url; a.download = nome; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 200);
+}
+function erpImprimir(){ window.print(); }
 carregarClientes();
 </script>
 </body>
