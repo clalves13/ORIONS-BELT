@@ -127,7 +127,8 @@ function tabela(titulo, dados) {
   if (!linhas.length) return '<div class="vazio">Sem consumo registrado.</div>';
   const td = v => '<td style="text-align:right">' + num(v) + '</td>';
   const th = t => '<th style="text-align:right">' + t + '</th>';
-  return '<table><thead><tr><th>' + titulo + '</th>' + th('Páginas') + th('P&B') + th('Cor') + th('Jobs') + '</tr></thead><tbody>' +
+  const tcol = titulo === 'Usuário' ? 'Usuário Windows' : titulo;
+  return '<table><thead><tr><th>' + tcol + '</th>' + th('Páginas') + th('P&B') + th('Cor') + th('Jobs') + '</tr></thead><tbody>' +
     linhas.map(([n,v]) => '<tr><td>' + esc(n) + '</td>' + td(v.paginas) + td(v.pb) + td(v.cor) + td(v.jobs) + '</tr>').join('') + '</tbody></table>';
 }
 async function carregarClientes() {
@@ -158,7 +159,7 @@ function erpAba(btn){
 function erpTabelaXsa(linhas){
   if (!linhas || !linhas.length) return '<div class="vazio">Sem dados de XSA para este período.</div>';
   const h = t => '<th style="text-align:right">' + t + '</th>';
-  return '<table><thead><tr><th>Usuário</th><th>Equipamento</th><th>Localização</th><th>IP</th><th>Data</th>' + h('Imp. P&B') + h('Imp. Cor') + h('Cópia P&B') + h('Cópia Cor') + h('Digital.') + h('Lim. Imp.') + h('Lim. Cóp.') + '</tr></thead><tbody>' +
+  return '<table><thead><tr><th>Usuário (ID)</th><th>Equipamento</th><th>Localização</th><th>IP</th><th>Data</th>' + h('Imp. P&B') + h('Imp. Cor') + h('Cópia P&B') + h('Cópia Cor') + h('Digital.') + h('Lim. Imp.') + h('Lim. Cóp.') + '</tr></thead><tbody>' +
     linhas.map(o => '<tr><td>' + esc(o.usuario) + (o.usuario_id ? ' (' + esc(o.usuario_id) + ')' : '') + '</td><td>' + esc(o.numero_serie) + '</td><td>' + esc(o.localizacao) + '</td><td>' + esc(o.ip) + '</td><td>' + esc(o.data) + '</td>' +
       '<td style="text-align:right">' + num(o.limite_impressoes_pb) + '</td><td style="text-align:right">' + num(o.limite_impressoes_cor) + '</td><td style="text-align:right">' + num(o.limite_copias_pb) + '</td><td style="text-align:right">' + num(o.limite_copias_cor) + '</td><td style="text-align:right">' + num(o.limite_digitalizacoes) + '</td>' +
       '<td style="text-align:right">' + num(o.limite_impressoes) + '</td><td style="text-align:right">' + num(o.limite_copias) + '</td></tr>').join('') + '</tbody></table>';
@@ -197,7 +198,7 @@ function erpTabelaConsComMapa(xsa, imp, mapa){
   const linhas = Object.values(porId);
   if (!linhas.length) return '<div class="vazio">Sem dados consolidados.</div>';
   const h = t => '<th style="text-align:right">' + t + '</th>';
-  return '<table><thead><tr><th>Usuário</th><th>Equipamento</th><th>Localização</th><th>IP</th><th>Data</th>' + h('Imp. P&B') + h('Imp. Cor') + h('Cópia P&B') + h('Cópia Cor') + h('Digital.') + h('Total') + '</tr></thead><tbody>' +
+  return '<table><thead><tr><th>Usuário (ID)</th><th>Equipamento</th><th>Localização</th><th>IP</th><th>Data</th>' + h('Imp. P&B') + h('Imp. Cor') + h('Cópia P&B') + h('Cópia Cor') + h('Digital.') + h('Total') + '</tr></thead><tbody>' +
     linhas.map(o => '<tr><td>' + esc(o.usuario) + (o.usuario_id ? ' (' + esc(o.usuario_id) + ')' : '') + '</td><td>' + esc(o.serie) + '</td><td>' + esc(o.localizacao) + '</td><td>' + esc(o.ip) + '</td><td>' + esc(o.data) + '</td>' +
       '<td style="text-align:right">' + num(o.imp_pb) + '</td><td style="text-align:right">' + num(o.imp_cor) + '</td><td style="text-align:right">' + num(o.cop_pb) + '</td><td style="text-align:right">' + num(o.cop_cor) + '</td><td style="text-align:right">' + num(o.dig) + '</td>' +
       '<td style="text-align:right"><b>' + num(o.imp_pb + o.imp_cor + o.cop_pb + o.cop_cor + o.dig) + '</b></td></tr>').join('') + '</tbody></table>';
