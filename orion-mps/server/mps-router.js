@@ -175,12 +175,18 @@ router.get('/nativo', async (req, res) => {
       o.limite_copias = (o.limite_copias_pb || 0) + (o.limite_copias_cor || 0);
       o.limite_impressoes_total = o.limite_impressoes;
     }
+    // Le o mapa de usuarios (Windows -> ID XSA) do arquivo mapa_usuarios.json, se existir
+    let mapaUsuarios = {};
+    try {
+      const mp = require('path').join(__dirname, 'mapa_usuarios.json');
+      if (require('fs').existsSync(mp)) mapaUsuarios = JSON.parse(require('fs').readFileSync(mp, 'utf8'));
+    } catch (e) { mapaUsuarios = {}; }
     const ipHist = {};
     if (numero_serie) {
       const h = await db.collection('mps_ip_hist').find({ numero_serie: String(numero_serie) }).sort({ visto_em: 1 }).toArray();
       ipHist[numero_serie] = h.map(x => ({ ip: x.ip, visto_em: x.visto_em }));
     }
-    res.json({ total: l.length, porUsuario: Object.values(porUsuario), ipHist });
+    res.json({ total: l.length, porUsuario: Object.values(porUsuario), ipHist, mapaUsuarios });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
