@@ -163,29 +163,46 @@ function erpTabelaXsa(linhas){
       '<td style="text-align:right">' + num(o.limite_impressoes_pb) + '</td><td style="text-align:right">' + num(o.limite_impressoes_cor) + '</td><td style="text-align:right">' + num(o.limite_copias_pb) + '</td><td style="text-align:right">' + num(o.limite_copias_cor) + '</td><td style="text-align:right">' + num(o.limite_digitalizacoes) + '</td>' +
       '<td style="text-align:right">' + num(o.limite_impressoes) + '</td><td style="text-align:right">' + num(o.limite_copias) + '</td></tr>').join('') + '</tbody></table>';
 }
-function erpTabelaCons(xsa, imp){
-  const mapa = {};
+function erpTabelaConsComMapa(xsa, imp, mapa){
+  const mapaU = mapa || {};
+  const porId = {};
   (xsa || []).forEach(o => {
-    const k = o.usuario + '|' + o.numero_serie;
-    mapa[k] = mapa[k] || { usuario: o.usuario, serie: o.numero_serie, localizacao: o.localizacao, ip: o.ip, data: o.data, imp_pb: 0, imp_cor: 0, cop_pb: 0, cop_cor: 0, dig: 0 };
-    mapa[k].cop_pb += Number(o.limite_copias_pb || 0); mapa[k].cop_cor += Number(o.limite_copias_cor || 0); mapa[k].dig += Number(o.limite_digitalizacoes || 0);
+    const k = (o.usuario_id || o.usuario) + '|' + o.numero_serie;
+    porId[k] = porId[k] || {
+      usuario: o.usuario, usuario_id: o.usuario_id, serie: o.numero_serie,
+      localizacao: o.localizacao, ip: o.ip, data: o.data,
+      imp_pb: 0, imp_cor: 0, cop_pb: Number(o.limite_copias_pb || 0), cop_cor: Number(o.limite_copias_cor || 0),
+      dig: Number(o.limite_digitalizacoes || 0), lim_imp: Number(o.limite_impressoes || 0), lim_cop: Number(o.limite_copias || 0)
+    };
   });
+  // PrintService: so entra se o usuario do Windows estiver no mapa (mapaU[usuario] = ID do XSA)
   if (imp && imp.porUsuario) {
     Object.keys(imp.porUsuario).forEach(u => {
+      const idXsa = mapaU[u];
+      if (!idXsa) return; // nao mapeado: fica so na aba Impressao
+      const alvo = Object.keys(porId).find(k => k.startsWith(idXsa + '|'));
       const v = imp.porUsuario[u];
-      const k = u + '|' + (Object.keys(mapa).find(x => x.startsWith(u + '|')) || '').split('|')[1];
-      if (!mapa[k]) mapa[k] = { usuario: u, serie: '', localizacao: '', ip: '', data: '', imp_pb: 0, imp_cor: 0, cop_pb: 0, cop_cor: 0, dig: 0 };
-      mapa[k].imp_pb += Number(v.pb || 0); mapa[k].imp_cor += Number(v.cor || 0);
+      if (alvo) {
+        porId[alvo].imp_pb += Number(v.pb || 0);
+        porId[alvo].imp_cor += Number(v.cor || 0);
+      } else {
+        porId[idXsa + '|'] = porId[idXsa + '|'] || {
+          usuario: u, usuario_id: idXsa, serie: '', localizacao: '', ip: '', data: '',
+          imp_pb: Number(v.pb || 0), imp_cor: Number(v.cor || 0),
+          cop_pb: 0, cop_cor: 0, dig: 0, lim_imp: 0, lim_cop: 0
+        };
+      }
     });
   }
-  const linhas = Object.values(mapa);
+  const linhas = Object.values(porId);
   if (!linhas.length) return '<div class="vazio">Sem dados consolidados.</div>';
   const h = t => '<th style="text-align:right">' + t + '</th>';
   return '<table><thead><tr><th>Usuário</th><th>Equipamento</th><th>Localização</th><th>IP</th><th>Data</th>' + h('Imp. P&B') + h('Imp. Cor') + h('Cópia P&B') + h('Cópia Cor') + h('Digital.') + h('Total') + '</tr></thead><tbody>' +
-    linhas.map(o => '<tr><td>' + esc(o.usuario) + '</td><td>' + esc(o.serie) + '</td><td>' + esc(o.localizacao) + '</td><td>' + esc(o.ip) + '</td><td>' + esc(o.data) + '</td>' +
+    linhas.map(o => '<tr><td>' + esc(o.usuario) + (o.usuario_id ? ' (' + esc(o.usuario_id) + ')' : '') + '</td><td>' + esc(o.serie) + '</td><td>' + esc(o.localizacao) + '</td><td>' + esc(o.ip) + '</td><td>' + esc(o.data) + '</td>' +
       '<td style="text-align:right">' + num(o.imp_pb) + '</td><td style="text-align:right">' + num(o.imp_cor) + '</td><td style="text-align:right">' + num(o.cop_pb) + '</td><td style="text-align:right">' + num(o.cop_cor) + '</td><td style="text-align:right">' + num(o.dig) + '</td>' +
       '<td style="text-align:right"><b>' + num(o.imp_pb + o.imp_cor + o.cop_pb + o.cop_cor + o.dig) + '</b></td></tr>').join('') + '</tbody></table>';
 }
+
 let G_PEDIDO = 0;
 async function carregar() {
   const pedido = ++G_PEDIDO;
@@ -208,7 +225,7 @@ async function carregar() {
     try {
       const nat = await api('/mps/nativo' + q + '&numero_serie=');
       $('tab-xsa').innerHTML = erpTabelaXsa(nat.porUsuario || []);
-      $('tab-cons').innerHTML = erpTabelaCons(nat.porUsuario || [], r);
+      $('tab-cons').innerHTML = erpTabelaConsComMapa(nat.porUsuario || [], r, nat.mapaUsuarios || {});
       const ipH = nat.ipHist || {};
       const ipL = [];
       Object.keys(ipH).forEach(serie => ipH[serie].forEach(x => ipL.push({ serie, ip: x.ip, visto_em: x.visto_em })));
