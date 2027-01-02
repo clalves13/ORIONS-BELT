@@ -30,6 +30,13 @@ td{padding:8px 11px;border-bottom:1px solid #f1f5f9}
 tr:hover td{background:#f8fafc}
 .vazio{text-align:center;padding:30px;color:#94a3b8;font-size:12px}
 @media (max-width:900px){.kpi-strip{grid-template-columns:repeat(2,1fr)}}
+.erp-abas{display:flex;gap:4px;border-bottom:1px solid #e2e8f0;margin-bottom:12px}
+.erp-aba{padding:8px 14px;font-size:12px;font-weight:600;color:#64748b;cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;font-family:inherit}
+.erp-aba:hover{color:#2563eb}
+.erp-aba.active{color:#2563eb;border-bottom-color:#2563eb}
+.erp-pane{display:none}
+.erp-pane.active{display:block}
+.erp-ip{font-size:11px;color:#64748b;margin-top:6px}
 </style>
 </head>
 <body>
@@ -68,6 +75,12 @@ tr:hover td{background:#f8fafc}
     <div class="kpi"><div class="kpi-val" id="k-jobs">—</div><div class="kpi-lbl">Jobs</div></div>
   </div>
 
+  <div class="erp-abas" id="erp-abas">
+    <button class="erp-aba active" data-pane="pane-imp" onclick="erpAba(this)">Impressão (PrintService)</button>
+    <button class="erp-aba" data-pane="pane-xsa" onclick="erpAba(this)">Cópia / Digitalização (XSA)</button>
+    <button class="erp-aba" data-pane="pane-cons" onclick="erpAba(this)">Consolidado</button>
+  </div>
+  <div class="erp-pane active" id="pane-imp">
   <div class="card">
     <div class="card-title">Consumo por usuário</div>
     <div id="tab-usuario"></div>
@@ -75,6 +88,14 @@ tr:hover td{background:#f8fafc}
   <div class="card">
     <div class="card-title">Consumo por impressora</div>
     <div id="tab-impressora"></div>
+  </div>
+  </div>
+  <div class="erp-pane" id="pane-xsa">
+    <div class="card"><div class="card-title">Cópia / Digitalização (XSA)</div><div id="tab-xsa"></div></div>
+    <div class="card"><div class="card-title">Histórico de IP</div><div id="tab-ip"></div></div>
+  </div>
+  <div class="erp-pane" id="pane-cons">
+    <div class="card"><div class="card-title">Consolidado (Impressão + Cópia/Digitalização)</div><div id="tab-cons"></div></div>
   </div>
 </div>
 
@@ -127,6 +148,44 @@ async function copiarChave() {
     diag('Chave completa de "' + cli.nome + '" copiada.');
   } catch (e) { diag('O navegador não permitiu copiar a chave: ' + e.message, true); }
 }
+function erpAba(btn){
+  document.querySelectorAll(".erp-aba").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  document.querySelectorAll(".erp-pane").forEach(p => p.classList.remove("active"));
+  const pane = document.getElementById(btn.dataset.pane);
+  if (pane) pane.classList.add("active");
+}
+function erpTabelaXsa(linhas){
+  if (!linhas || !linhas.length) return '<div class="vazio">Sem dados de XSA para este período.</div>';
+  const h = t => '<th style="text-align:right">' + t + '</th>';
+  return '<table><thead><tr><th>Usuário</th><th>Equipamento</th><th>Localização</th><th>IP</th><th>Data</th>' + h('Imp. P&B') + h('Imp. Cor') + h('Cópia P&B') + h('Cópia Cor') + h('Digital.') + h('Lim. Imp.') + h('Lim. Cóp.') + '</tr></thead><tbody>' +
+    linhas.map(o => '<tr><td>' + esc(o.usuario) + (o.usuario_id ? ' (' + esc(o.usuario_id) + ')' : '') + '</td><td>' + esc(o.numero_serie) + '</td><td>' + esc(o.localizacao) + '</td><td>' + esc(o.ip) + '</td><td>' + esc(o.data) + '</td>' +
+      '<td style="text-align:right">' + num(o.limite_impressoes_pb) + '</td><td style="text-align:right">' + num(o.limite_impressoes_cor) + '</td><td style="text-align:right">' + num(o.limite_copias_pb) + '</td><td style="text-align:right">' + num(o.limite_copias_cor) + '</td><td style="text-align:right">' + num(o.limite_digitalizacoes) + '</td>' +
+      '<td style="text-align:right">' + num(o.limite_impressoes) + '</td><td style="text-align:right">' + num(o.limite_copias) + '</td></tr>').join('') + '</tbody></table>';
+}
+function erpTabelaCons(xsa, imp){
+  const mapa = {};
+  (xsa || []).forEach(o => {
+    const k = o.usuario + '|' + o.numero_serie;
+    mapa[k] = mapa[k] || { usuario: o.usuario, serie: o.numero_serie, localizacao: o.localizacao, ip: o.ip, data: o.data, imp_pb: 0, imp_cor: 0, cop_pb: 0, cop_cor: 0, dig: 0 };
+    mapa[k].cop_pb += Number(o.limite_copias_pb || 0); mapa[k].cop_cor += Number(o.limite_copias_cor || 0); mapa[k].dig += Number(o.limite_digitalizacoes || 0);
+  });
+  if (imp && imp.porUsuario) {
+    Object.keys(imp.porUsuario).forEach(u => {
+      const v = imp.porUsuario[u];
+      const k = u + '|' + (Object.keys(mapa).find(x => x.startsWith(u + '|')) || '').split('|')[1];
+      if (!mapa[k]) mapa[k] = { usuario: u, serie: '', localizacao: '', ip: '', data: '', imp_pb: 0, imp_cor: 0, cop_pb: 0, cop_cor: 0, dig: 0 };
+      mapa[k].imp_pb += Number(v.pb || 0); mapa[k].imp_cor += Number(v.cor || 0);
+    });
+  }
+  const linhas = Object.values(mapa);
+  if (!linhas.length) return '<div class="vazio">Sem dados consolidados.</div>';
+  const h = t => '<th style="text-align:right">' + t + '</th>';
+  return '<table><thead><tr><th>Usuário</th><th>Equipamento</th><th>Localização</th><th>IP</th><th>Data</th>' + h('Imp. P&B') + h('Imp. Cor') + h('Cópia P&B') + h('Cópia Cor') + h('Digital.') + h('Total') + '</tr></thead><tbody>' +
+    linhas.map(o => '<tr><td>' + esc(o.usuario) + '</td><td>' + esc(o.serie) + '</td><td>' + esc(o.localizacao) + '</td><td>' + esc(o.ip) + '</td><td>' + esc(o.data) + '</td>' +
+      '<td style="text-align:right">' + num(o.imp_pb) + '</td><td style="text-align:right">' + num(o.imp_cor) + '</td><td style="text-align:right">' + num(o.cop_pb) + '</td><td style="text-align:right">' + num(o.cop_cor) + '</td><td style="text-align:right">' + num(o.dig) + '</td>' +
+      '<td style="text-align:right"><b>' + num(o.imp_pb + o.imp_cor + o.cop_pb + o.cop_cor + o.dig) + '</b></td></tr>').join('') + '</tbody></table>';
+}
 let G_PEDIDO = 0;
 async function carregar() {
   const pedido = ++G_PEDIDO;
@@ -145,6 +204,16 @@ async function carregar() {
     $('k-pb').textContent = num(r.pb);
     $('k-cor').textContent = num(r.cor);
     $('k-jobs').textContent = num(r.jobs);
+    $('tab-usuario').innerHTML = tabela('Usuário', r.porUsuario);
+    try {
+      const nat = await api('/mps/nativo' + q + '&numero_serie=');
+      $('tab-xsa').innerHTML = erpTabelaXsa(nat.porUsuario || []);
+      $('tab-cons').innerHTML = erpTabelaCons(nat.porUsuario || [], r);
+      const ipH = nat.ipHist || {};
+      const ipL = [];
+      Object.keys(ipH).forEach(serie => ipH[serie].forEach(x => ipL.push({ serie, ip: x.ip, visto_em: x.visto_em })));
+      $('tab-ip').innerHTML = ipL.length ? '<table><thead><tr><th>Série</th><th>IP</th><th>Visto em</th></tr></thead><tbody>' + ipL.map(x => '<tr><td>' + esc(x.serie) + '</td><td>' + esc(x.ip) + '</td><td>' + esc(x.visto_em) + '</td></tr>').join('') + '</tbody></table>' : '<div class="vazio">Sem histórico de IP.</div>';
+    } catch (e) { $('tab-xsa').innerHTML = '<div class="vazio">XSA indisponível: ' + esc(e.message) + '</div>'; $('tab-cons').innerHTML = ''; $('tab-ip').innerHTML = ''; }
     $('tab-usuario').innerHTML = tabela('Usuário', r.porUsuario);
     $('tab-impressora').innerHTML = tabela('Impressora', r.porImpressora);
     if (!Number(r.jobs)) diag(quem + ': a API não tem jobs para esta chave neste período. Compare com a chave configurada no agente.', true);
